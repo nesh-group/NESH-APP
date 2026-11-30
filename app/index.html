@@ -1,51 +1,26 @@
 <!DOCTYPE html>
-<html lang="ml">
+<html>
 <head>
 <meta charset="utf-8">
 <title>NESH App</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<style>
-body{margin:0;font-family:Arial,sans-serif;background:#FFD21F;display:flex;align-items:center;justify-content:center;min-height:100vh;text-align:center}
-.box{background:#fff;border-radius:20px;padding:28px 22px;width:84%;max-width:340px;box-shadow:0 10px 30px rgba(0,0,0,.2)}
-h2{margin:0 0 6px;color:#2B2410}
-p{color:#6B5E3D;font-size:14px;margin:0 0 14px}
-a.btn{display:block;padding:14px;border-radius:999px;font-weight:700;text-decoration:none;margin-top:10px}
-.open{background:#F2510E;color:#fff}
-.play{background:#2B2410;color:#FFD54A}
-.chrome{background:#fff;color:#2B2410;border:2px solid #2B2410}
-.hint{font-size:12px;color:#8A7A4A;margin-top:14px;display:none}
-</style>
-</head>
-<body>
-<div class="box">
-  <h2>NESH</h2>
-  <p>Open the app or install it</p>
-  <a class="btn open" id="openApp" href="#">Open NESH App</a>
-  <a class="btn play" id="play" href="https://play.google.com/store/apps/details?id=com.neshgroup.nesh">Get it on Play Store</a>
-  <a class="btn chrome" id="chrome" href="#" style="display:none">Open in Chrome</a>
-  <div class="hint" id="hint">Instagram-ൽ ആണെങ്കിൽ മുകളിലെ ⋮ → "Open in external browser" അമർത്തുക</div>
-</div>
 <script>
 var play = "https://play.google.com/store/apps/details?id=com.neshgroup.nesh";
 var ua = navigator.userAgent || "";
 var isAndroid = /android/i.test(ua);
 var inApp = /Instagram|FBAN|FBAV|FB_IAB|Snapchat|Twitter/i.test(ua);
-var page = "neshapp.in/app";
-var intentApp = "intent://" + page + "#Intent;scheme=https;package=com.neshgroup.nesh;S.browser_fallback_url=" + encodeURIComponent(play) + ";end";
-var intentChrome = "intent://" + page + "#Intent;scheme=https;package=com.android.chrome;end";
 
-document.getElementById("openApp").href = intentApp;
-document.getElementById("chrome").href = intentChrome;
-
-if (!isAndroid) {
-  location.replace(play);
-} else if (!inApp) {
-  location.replace(intentApp);
+if (isAndroid && !inApp) {
+  // Chrome / normal browser: open the app if installed, else Play Store
+  location.replace("intent://neshapp.in/app#Intent;scheme=https;package=com.neshgroup.nesh;S.browser_fallback_url=" + encodeURIComponent(play) + ";end");
 } else {
-  document.getElementById("chrome").style.display = "block";
-  document.getElementById("hint").style.display = "block";
-  try { location.href = intentApp; } catch (e) {}
+  // Instagram / Facebook / iPhone / Desktop: straight to Play Store
+  location.replace(play);
 }
 </script>
+<meta http-equiv="refresh" content="1; url=https://play.google.com/store/apps/details?id=com.neshgroup.nesh">
+</head>
+<body>
+<p>Opening Play Store… <a href="https://play.google.com/store/apps/details?id=com.neshgroup.nesh">Click here</a></p>
 </body>
 </html>
