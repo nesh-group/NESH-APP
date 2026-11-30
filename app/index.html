@@ -4,10 +4,17 @@
 <meta charset="utf-8">
 <title>NESH App</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="refresh" content="0; url=https://play.google.com/store/apps/details?id=com.neshgroup.nesh">
-<script>location.replace("https://play.google.com/store/apps/details?id=com.neshgroup.nesh");</script>
+<script>
+var play = "https://play.google.com/store/apps/details?id=com.neshgroup.nesh";
+var intentUrl = "intent://neshapp.in/app#Intent;scheme=https;package=com.neshgroup.nesh;S.browser_fallback_url=" + encodeURIComponent(play) + ";end";
+if (/android/i.test(navigator.userAgent)) {
+  location.replace(intentUrl);
+} else {
+  location.replace(play);
+}
+</script>
 </head>
 <body>
-<p>Redirecting to Play Store… <a href="https://play.google.com/store/apps/details?id=com.neshgroup.nesh">Click here</a></p>
+<p>Opening NESH… <a href="https://play.google.com/store/apps/details?id=com.neshgroup.nesh">Play Store</a></p>
 </body>
 </html>
