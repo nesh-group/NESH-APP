@@ -16554,8 +16554,9 @@ document.addEventListener('click', function (e) {
 
 (function () { const _rl = renderRestaurantList; renderRestaurantList = function () { try { return _rl.apply(this, arguments); } finally { try { renderAbroadHome(); } catch (e) {} } }; })();
 
+function neshQMatch(text, q) { if (!q) return true; const t = String(text || '').toLowerCase(); return q.split(' ').every(w => t.includes(w)); }   // every typed word must appear (any order)
 function renderRestaurantList() {
-  const q = searchInput.value.toLowerCase();
+  const q = searchInput.value.toLowerCase().trim().replace(/\s+/g, ' ');
   // No category picked and the shop list isn't on screen (e.g. the category picker is showing while shop data
   // updates in the background): nothing to draw — skip the work and don't touch state.category.
   if (!state.category || state.category === 'groceries') {
@@ -16607,7 +16608,7 @@ function renderRestaurantList() {
   // separately below (see renderProductResults) as photo cards the
   // customer can tap straight into.
   const searchFiltered = categoryFiltered.filter(r =>
-    (r.name + ' ' + r.cuisine + (state.category === 'online_shop' ? ' ' + (r.opCategory || '') : '')).toLowerCase().includes(q));
+    neshQMatch(r.name + ' ' + r.cuisine + (state.category === 'online_shop' ? ' ' + (r.opCategory || '') : ''), q));
 
   // Once the customer has picked a location, only show restaurants whose
   // delivery zone covers that point. Restaurants that haven't drawn a zone
@@ -16645,6 +16646,8 @@ function renderRestaurantList() {
         return;
       }
     }
+    // Searching a PRODUCT name (no shop has that word): show the matching products instead of a false "No restaurants match".
+    if (q) { renderProductResults(q, categoryFiltered); if (productResultsWrap.style.display !== 'none') return; }
     const p = document.createElement('p');
     p.className = "empty-text";
     const noun = state.category === 'groceries' ? 'stores' : state.category === 'online_shop' ? 'shops' : 'restaurants';
@@ -16792,6 +16795,25 @@ function buildMealsUnder99Strip(rows,limit){
   wrap.appendChild(row);
   return wrap;
 }
+// Most-ordered shops, ranked by the Oracle server (GET /customer/top-shops -> {"shops":["id1","id2",...]}, best first, ~30 ids, a few hundred bytes).
+// No location is sent: the app itself picks the best-ranked shop that is open and within 3 km. Cached 10 min; any failure = old ordering.
+function neshLoadTopShops() {
+  try {
+    const now = Date.now();
+    if (window.__neshTopAt && now - window.__neshTopAt < 600000) return;
+    window.__neshTopAt = now;
+    fetch('https://api.neshapp.in/customer/top-shops', { cache: 'no-store' })
+      .then(r => r.ok ? r.json() : null)
+      .then(j => {
+        const a = j && Array.isArray(j.shops) ? j.shops.map(String).slice(0, 50) : null;
+        if (!a) return;
+        const changed = JSON.stringify(a) !== JSON.stringify(window.__neshTopShops || []);
+        window.__neshTopShops = a;
+        if (changed) { try { renderRestaurantList(); } catch (e) {} }
+      })
+      .catch(() => {});
+  } catch (e) {}
+}
 function renderFoodList(list) {
   const isMart = state.category === 'online_shop';
   const info = list.map(r => {
@@ -16801,14 +16823,22 @@ function renderFoodList(list) {
   });
   let rows = info.slice();
   if (foodState.filter === 'open') rows = rows.filter(x => !x.closed.closed);
-  // Default order (All / Open now), needs the customer's location: open shops first; inside 5 km the single most popular shop
-  // (most ratings, then higher rating) is pinned on top, then everything else nearest first (5 km shops, then the farther ones).
+  // Default order (All / Open now), needs the customer's location: open shops first; every 3 km ring (0-3, 3-6, 6-9 ...) is sorted by orders (most first), rings nearest first.
+  if (!isMart) neshLoadTopShops();
   if (!isMart && state.customerPos && (foodState.filter === 'all' || foodState.filter === 'open')) {
     const _R = 5, _d = x => (x.km == null ? 1e9 : x.km);
-    const _pop = (a, b) => ((Number(b.r.ratingCount) || 0) - (Number(a.r.ratingCount) || 0)) || ((Number(b.r.rating) || 0) - (Number(a.r.rating) || 0)) || (_d(a) - _d(b));
+    const _rk = x => { const i = (window.__neshTopShops || []).indexOf(String(x.r.id)); return i < 0 ? 1e9 : i; };
+    const _pop = (a, b) => (_rk(a) - _rk(b)) || ((Number(b.r.ratingCount) || 0) - (Number(a.r.ratingCount) || 0)) || ((Number(b.r.rating) || 0) - (Number(a.r.rating) || 0)) || (_d(a) - _d(b));
     rows.sort((a, b) => (a.closed.closed - b.closed.closed) || (_d(a) - _d(b)));
-    const _near = rows.filter(x => !x.closed.closed && _d(x) <= _R);
-    if (_near.length > 1) { const top = _near.slice().sort(_pop)[0]; rows = [top].concat(rows.filter(x => x !== top)); }
+    // 3 km rings: 0-3 km, 3-6 km, 6-9 km ... Rings come nearest first; inside each ring ALL shops are sorted by orders (most first; ties: more ratings, then nearer). Closed shops stay last.
+    const _open = rows.filter(x => !x.closed.closed), _shut = rows.filter(x => x.closed.closed), _rings = new Map();
+    _open.forEach(x => { const k = Math.floor(_d(x) / _R); if (!_rings.has(k)) _rings.set(k, []); _rings.get(k).push(x); });
+    rows = [];
+    Array.from(_rings.keys()).sort((p, q) => p - q).forEach(k => {
+      const g = _rings.get(k);
+      g.slice().sort(_pop).forEach(x => rows.push(x));
+    });
+    _shut.forEach(x => rows.push(x));
   }
   else if (foodState.filter === 'nearest') rows.sort((a, b) => (a.closed.closed - b.closed.closed) || ((a.km ?? 1e9) - (b.km ?? 1e9)));
   else if (foodState.filter === 'rating') rows.sort((a, b) => (a.closed.closed - b.closed.closed) || ((Number(b.r.rating) || 0) - (Number(a.r.rating) || 0)));
@@ -16931,14 +16961,14 @@ function renderProductResults(q, categoryFiltered) {
   deliverable.forEach(r => {
     if (!Array.isArray(r.items)) return;
     r.items.forEach(it => {
-      if (!q || it.name.toLowerCase().includes(q)) { products.push({ item: it, shop: r }); seenProd.add(r.id + '|' + it.id); }
+      if (!q || neshQMatch(it.name, q)) { products.push({ item: it, shop: r }); seenProd.add(r.id + '|' + it.id); }
     });
   });
   // NESH Mart: searching a shop's name or category (e.g. "sports") also lists that shop's items below the shops.
   if (state.category === 'online_shop' && q) {
     deliverable.forEach(r => {
       if (!Array.isArray(r.items)) return;
-      if (!(r.name + ' ' + (r.opCategory || '')).toLowerCase().includes(q)) return;
+      if (!neshQMatch(r.name + ' ' + (r.opCategory || ''), q)) return;
       r.items.slice(0, 12).forEach(it => {
         const key = r.id + '|' + it.id;
         if (!seenProd.has(key)) { products.push({ item: it, shop: r }); seenProd.add(key); }
@@ -28664,5 +28694,51 @@ html[data-theme="dark"] #screen-home[data-cat="hotel"] #np-banner-slot::after{ba
 @media (max-width:390px){.nx-boy{bottom:36px !important}}
 @media (max-width:345px){.nx-grp{zoom:1 !important;width:138px !important;height:138px !important;right:8px !important;top:34px !important}.nx-grp img.nx-dish{width:98px !important;margin-left:-49px !important}.nx-info b{font-size:11px !important}.nx-info small{font-size:9px !important}.nx-boy{zoom:1 !important;width:136px !important;height:172px !important;right:8px !important}.nx-h{font-size:calc(24px * var(--tzf,1)) !important}.nx-tag{font-size:calc(7.5px * var(--tzf,1)) !important;padding:5px 8px !important}#screen-home .nx-hero>.nx-btn{height:42px !important;padding:0 16px !important;font-size:calc(12px * var(--tzf,1)) !important;top:166px !important}}
 </style>
+
+<!-- ===== Christmas: LED lights + snow on Home/Food (shows only 1 Dec - 1 Jan; nothing is drawn otherwise) ===== -->
+<style>
+#nx-xmas{position:fixed;left:0;right:0;top:env(safe-area-inset-top,0px);height:0;z-index:9000;pointer-events:none;display:none}
+#nx-xmas.on{display:block}
+#nx-xmas .nx-wire{position:absolute;top:3px;left:0;right:0;height:2px;background:#2d5a27;opacity:.75}
+#nx-xmas .nx-led{position:absolute;top:0;left:0;right:0;display:flex;justify-content:space-around}
+#nx-xmas .nx-led b{width:8px;height:12px;margin-top:4px;border-radius:50% 50% 55% 55%;animation:nxtw 1.6s ease-in-out infinite;box-shadow:0 0 7px currentColor}
+#nx-xmas .nx-led b:nth-child(4n+1){background:#e53935;color:#e53935}
+#nx-xmas .nx-led b:nth-child(4n+2){background:#43a047;color:#43a047;animation-delay:.4s}
+#nx-xmas .nx-led b:nth-child(4n+3){background:#fff;color:#fff;animation-delay:.8s}
+#nx-xmas .nx-led b:nth-child(4n){background:#1e88e5;color:#1e88e5;animation-delay:1.2s}
+#nx-xmas .nx-snow{position:fixed;left:0;right:0;top:0;height:100vh;overflow:hidden}
+#nx-xmas .nx-snow i{position:absolute;top:-14px;color:#fff;font-style:normal;text-shadow:0 0 3px rgba(0,0,0,.4);animation:nxfall linear infinite;will-change:transform}
+@keyframes nxtw{50%{opacity:.35}}
+@keyframes nxfall{to{transform:translate3d(var(--dx),110vh,0) rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){#nx-xmas .nx-snow{display:none}#nx-xmas .nx-led b{animation:none}}
+</style>
+<div id="nx-xmas" aria-hidden="true"><div class="nx-wire"></div><div class="nx-led"></div><div class="nx-snow"></div></div>
+<script>
+(function(){
+  try{
+    var d=new Date(),m=d.getMonth(),dt=d.getDate();
+    if(!(m===11||(m===0&&dt===1)))return;                 // 1 Dec - 1 Jan only
+    var box=document.getElementById('nx-xmas'),home=document.getElementById('screen-home');
+    if(!box||!home)return;
+    var led=box.querySelector('.nx-led'),snow=box.querySelector('.nx-snow'),i;
+    for(i=0;i<16;i++)led.appendChild(document.createElement('b'));
+    var ch=['\u2744','\u2745','\u2022','\u2746'];
+    for(i=0;i<14;i++){
+      var f=document.createElement('i');
+      f.textContent=ch[i%4];
+      f.style.left=(Math.random()*100)+'%';
+      f.style.fontSize=(8+Math.random()*11)+'px';
+      f.style.opacity=(.55+Math.random()*.45).toFixed(2);
+      f.style.animationDuration=(8+Math.random()*7).toFixed(1)+'s';
+      f.style.animationDelay=(-Math.random()*12).toFixed(1)+'s';
+      f.style.setProperty('--dx',((Math.random()*60)-30).toFixed(0)+'px');
+      snow.appendChild(f);
+    }
+    function sync(){box.classList.toggle('on',home.classList.contains('active'));}   // hidden = animation fully paused
+    new MutationObserver(sync).observe(home,{attributes:true,attributeFilter:['class']});
+    sync();
+  }catch(e){}
+})();
+</script>
 </body>
 </html>
