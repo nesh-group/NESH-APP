@@ -682,18 +682,21 @@ jobs:
         run: |
           npm init -y
           echo "legacy-peer-deps=true" > .npmrc
-          npm install @capacitor/core @capacitor/android @capacitor/cli
-          npm install @capacitor/app
-          npm install @capacitor/geolocation
-          npm install @capacitor/push-notifications
-          npm install @capacitor/local-notifications
-          npm install @capacitor/share
-          npm install @capacitor/haptics
-          npm install @capacitor-firebase/authentication firebase
-          npm install @capawesome/capacitor-app-update
-          npm install @capacitor/camera @capacitor/browser @capacitor/network @capacitor/device @capacitor/clipboard
+          # Pinned to Capacitor 8: "latest" is now Capacitor 9, which needs AGP 9 / Gradle 9 / SDK 37 / Node 24,
+          # but this workflow forces AGP 8.9.1 + Gradle 8.11.1 below. To move to 9, upgrade those steps first.
+          CAP=8
+          npm install @capacitor/core@$CAP @capacitor/android@$CAP @capacitor/cli@$CAP
+          npm install @capacitor/app@$CAP
+          npm install @capacitor/geolocation@$CAP
+          npm install @capacitor/push-notifications@$CAP
+          npm install @capacitor/local-notifications@$CAP
+          npm install @capacitor/share@$CAP
+          npm install @capacitor/haptics@$CAP
+          npm install @capacitor-firebase/authentication@$CAP firebase
+          npm install @capawesome/capacitor-app-update@$CAP
+          npm install @capacitor/camera@$CAP @capacitor/browser@$CAP @capacitor/network@$CAP @capacitor/device@$CAP @capacitor/clipboard@$CAP
           # needed by the updater's instant-apply modes (autoSplashscreen)
-          npm install @capacitor/splash-screen
+          npm install @capacitor/splash-screen@$CAP
           # Live Update plugin: its major version must match Capacitor's major version
           CAP_MAJOR=$(node -p "require('./node_modules/@capacitor/core/package.json').version.split('.')[0]")
           echo "Capacitor major: $CAP_MAJOR"
