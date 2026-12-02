@@ -29444,5 +29444,88 @@ html.nx-xm-on #nx-santa,#nx-peek{filter:none !important}
   if(w&&window.MutationObserver)new MutationObserver(function(){clearTimeout(t0);t0=setTimeout(run,300);}).observe(w,{childList:true});
 }catch(e){}})();
 </script>
+
+<style id="nesh-glow-v4">
+/* ===== Glow v4: strong glow, very few layers =====
+   Before: every bulb had its own animated glow layer (~100s of GPU layers).
+   Now: all bulbs of a strip share 2-3 glow layers (many static radial-gradients in ONE background), animated by opacity only (GPU). */
+#nx-led3 .lb i,#nx-led4 .lb i,.nx-cfx .lb i{display:none !important}
+.nxg3{position:absolute;left:0;top:0;right:0;pointer-events:none;background-repeat:no-repeat;animation:nxg3 2.4s ease-in-out infinite;will-change:opacity;transform:translateZ(0);backface-visibility:hidden}
+.nxg3.n1{animation-delay:-.8s}.nxg3.n2{animation-delay:-1.6s}
+.nxg3.hb{animation:nxg3b 1.3s steps(1,end) infinite}.nxg3.hb.n1{animation-delay:-.65s}
+@keyframes nxg3{0%,100%{opacity:.62}50%{opacity:1}}
+@keyframes nxg3b{0%,49.9%{opacity:1}50%,100%{opacity:.25}}
+/* brighter bulbs + wash of light under the strips */
+.nx-cfx .lb{box-shadow:0 0 8px 3px rgba(255,232,150,.95) !important}
+#nx-led4 .lb::after{box-shadow:0 0 10px 3px rgba(255,236,90,1) !important}
+#nx-led3 .lb{box-shadow:0 0 8px 2px var(--g,rgba(255,220,100,.9))}
+#nx-led4{background:linear-gradient(rgba(255,244,160,.55),transparent) !important}
+#nx-led3{background:linear-gradient(rgba(255,226,130,.38),transparent) !important}
+.nx-cfx{background:linear-gradient(180deg,rgba(255,236,170,.42) 0,rgba(255,236,170,.12) 40px,transparent 74px) !important}
+#nx-led .b u{box-shadow:0 0 10px 3px currentColor !important}
+/* while scrolling, pause the non-glow decorations; the glow keeps running */
+html.nx-sc #nx-snow i,html.nx-sc #nx-santa,html.nx-sc #nx-santa *,html.nx-sc #nx-peek,html.nx-sc #nx-peek *,
+html.nx-sc #nx-tree3 *,html.nx-sc #nx-timer::after,html.nx-sc #cat-card-orders::after,
+html.nx-sc #item-detail-share-btn,html.nx-sc .nh-hero *{animation-play-state:paused !important}
+/* auto "eco" mode (switched on only if THIS phone drops frames while scrolling): glow stays fully bright but stops pulsing */
+html.nx-eco .nxg3,html.nx-eco .nxg,html.nx-eco .nx-cfx .lb,html.nx-eco #nx-led3 .lb,html.nx-eco #nx-led4 .lb::after,html.nx-eco #nx-snow i{animation:none !important;opacity:1}
+html.nx-eco #nx-snow{display:none !important}
+/* long lists: skip rendering cards that are far off-screen (these have overflow:hidden already, so nothing gets clipped) */
+.food-card,.lc-card{content-visibility:auto;contain-intrinsic-size:auto 200px}
+/* snappier taps + scroll */
+html,body{-webkit-tap-highlight-color:transparent}
+button,a,[onclick],.cat-card,.food-card,.tr-card,.lc-hc,.lc-row{touch-action:manipulation}
+.screen{overscroll-behavior-y:contain;-webkit-overflow-scrolling:touch}
+</style>
+<script id="nesh-glow-v4-js">
+(function(){try{
+  var h=document.documentElement;
+  try{ if(localStorage.getItem('nx_eco')==='1')h.classList.add('nx-eco'); }catch(e){}
+  /* ---- 1) merge every bulb's glow into 2-3 shared layers per strip ---- */
+  function merge(c,n,H,dy,rx,ry,dflt,hard){
+    if(!c||c.getAttribute('data-g3'))return;
+    var bs=c.querySelectorAll('.lb'),i,g,parts=[];
+    if(!bs.length)return;
+    c.setAttribute('data-g3','1');
+    for(g=0;g<n;g++)parts.push([]);
+    for(i=0;i<bs.length;i++){
+      var st=bs[i].style,l=st.left||'50%',t=(parseFloat(st.top)||0)+dy,col=(st.getPropertyValue('--g')||'').trim()||dflt;
+      parts[i%n].push('radial-gradient(ellipse '+rx+'px '+ry+'px at '+l+' '+t+'px,'+col+' 0,rgba(255,220,90,.28) 52%,transparent 100%)');
+    }
+    for(g=n-1;g>=0;g--){
+      var d=document.createElement('div');
+      d.className='nxg3 n'+g+(hard?' hb':'');d.setAttribute('aria-hidden','true');
+      d.style.height=H+'px';d.style.backgroundImage=parts[g].join(',');
+      c.insertBefore(d,c.firstChild);
+    }
+  }
+  function run(){
+    if(!h.classList.contains('nx-xm-on'))return;
+    var a=document.querySelectorAll('.nx-cfx'),i;
+    for(i=0;i<a.length;i++)merge(a[i],3,200,12,46,54,'rgba(255,248,205,.95)',false);
+    merge(document.getElementById('nx-led3'),3,90,10,32,38,'rgba(255,226,120,.9)',false);
+    merge(document.getElementById('nx-led4'),2,110,14,44,54,'rgba(255,244,150,.95)',true);
+  }
+  run();document.addEventListener('DOMContentLoaded',run);
+  [1300,2200,3200,5000].forEach(function(t){setTimeout(run,t);});
+  var sc=document.querySelector('#screen-category'),t0=0;
+  if(sc&&window.MutationObserver)new MutationObserver(function(){clearTimeout(t0);t0=setTimeout(run,300);}).observe(sc,{childList:true,subtree:true});
+
+  /* ---- 2) pause decorations while scrolling + 3) measure this phone's frame rate ---- */
+  var tm=0,on=false,last=0,slow=0,bad=0;
+  function frame(t){ if(last&&t-last>34)slow++; last=t; if(on)requestAnimationFrame(frame); else last=0; }
+  function s(){
+    if(!on){on=true;slow=0;h.classList.add('nx-sc');requestAnimationFrame(frame);}
+    clearTimeout(tm);
+    tm=setTimeout(function(){
+      on=false;h.classList.remove('nx-sc');
+      if(slow>=6){ if(++bad>=2&&!h.classList.contains('nx-eco')){ h.classList.add('nx-eco'); try{localStorage.setItem('nx_eco','1');}catch(e){} } }
+      else if(bad>0)bad--;
+    },160);
+  }
+  document.addEventListener('scroll',s,{passive:true,capture:true});
+  document.addEventListener('touchmove',s,{passive:true});
+}catch(e){}})();
+</script>
 </body>
 </html>
