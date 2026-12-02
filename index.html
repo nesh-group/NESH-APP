@@ -21878,7 +21878,8 @@ browseLocTestBtn.addEventListener('click', () => {
   const t = window.TEST_LOCATION;
   if (!t || browseLocTestBtn.style.display === 'none') return;
   setPendingBrowsePos(t.lat, t.lng);
-  if (browseLocMap) { browseLocMap.setView([t.lat, t.lng], 15); browseLocMarker.setLatLng([t.lat, t.lng]); }
+  try { if (browseLocMap && browseLocMarker) { browseLocMap.setView([t.lat, t.lng], 15); browseLocMarker.setLatLng([t.lat, t.lng]); } } catch (e) {}   // a map error must never stop the confirm below
+  try { if (isAreaUnavailable({ lat: t.lat, lng: t.lng })) { browseLocCurrentValue.textContent = 'Default location is outside every delivery zone - please check the Test Location in the Operator Panel'; return; } } catch (e) {}
   browseLocConfirmBtn.click();
 });
 
@@ -22077,6 +22078,7 @@ browseLocConfirmBtn.addEventListener('click', () => {
     browseLocCurrentValue.textContent = "Please tap the map or use GPS to set a location first";
     return;
   }
+  if (!browseFromCheckout) window._neshManualPick = true;   // GPS updates must not replace a location picked in this picker
   if (browseFromCheckout) {
     if (isAreaUnavailable(pendingBrowsePos)) {
       showInfoModal("We don't deliver here yet", "Please pick a spot inside our delivery area.");
@@ -24254,7 +24256,10 @@ function autoDetectLocation() {
     good: 30, refineMs: 60000,   // first real GPS fix <= 50 m ends "Locating" at once (no waiting for 5 m); GPS keeps running 30 s and sharpens the pin to ~5 m in the background
     soft: 2000, softAcc: 30,     // 2 s: accept <= 30 m
     mid: 4000, midAcc: 30,
-    onDone: pos => { onLocationGranted(pos); },
+    onDone: pos => {
+      if (window._neshManualPick && state.customerPos) { try { window.neshSplash && window.neshSplash.done('loc'); } catch (e) {} return; }   // customer already picked a location by hand
+      onLocationGranted(pos);
+    },
     onRefine: pos => window.neshRefinePos(pos),
     onFail: failNow
   });
@@ -24444,6 +24449,7 @@ if (locOffLastBtn) locOffLastBtn.addEventListener('click', () => {
 window.neshRefinePos = function (pos) {
       // a sharper GPS fix arrived a few seconds after the app opened: move the pin quietly (re-draw shops only if it really moved)
       try {
+        if (window._neshManualPick) return;   // customer picked a location by hand (e.g. "Use default location") -> never move it back to GPS
         const a = state.customerPos, la = pos.coords.latitude, lo = pos.coords.longitude;
         if (!a) return;
         const R = 6371000, dLa = (la - a.lat) * Math.PI / 180, dLo = (lo - a.lng) * Math.PI / 180;
