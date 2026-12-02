@@ -1208,6 +1208,14 @@ html[data-theme="dark"] .ff-price-head{ color:#E7E0CD; }
   .menu-header.has-logo .menu-rest-name{ color:#fff; font-size:clamp(19px,5.6vw,23px); font-weight:800; line-height:1.15; letter-spacing:.3px; text-shadow:0 2px 10px rgba(0,0,0,.5); }
   .menu-header.has-logo .menu-rest-meta{ display:inline-flex; align-items:center; margin:6px 0 0; padding:3px 11px; border-radius:999px; background:rgba(242,183,5,.96); color:#2B2410; font-size:12px; font-weight:700; line-height:1.3; }
   .menu-header.has-logo .menu-rest-meta:empty{ display:none; }
+  /* Follow button under the shop name (same blue as reels); place chip moves to top-right */
+  .menu-header .menu-fol{ position:relative; display:inline-flex; align-items:center; margin:8px 0 0; background:#2F80ED; color:#fff; border:1.5px solid #2F80ED; font-weight:800; font-size:13.5px; padding:7px 16px; border-radius:10px; cursor:pointer; box-shadow:0 2px 8px rgba(0,0,0,.25); }
+  .menu-header .menu-fol:active{ transform:scale(.96); }
+  .menu-header .menu-fol.on{ background:rgba(255,255,255,.08); border-color:rgba(255,255,255,.85); }
+  .menu-place-chip{ display:none; position:absolute; top:14px; right:14px; z-index:3; max-width:45%; padding:4px 12px; border-radius:999px; background:rgba(242,183,5,.96); color:#2B2410; font-size:12px; font-weight:700; line-height:1.3; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; box-shadow:0 2px 8px rgba(0,0,0,.3); }
+  #screen-menu[data-store="0"] .menu-header.has-logo .menu-place-chip{ display:inline-flex; }
+  #screen-menu[data-store="0"] .menu-header.has-logo .menu-rest-meta{ display:none; }
+  .menu-place-chip:empty{ display:none !important; }
 
   .item-list{ padding:24px 24px 100px; display:flex; flex-direction:column; gap:12px; }
   .item-card{ display:flex; align-items:center; justify-content:space-between; gap:12px; }
@@ -5727,9 +5735,11 @@ html:not([data-theme="dark"]) #screen-menu[data-store="1"] #menu-body.rail-mode 
       <div class="menu-header-text">
         <p class="menu-rest-name" id="menu-rest-name"></p>
         <p class="menu-rest-meta" id="menu-rest-meta"></p>
+        <button type="button" id="menu-follow-btn" class="rl-fol menu-fol" style="display:none" data-shop="">Follow</button>
       </div>
       <button type="button" id="menu-pvchat-btn" style="display:none; margin-left:auto; padding:7px 13px; border-radius:999px; border:1.5px solid var(--marigold); background:#fff; color:#C97F00; font-size:12px; font-weight:700; cursor:pointer;">💬 Chat<span class="pvc-dot" id="menu-pvchat-dot"></span></button>
       <button type="button" id="menu-howto-btn" style="display:none; margin-left:auto; padding:6px 12px; border-radius:999px; border:1.5px solid var(--marigold); background:#fff; color:#C97F00; font-size:12px; font-weight:700; cursor:pointer;">How to use</button>
+      <span class="menu-place-chip" id="menu-place-chip"></span>
     </div>
     <div id="loyalty-card" style="display:none"></div>
     <div id="loyalty-card-s" style="display:none"></div>
@@ -16791,6 +16801,15 @@ function renderFoodList(list) {
   });
   let rows = info.slice();
   if (foodState.filter === 'open') rows = rows.filter(x => !x.closed.closed);
+  // Default order (All / Open now), needs the customer's location: open shops first; inside 5 km the single most popular shop
+  // (most ratings, then higher rating) is pinned on top, then everything else nearest first (5 km shops, then the farther ones).
+  if (!isMart && state.customerPos && (foodState.filter === 'all' || foodState.filter === 'open')) {
+    const _R = 5, _d = x => (x.km == null ? 1e9 : x.km);
+    const _pop = (a, b) => ((Number(b.r.ratingCount) || 0) - (Number(a.r.ratingCount) || 0)) || ((Number(b.r.rating) || 0) - (Number(a.r.rating) || 0)) || (_d(a) - _d(b));
+    rows.sort((a, b) => (a.closed.closed - b.closed.closed) || (_d(a) - _d(b)));
+    const _near = rows.filter(x => !x.closed.closed && _d(x) <= _R);
+    if (_near.length > 1) { const top = _near.slice().sort(_pop)[0]; rows = [top].concat(rows.filter(x => x !== top)); }
+  }
   else if (foodState.filter === 'nearest') rows.sort((a, b) => (a.closed.closed - b.closed.closed) || ((a.km ?? 1e9) - (b.km ?? 1e9)));
   else if (foodState.filter === 'rating') rows.sort((a, b) => (a.closed.closed - b.closed.closed) || ((Number(b.r.rating) || 0) - (Number(a.r.rating) || 0)));
   restListEl.innerHTML = '';
@@ -17103,6 +17122,7 @@ document.getElementById('howto-ok-btn').addEventListener('click', () => {
   document.getElementById('howto-overlay').classList.remove('show');
 });
 document.getElementById('menu-howto-btn').addEventListener('click', openGroceriesHowTo);
+document.getElementById('menu-follow-btn').addEventListener('click', (e) => { e.stopPropagation(); const r = state.selectedRestaurant; if (r) neshFollowToggle({ r: r }); });
 
 function openNeshStore() {
   try { if (neshAbroadActive()) neshAbSetZone(true); } catch (e) {}
@@ -17605,8 +17625,10 @@ function renderMenu() {
   try { document.getElementById('screen-menu').dataset.store = (r && r.id === 'NESH_STORE') ? '1' : '0'; } catch (e) {}
   menuRestName.innerHTML = escapeHtml(r.name) + (r.verified && window.NESH_TICK_HTML ? window.NESH_TICK_HTML : '');
   menuRestMeta.textContent = [r.cuisine, shopDeliveryLabel(r)].filter(Boolean).join(' · ');
+  try { const pc = document.getElementById('menu-place-chip'); if (pc) pc.textContent = menuRestMeta.textContent; } catch (e) {}
   document.getElementById('menu-howto-btn').style.display = 'none'; // "How to use" button removed
   try { pvcMenuSync(r); } catch (e) {}
+  try { const fb = document.getElementById('menu-follow-btn'); if (fb) { const okF = !!(r && r.id && r.id !== 'NESH_STORE'); fb.style.display = okF ? '' : 'none'; fb.dataset.shop = okF ? String(r.id) : ''; neshFollowPaint(); } } catch (e) {}
   menuRestLogo.src = r.logo || r.image || '';
   if (menuMiniLogo) { menuMiniLogo.src = r.logo || r.image || ''; menuMiniLogo.style.display = (r.logo || r.image) ? 'block' : 'none'; menuMiniLogo.onerror = () => { menuMiniLogo.style.display = 'none'; }; }
   menuRestLogo.alt = r.name || '';
