@@ -203,7 +203,7 @@ jobs:
           // One fixed overlay (compositor-only transform/opacity), the page layout is never changed. Skipped while scrolling.
           (function () {
             var SEL = 'button,.add-btn,.btn-primary,.cat-card,.rest-card2,.item-card2,.food-card,.fo-card,.food-item-tile,.food-chip,.nf-tab,[role="button"]';
-            var t0 = null, sx = 0, sy = 0, tgt = null, host = null;
+            var t0 = null, sx = 0, sy = 0, tgt = null, host = null, td = 0, r0 = null;
             function clear() { clearTimeout(t0); t0 = null; if (host) { host.remove(); host = null; } }
             document.addEventListener('pointerdown', function (e) {
               try {
@@ -211,9 +211,13 @@ jobs:
                 tgt = e.target && e.target.closest ? e.target.closest(SEL) : null;
                 if (!tgt || tgt.disabled) return;
                 sx = e.clientX; sy = e.clientY;
+                td = performance.now(); r0 = tgt.getBoundingClientRect();
                 t0 = setTimeout(function () {
                   try {
+                    // main thread was busy (heavy screen build) or the screen already changed -> no late ripple
+                    if (!tgt || !tgt.isConnected || performance.now() - td > 160) return;
                     var r = tgt.getBoundingClientRect();
+                    if (Math.abs(r.left - r0.left) > 2 || Math.abs(r.top - r0.top) > 2 || Math.abs(r.width - r0.width) > 2) return;
                     if (r.width < 24 || r.height < 24 || r.width > innerWidth * 1.05 && r.height > innerHeight * 0.6) return;
                     host = document.createElement('div'); host.id = 'nesh-ripple';
                     host.style.cssText = 'left:' + r.left + 'px;top:' + r.top + 'px;width:' + r.width + 'px;height:' + r.height + 'px;border-radius:' + getComputedStyle(tgt).borderRadius;
@@ -226,6 +230,16 @@ jobs:
               } catch (x) {}
             }, { passive: true, capture: true });
             document.addEventListener('pointermove', function (e) { if (t0 && (Math.abs(e.clientX - sx) > 8 || Math.abs(e.clientY - sy) > 8)) clear(); }, { passive: true, capture: true });
+            document.addEventListener('click', function () {
+              if (!host) return;
+              requestAnimationFrame(function () { requestAnimationFrame(function () {
+                try {
+                  if (!host) return;
+                  var r = tgt && tgt.isConnected ? tgt.getBoundingClientRect() : null;
+                  if (!r || !r0 || r.width < 1 || Math.abs(r.left - r0.left) > 2 || Math.abs(r.top - r0.top) > 2) clear();
+                } catch (x) { clear(); }
+              }); });
+            }, { passive: true, capture: true });
             ['pointercancel', 'scroll'].forEach(function (n) { document.addEventListener(n, function () { if (t0) clear(); }, { passive: true, capture: true }); });
           })();
           // Light tap vibration (native feel) on Add / primary buttons. Does nothing if the plugin is missing.
@@ -424,6 +438,30 @@ jobs:
           h = h.replace("</head>", inject + "</head>", 1)
           open(p, "w", encoding="utf-8").write(h)
           print("ota support injected")
+          PYEOF
+
+      # NO NATIVE (Play Store) UPDATE PROMPTS inside the app. The app is updated ONLY by OTA (live update).
+      # Patches the www/ copy only; the website index.html (and its version.json check) is not touched.
+      #  - the version.json check (banner / forced-update screen / has-update) is switched off in the app
+      #  - any leftover update banner, forced screen or "Update available" link is hidden
+      - name: App-only - no Play Store update prompts (OTA only)
+        run: |
+          python3 - << 'PYEOF'
+          p = "www/index.html"
+          h = open(p, encoding="utf-8").read()
+          a = "function check(force) {"
+          if h.count(a) >= 1:
+              h = h.replace(a, "function check(force) { return; /* OTA only: native update check disabled in the app */", 1)
+              print("native update check disabled")
+          else:
+              print("::warning::update check function not found - CSS hide only")
+          css = """<style id="nesh-no-native-update">
+          #play-banner, #force-update-screen, .update-only, a.native-only[href*="play.google.com"]{display:none !important;}
+          </style>
+          """
+          assert "</head>" in h, "no </head> found"
+          h = h.replace("</head>", css + "</head>", 1)
+          open(p, "w", encoding="utf-8").write(h)
           PYEOF
 
       # App-only MINIFY (smaller / faster to parse index.html -> the app opens quicker). Only the www/ copy is changed,
@@ -693,7 +731,6 @@ jobs:
           npm install @capacitor/share@$CAP
           npm install @capacitor/haptics@$CAP
           npm install @capacitor-firebase/authentication@$CAP firebase
-          npm install @capawesome/capacitor-app-update@$CAP
           npm install @capacitor/camera@$CAP @capacitor/browser@$CAP @capacitor/network@$CAP @capacitor/device@$CAP @capacitor/clipboard@$CAP
           # needed by the updater's instant-apply modes (autoSplashscreen)
           npm install @capacitor/splash-screen@$CAP
