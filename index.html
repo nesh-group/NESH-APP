@@ -29285,5 +29285,84 @@ html.nx-xm-on .nxt-l b{overflow:visible;text-shadow:0 0 10px rgba(255,214,120,.5
 html.nesh-lite #nx-timer,html.nesh-lite #nx-timer::before,html.nesh-lite #nx-tree3::before,html.nesh-lite #nxt-s{animation:none}
 @media (prefers-reduced-motion:reduce){#nx-timer,#nx-timer::before,#nx-tree3::before,#nxt-s{animation:none !important}}
 </style>
+<style id="nx-xmas7">
+/* Christmas v7: realistic card dressing (snow cap, wire + warm LED bulbs, holly corners) replaces the old dotted strip */
+html.nx-xm-on #screen-category .cat-wrap > .cat-card::after{display:none !important}
+.nx-cfx{position:absolute;inset:0;z-index:1;pointer-events:none;overflow:hidden;border-radius:inherit;
+  background:linear-gradient(180deg,rgba(255,236,170,.20) 0,rgba(255,236,170,.06) 30px,transparent 52px)}
+.nx-cfx .cs{position:absolute;left:0;top:0;width:100%;height:15px;display:block}
+.nx-cfx .cw{position:absolute;left:0;top:12px;width:100%;height:20px;overflow:visible;display:block}
+.nx-cfx .lb{position:absolute;width:4px;height:6.2px;margin-left:-2px;border-radius:50% 50% 52% 52%/36% 36% 64% 64%;transform-origin:50% 0;transform:rotate(var(--r,0deg));
+  background:radial-gradient(ellipse at 40% 30%,#fff 0 18%,#ffeeb0 50%,#e9b94a 100%);box-shadow:0 0 4px 1px rgba(255,232,150,.9);animation:nx7tw var(--t) ease-in-out var(--d) infinite}
+.nx-cfx .lb::before{content:'';position:absolute;left:50%;top:-2.3px;width:3.2px;height:2.8px;margin-left:-1.6px;border-radius:1px 1px 0 0;background:linear-gradient(90deg,#0b2410,#2f6a37,#0b2410)}
+.nx-cfx .lb i{position:absolute;left:50%;top:50%;width:30px;height:36px;margin:-9px 0 0 -15px;border-radius:50%;
+  background:radial-gradient(closest-side at 50% 28%,rgba(255,244,190,.85) 0,rgba(255,226,120,.30) 45%,transparent 100%);animation:nx7gl var(--t) ease-in-out var(--d) infinite}
+@keyframes nx7tw{0%,100%{opacity:.6}50%{opacity:1}}
+@keyframes nx7gl{0%,100%{opacity:.25;transform:scale(.8)}50%{opacity:1;transform:scale(1.08)}}
+.nx-cfx .hl{position:absolute;display:block;width:60px;top:-3px}
+.nx-cfx .hl svg{display:block;width:100%;height:auto;overflow:visible}
+.nx-cfx .hl.l{left:-5px}.nx-cfx .hl.r{right:-5px}
+html.nesh-lite .nx-cfx .lb,html.nesh-lite .nx-cfx .lb i{animation:none}
+@media (prefers-reduced-motion:reduce){.nx-cfx .lb,.nx-cfx .lb i{animation:none !important}}
+</style>
+<script id="nx-xmas7-js">
+(function(){try{
+  var h=document.documentElement,uid=0;
+  function rng(a){return function(){a|=0;a=a+0x6D2B79F5|0;var t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
+  function n1(v){return Math.round(v*10)/10;}
+  function holly(flip,seed){
+    var r=rng(seed),id='ch'+(uid++),L='M0 0Q3 -5 7 -4L9 -8.5Q12 -4 16 -5L18.5 -9.5Q21 -4 26 -3L33 0L26 3Q21 4 18.5 9.5L16 5Q12 4 9 8.5L7 4Q3 5 0 0Z',
+        A=[-30,6,40,74,108],s='<svg viewBox="0 0 80 80" xmlns="http://www.w3.org/2000/svg"><defs>'
+      +'<linearGradient id="'+id+'g" x1="0" x2="1"><stop offset="0" stop-color="#0d4a22"/><stop offset=".55" stop-color="#1f7a3a"/><stop offset="1" stop-color="#3da356"/></linearGradient>'
+      +'<radialGradient id="'+id+'b" cx=".35" cy=".3" r=".8"><stop offset="0" stop-color="#fff"/><stop offset=".22" stop-color="#ff4d43"/><stop offset="1" stop-color="#8a0f0f"/></radialGradient></defs>';
+    s+='<g transform="'+(flip?'translate(80 0) scale(-1 1)':'')+'"><g transform="translate(14 14)">';
+    for(var i=0;i<A.length;i++){var sc=.8+r()*.4;
+      s+='<g transform="rotate('+A[i]+') scale('+n1(sc)+')"><path d="'+L+'" fill="url(#'+id+'g)" stroke="#0a3a1a" stroke-width=".5" stroke-linejoin="round"/><path d="M1 0L30 0" stroke="#8fd69c" stroke-opacity=".55" stroke-width=".6"/></g>';}
+    var B=[[2,2],[9,-1],[5,8],[-2,9]];
+    for(i=0;i<B.length;i++)s+='<circle cx="'+B[i][0]+'" cy="'+B[i][1]+'" r="'+(i<3?4.4:3.4)+'" fill="url(#'+id+'b)" stroke="rgba(70,0,0,.35)" stroke-width=".4"/><circle cx="'+(B[i][0]-1.4)+'" cy="'+(B[i][1]-1.5)+'" r=".9" fill="#fff" fill-opacity=".85"/>';
+    return s+'</g></g></svg>';
+  }
+  function snowCap(seed){
+    var r=rng(seed),x=0,d='M0 0H400V6',pts=[],k;
+    for(x=400;x>0;){var w=14+r()*22,nx=Math.max(0,x-w),dep=7+r()*8;d+=' Q'+n1((x+nx)/2)+' '+n1(dep+4)+' '+n1(nx)+' '+n1(6+r()*3);x=nx;}
+    d+=' Z';
+    return '<svg class="cs" viewBox="0 0 400 18" preserveAspectRatio="none"><path d="'+d+'" fill="#b4c8e4" fill-opacity=".85" transform="translate(0 1.6)"/><path d="'+d+'" fill="#fff"/></svg>';
+  }
+  function fx(seed){
+    var N=6,k,j,w=1000/N,d='M0 2',s='',ts=[.33,.67],ys=[10,10],rot=[10,-10];
+    for(k=0;k<N;k++)d+=' Q'+n1(k*w+w/2)+' 20 '+n1((k+1)*w)+' 2';
+    s+=snowCap(seed).replace('<path d="'+'','<path d="');
+    s+='<svg class="cw" viewBox="0 0 1000 20" preserveAspectRatio="none"><path d="'+d+'" fill="none" stroke="#1b2c16" stroke-width="1.1" vector-effect="non-scaling-stroke"/></svg>';
+    for(k=0;k<N;k++)for(j=0;j<2;j++){
+      var idx=k*2+j;
+      s+='<span class="lb" style="left:'+n1((k+ts[j])*100/N)+'%;top:'+(12+ys[j])+'px;--r:'+rot[j]+'deg;--t:'+(idx%2?2.2:2.9)+'s;--d:-'+n1(idx*.37)+'s"><i></i></span>';
+    }
+    s+='<span class="lb" style="left:7px;top:52px;--t:2.6s;--d:-.8s"><i></i></span><span class="lb" style="left:5px;top:78px;--t:2.2s;--d:-1.6s"><i></i></span>';
+    s+='<span class="hl l">'+holly(false,seed+3)+'</span><span class="hl r">'+holly(true,seed+8)+'</span>';
+    return s;
+  }
+  function build(){
+    if(!h.classList.contains('nx-xm-on'))return;
+    var cs=document.querySelectorAll('#screen-category .cat-wrap > .cat-card'),i;
+    for(i=0;i<cs.length;i++){
+      if(cs[i].querySelector(':scope > .nx-cfx'))continue;
+      var d=document.createElement('div');d.className='nx-cfx';d.setAttribute('aria-hidden','true');d.innerHTML=fx(5+i*7);cs[i].appendChild(d);
+    }
+  }
+  build();document.addEventListener('DOMContentLoaded',build);setTimeout(build,900);setTimeout(build,2500);
+  var wrap=document.querySelector('#screen-category .cat-wrap');
+  if(wrap&&window.MutationObserver)new MutationObserver(function(){build();}).observe(wrap,{childList:true});
+}catch(e){}})();
+</script>
+<style id="nx-xmas8">
+/* Christmas v8: card bulbs breathe (glow swells and fades) and the light visibly falls onto the photo */
+.nx-cfx .lb{animation:nx8tw var(--t) ease-in-out var(--d) infinite}
+.nx-cfx .lb i{width:76px;height:90px;margin:-14px 0 0 -38px;
+  background:radial-gradient(closest-side at 50% 24%,rgba(255,248,205,.95) 0,rgba(255,228,120,.52) 30%,rgba(255,204,80,.20) 60%,transparent 100%);
+  animation:nx8gl var(--t) ease-in-out var(--d) infinite}
+@keyframes nx8tw{0%,100%{opacity:.3}50%{opacity:1}}
+@keyframes nx8gl{0%,100%{opacity:.06;transform:scale(.5)}50%{opacity:1;transform:scale(1.12)}}
+.nx-cfx{background:linear-gradient(180deg,rgba(255,236,170,.28) 0,rgba(255,236,170,.08) 34px,transparent 60px)}
+</style>
 </body>
 </html>
