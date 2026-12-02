@@ -29481,7 +29481,7 @@ html.nx-eco #nx-snow i{animation-name:nxfall !important;animation-iteration-coun
 }catch(e){}})();
 (function(){try{
   var h=document.documentElement;
-  try{ if(localStorage.getItem('nx_eco')==='1')h.classList.add('nx-eco'); }catch(e){}
+  try{ localStorage.removeItem('nx_eco'); }catch(e){}
   /* ---- 1) merge every bulb's glow into 2-3 shared layers per strip ---- */
   function merge(c,n,H,dy,rx,ry,dflt,hard){
     if(!c||c.getAttribute('data-g3'))return;
@@ -29516,12 +29516,10 @@ html.nx-eco #nx-snow i{animation-name:nxfall !important;animation-iteration-coun
   var tm=0,on=false,last=0,slow=0,bad=0;
   function frame(t){ if(last&&t-last>34)slow++; last=t; if(on)requestAnimationFrame(frame); else last=0; }
   function s(){
-    if(!on){on=true;slow=0;h.classList.add('nx-sc');requestAnimationFrame(frame);}
+    if(!on){on=true;slow=0;h.classList.add('nx-sc');}
     clearTimeout(tm);
     tm=setTimeout(function(){
       on=false;h.classList.remove('nx-sc');
-      if(slow>=6){ if(++bad>=2&&!h.classList.contains('nx-eco')){ h.classList.add('nx-eco'); try{localStorage.setItem('nx_eco','1');}catch(e){} } }
-      else if(bad>0)bad--;
     },160);
   }
   document.addEventListener('scroll',s,{passive:true,capture:true});
@@ -29559,5 +29557,96 @@ html.nx-eco #nx-snow i{animation-name:nxfall !important;animation-iteration-coun
   var sc=document.querySelector('#screen-category'),t0=0;
   if(sc&&window.MutationObserver)new MutationObserver(function(){clearTimeout(t0);t0=setTimeout(run,300);}).observe(sc,{childList:true,subtree:true});
 }catch(e){}})();</script>
+
+<style id="nesh-final-perf">
+/* ===== NESH final perf pass: smooth scroll, no blank/white tiles, snow never freezes ===== */
+/* A) no permanent GPU layers on decorations (too many layers = WebView drops tiles -> blank header / white cards) */
+.nxg,.nxg5,.nxg3,#nx-led3,#nx-led4,.nx-cfx,#nx-tree3,#nx-snow i{will-change:auto !important;backface-visibility:visible !important}
+.nxg,.nxg5,.nxg3,#nx-led3,#nx-led4,.nx-cfx,#nx-tree3,#nx-snow{transform:none !important}
+.nx-cfx,#nx-led3,#nx-led4{contain:none !important}
+/* B) off-screen decorations: animation removed completely (not just paused) so their layers are released */
+.nx-off,.nx-off *,.nx-off::before,.nx-off::after,.nx-off .lb::after{animation:none !important}
+/* C) while the finger is scrolling every twinkle is frozen in a lit state and its layer is released */
+html.nx-sc .nxg,html.nx-sc .nxg5,html.nx-sc #nx-led4 .lb::after,html.nx-sc .nx-cfx .lb,
+html.nx-sc #nx-timer::after,html.nx-sc #nx-tree3 *,html.nx-sc #cat-card-orders::after,
+html.nx-sc #nx-santa,html.nx-sc #nx-santa *,html.nx-sc #nx-peek,html.nx-sc #nx-peek *,html.nx-sc .nx-ph,html.nx-sc .nx-ph *{animation:none !important}
+html.nx-sc .nxg{opacity:.85 !important}
+html.nx-sc .nxg5{opacity:.55 !important}
+/* D) no content-visibility pop-in (it paints blank white boxes while scrolling) */
+.food-card,.lc-card{content-visibility:visible !important;contain-intrinsic-size:auto !important}
+/* F) snow = one canvas */
+#nx-snow{contain:strict}
+#nx-snow canvas{position:absolute;left:0;top:0;width:100%;height:100%;display:block;pointer-events:none}
+#nx-snow i{display:none !important}
+</style>
+<script id="nesh-final-perf-js">
+(function(){try{
+  var h=document.documentElement;
+  h.classList.remove('nx-eco');
+  try{localStorage.removeItem('nx_eco');}catch(e){}
+
+  /* ---------- 1) SNOW on a single canvas: always keeps falling (also while scrolling) ---------- */
+  var wrap=document.getElementById('nx-snow');
+  if(wrap){
+    while(wrap.firstChild)wrap.removeChild(wrap.firstChild);
+    var cv=document.createElement('canvas');wrap.appendChild(cv);
+    var ctx=cv.getContext('2d');
+    if(ctx){
+      var N=34,fl=[],sprites=[],W=0,H=0,S=1,raf=0,last=0,running=false,GL=['\u2744','\u2745','\u2022','\u2746'];
+      function mkSprites(){
+        sprites=[];
+        for(var k=0;k<GL.length;k++){
+          var c=document.createElement('canvas'),px=Math.ceil(22*S);c.width=c.height=px;
+          var x=c.getContext('2d');x.fillStyle='#fff';x.textAlign='center';x.textBaseline='middle';
+          x.shadowColor='rgba(120,150,200,.55)';x.shadowBlur=2*S;
+          x.font=(16*S)+'px sans-serif';x.fillText(GL[k],px/2,px/2+S);
+          sprites.push(c);
+        }
+      }
+      function size(){
+        W=wrap.clientWidth||window.innerWidth;H=wrap.clientHeight||window.innerHeight;
+        S=Math.min(window.devicePixelRatio||1,1.5);
+        cv.width=Math.round(W*S);cv.height=Math.round(H*S);
+        mkSprites();
+      }
+      function seed(){
+        fl=[];
+        for(var i=0;i<N;i++)fl.push({x:Math.random()*W,y:Math.random()*H,s:8+Math.random()*11,v:34+Math.random()*46,
+          a:.55+Math.random()*.45,ph:Math.random()*6.28,sw:10+Math.random()*22,sp:.5+Math.random()*.8,g:i%4});
+      }
+      function draw(t){
+        raf=0;if(!running)return;
+        raf=requestAnimationFrame(draw);
+        var dt=t-last;if(dt<30)return;           // ~30fps is plenty for snow and leaves the main thread free for scrolling
+        if(dt>100)dt=100;last=t;var d=dt/1000;
+        ctx.setTransform(1,0,0,1,0,0);ctx.clearRect(0,0,cv.width,cv.height);
+        for(var i=0;i<fl.length;i++){
+          var f=fl[i];f.y+=f.v*d;f.ph+=f.sp*d;
+          if(f.y>H+16){f.y=-16;f.x=Math.random()*W;}
+          var x=(f.x+Math.sin(f.ph)*f.sw)*S,y=f.y*S,sz=f.s*S*1.0;
+          ctx.globalAlpha=f.a;ctx.drawImage(sprites[f.g],x-sz/2,y-sz/2,sz,sz);
+        }
+        ctx.globalAlpha=1;
+      }
+      function start(){if(running||document.hidden)return;running=true;if(!W)size();if(!fl.length)seed();last=0;raf=requestAnimationFrame(draw);}
+      function stop(){running=false;if(raf){cancelAnimationFrame(raf);raf=0;}}
+      function sync(){if(wrap.classList.contains('on'))start();else stop();}
+      size();seed();sync();
+      new MutationObserver(sync).observe(wrap,{attributes:true,attributeFilter:['class']});
+      document.addEventListener('visibilitychange',function(){if(document.hidden)stop();else sync();});
+      var rt=0;window.addEventListener('resize',function(){clearTimeout(rt);rt=setTimeout(function(){size();seed();},200);});
+    }
+  }
+
+  /* ---------- 3) images decode off the main thread (no scroll hitch, no white flashes) ---------- */
+  function imgs(){
+    var a=document.images,i;
+    for(i=0;i<a.length;i++){if(!a[i].getAttribute('decoding'))a[i].setAttribute('decoding','async');}
+  }
+  imgs();document.addEventListener('DOMContentLoaded',imgs);[1200,3000,6000].forEach(function(t){setTimeout(imgs,t);});
+  var it=0,sc=document.getElementById('screen-category');
+  if(sc&&window.MutationObserver)new MutationObserver(function(){clearTimeout(it);it=setTimeout(imgs,400);}).observe(sc,{childList:true,subtree:true});
+}catch(e){}})();
+</script>
 </body>
 </html>
