@@ -681,6 +681,7 @@ jobs:
       - name: Init npm + install Capacitor
         run: |
           npm init -y
+          echo "legacy-peer-deps=true" > .npmrc
           npm install @capacitor/core @capacitor/android @capacitor/cli
           npm install @capacitor/app
           npm install @capacitor/geolocation
