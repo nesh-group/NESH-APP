@@ -14976,11 +14976,11 @@ async function registerCustomerPush(phone) {
   if (!hasNativePush()) { await registerWebPush(false); updateNotifBellStatus(); return; }
   try {
     const { PushNotifications } = window.Capacitor.Plugins;
-    const permStatus = await PushNotifications.checkPermissions();
-    if (permStatus.receive === 'granted') {
-      await PushNotifications.register();
-    }
-    // Not granted (default/prompt or denied) — do nothing here. Asking is
+    // App open: ALWAYS register the FCM token (no permission dialog). Android 12 and below: permission is
+    // automatic, so pushes work right away. Android 13+: the token is saved now, and notifications start
+    // showing as soon as the customer taps Allow (asked later, from the Food/other card).
+    try { await PushNotifications.register(); } catch (e) {}
+    // The permission dialog is NOT shown here. Asking is
     // only allowed from maybePromptNotificationPermission() (after an
     // order is placed) or the home-notif-btn click handler.
   } catch (e) {}
