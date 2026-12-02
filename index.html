@@ -29364,5 +29364,38 @@ html.nesh-lite .nx-cfx .lb,html.nesh-lite .nx-cfx .lb i{animation:none}
 @keyframes nx8gl{0%,100%{opacity:.06;transform:scale(.5)}50%{opacity:1;transform:scale(1.12)}}
 .nx-cfx{background:linear-gradient(180deg,rgba(255,236,170,.28) 0,rgba(255,236,170,.08) 34px,transparent 60px)}
 </style>
+<style id="nx-xmas9">
+/* Christmas v9: scroll-smoothness pass. Decorations pause while the page scrolls or is off-screen; fewer animated glow layers; no repaint-heavy effects. */
+html.nx-xm-on #nx-timer{animation:nx6in .7s cubic-bezier(.2,.8,.25,1) backwards}
+html.nx-xm-on #nx-timer::before{display:none !important;animation:none !important}
+html.nx-xm-on #nxt-s{animation:none !important}
+.nx-cfx{contain:layout paint}
+/* only a third of the bulbs carry a glow layer (the rest still twinkle) */
+#nx-led3 .lb:not(:nth-child(3n)) i,#nx-led4 .lb:not(:nth-child(3n)) i{display:none}
+.nx-cfx .lb:nth-child(even) i{display:none}
+/* pause everything festive while scrolling */
+html.nx-sc #nx-led3 *,html.nx-sc #nx-led4 *,html.nx-sc #nx-led4 .lb::after,html.nx-sc .nx-cfx *,html.nx-sc #nx-tree3 *,html.nx-sc #nx-tree3::before,
+html.nx-sc #nx-timer::after,html.nx-sc #nx-snow i,html.nx-sc #nx-santa,html.nx-sc #nx-santa *,html.nx-sc #nx-peek .nx-ph,html.nx-sc #nx-peek .nx-bl,html.nx-sc .nx-ph .nx-bl,
+html.nx-sc #cat-card-orders::after,html.nx-sc #screen-category .sw-head::after{animation-play-state:paused !important}
+/* ...and while that block is not on screen */
+.nx-off,.nx-off *,.nx-off::before,.nx-off::after,.nx-off .lb::after{animation-play-state:paused !important}
+</style>
+<script id="nx-xmas9-js">
+(function(){try{
+  var h=document.documentElement,tm=0;
+  function onS(){if(!h.classList.contains('nx-sc'))h.classList.add('nx-sc');clearTimeout(tm);tm=setTimeout(function(){h.classList.remove('nx-sc');},200);}
+  document.addEventListener('scroll',onS,{capture:true,passive:true});
+  document.addEventListener('touchmove',onS,{passive:true});
+  if(!('IntersectionObserver' in window))return;
+  var io=new IntersectionObserver(function(es){es.forEach(function(e){e.target.classList.toggle('nx-off',!e.isIntersecting);});},{rootMargin:'60px'}),seen=[];
+  function watch(){
+    var q=document.querySelectorAll('.nx-cfx,#nx-led4,#nx-led3,#nx-tree3'),i;
+    for(i=0;i<q.length;i++)if(seen.indexOf(q[i])<0){seen.push(q[i]);io.observe(q[i]);}
+  }
+  watch();setTimeout(watch,1200);setTimeout(watch,3000);
+  var w=document.querySelector('#screen-category');
+  if(w&&window.MutationObserver)new MutationObserver(function(){watch();}).observe(w,{childList:true,subtree:true});
+}catch(e){}})();
+</script>
 </body>
 </html>
