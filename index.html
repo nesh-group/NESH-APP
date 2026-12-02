@@ -26748,7 +26748,7 @@ setTimeout(async function(){try{var a=JSON.parse(localStorage.getItem('nesh_pr')
     var top=parseFloat(getComputedStyle(w).top)||0;
     w.classList.toggle('np-stuck', w.getBoundingClientRect().top<=top+1 && window.scrollY>40);
   }
-  window.addEventListener('scroll',upd,{passive:true,capture:true});
+  (function(){var _r=0;window.addEventListener('scroll',function(e){var t=e&&e.target;if(t===document||t===document.documentElement||t===document.body||(t&&t.classList&&t.classList.contains('screen')))if(!_r){_r=requestAnimationFrame(function(){_r=0;upd();});}},{passive:true,capture:true});})();
   window.addEventListener('resize',upd);
 })();
 </script>
@@ -27333,7 +27333,7 @@ html[data-theme="dark"] .order-summary-overlay{ background:#1D1910; }
 /* ===== Bottom nav: floating pill look (Home page + Food page) ===== */
 #nesh-bnav,#nesh-fnav{
   width:calc(100% - 44px); bottom:calc(8px + env(safe-area-inset-bottom)); gap:4px; padding:4px;
-  background:rgba(255,251,239,.94); -webkit-backdrop-filter:blur(14px); backdrop-filter:blur(14px);
+  background:rgba(255,251,239,.97);
   border:1px solid rgba(242,183,5,.35); border-radius:999px;
   box-shadow:0 8px 20px -6px rgba(150,100,0,.32), 0 2px 5px rgba(150,100,0,.1);
   transition:transform .3s cubic-bezier(.4,0,.2,1);
@@ -27739,7 +27739,7 @@ body.has-fnav.nav-hid .order-progress-bar, body.has-bnav.nav-hid .order-progress
     ff.classList.toggle('ff-stuck', ff.getBoundingClientRect().top<=h+1 && window.scrollY>40);
   }
   function req(){ if(!raf) raf=requestAnimationFrame(upd); }
-  window.addEventListener('scroll',req,{passive:true,capture:true});
+  window.addEventListener('scroll',function(e){var t=e&&e.target;if(t===document||t===document.documentElement||t===document.body||(t&&t.classList&&t.classList.contains('screen')))req();},{passive:true,capture:true});
   window.addEventListener('resize',req);
   window.addEventListener('load',function(){ find(); if(sw && window.ResizeObserver) new ResizeObserver(req).observe(sw); req(); });
 })();
@@ -27799,7 +27799,7 @@ body.has-fnav.nav-hid .order-progress-bar, body.has-bnav.nav-hid .order-progress
     if(slot){ if(cat==='hotel'){ var p=Math.min(1,Math.max(0,(y-10)/110)); slot.style.opacity=String(1-p); slot.style.transition='none'; var _pz=y>140; if(_pz!==slot.__pz){ slot.__pz=_pz; slot.classList.toggle('nh-paused',_pz); } } else { slot.style.opacity=''; if(slot.__pz){ slot.__pz=false; slot.classList.remove('nh-paused'); } } }
   }
   function req(){ if(!raf) raf=requestAnimationFrame(upd); }
-  window.addEventListener('scroll',req,{passive:true,capture:true});
+  window.addEventListener('scroll',function(e){var t=e&&e.target;if(t===document||t===document.documentElement||t===document.body||(t&&t.classList&&t.classList.contains('screen')))req();},{passive:true,capture:true});
   var lastW=window.innerWidth;
   window.addEventListener('resize',function(){ if(window.innerWidth!==lastW){ lastW=window.innerWidth; unpin(); } req(); });
   window.addEventListener('load',function(){ req(); if(init() && window.ResizeObserver) new ResizeObserver(req).observe(sw); });
@@ -28386,7 +28386,7 @@ body.has-fnav.fn-kb #screen-home{ padding-bottom:20px !important; }
       }, 200);
     }
     new MutationObserver(soon).observe(document.documentElement, { attributes: true, subtree: true, attributeFilter: ['class', 'data-cat', 'data-theme', 'hidden'] });
-    window.addEventListener('scroll', soon, true);
+    window.addEventListener('scroll', function(e){var t=e&&e.target;if(t===document||t===document.documentElement||t===document.body||(t&&t.classList&&t.classList.contains('screen')))soon();}, {passive:true,capture:true});
     window.addEventListener('resize', soon);
     document.addEventListener('visibilitychange', soon);
     [300, 1200, 3000, 6000].forEach(function (t) { setTimeout(apply, t); });
@@ -29374,9 +29374,6 @@ html.nx-xm-on #nxt-s{animation:none !important}
 #nx-led3 .lb:not(:nth-child(3n)) i,#nx-led4 .lb:not(:nth-child(3n)) i{display:none}
 .nx-cfx .lb:nth-child(even) i{display:none}
 /* pause everything festive while scrolling */
-html.nx-sc #nx-led3 *,html.nx-sc #nx-led4 *,html.nx-sc #nx-led4 .lb::after,html.nx-sc .nx-cfx *,html.nx-sc #nx-tree3 *,html.nx-sc #nx-tree3::before,
-html.nx-sc #nx-timer::after,html.nx-sc #nx-snow i,html.nx-sc #nx-santa,html.nx-sc #nx-santa *,html.nx-sc #nx-peek .nx-ph,html.nx-sc #nx-peek .nx-bl,html.nx-sc .nx-ph .nx-bl,
-html.nx-sc #cat-card-orders::after,html.nx-sc #screen-category .sw-head::after{animation-play-state:paused !important}
 /* ...and while that block is not on screen */
 .nx-off,.nx-off *,.nx-off::before,.nx-off::after,.nx-off .lb::after{animation-play-state:paused !important}
 </style>
@@ -29384,8 +29381,6 @@ html.nx-sc #cat-card-orders::after,html.nx-sc #screen-category .sw-head::after{a
 (function(){try{
   var h=document.documentElement,tm=0;
   function onS(){if(!h.classList.contains('nx-sc'))h.classList.add('nx-sc');clearTimeout(tm);tm=setTimeout(function(){h.classList.remove('nx-sc');},200);}
-  document.addEventListener('scroll',onS,{capture:true,passive:true});
-  document.addEventListener('touchmove',onS,{passive:true});
   if(!('IntersectionObserver' in window))return;
   var io=new IntersectionObserver(function(es){es.forEach(function(e){e.target.classList.toggle('nx-off',!e.isIntersecting);});},{rootMargin:'60px'}),seen=[];
   function watch(){
@@ -29395,6 +29390,58 @@ html.nx-sc #cat-card-orders::after,html.nx-sc #screen-category .sw-head::after{a
   watch();setTimeout(watch,1200);setTimeout(watch,3000);
   var w=document.querySelector('#screen-category');
   if(w&&window.MutationObserver)new MutationObserver(function(){watch();}).observe(w,{childList:true,subtree:true});
+}catch(e){}})();
+</script>
+
+<style id="nesh-smooth-v1">
+/* Smooth-scroll pass: decorations keep animating while scrolling, but are cheap (no filters, smaller glow layers, isolated layers) */
+html.nx-xm-on #nx-santa,#nx-peek{filter:none !important}
+#nx-snow{contain:layout paint}
+#nx-snow i{text-shadow:none !important}
+.nx-cfx .lb i{width:44px !important;height:52px !important;margin:-8px 0 0 -22px !important}
+#nx-led3 .lb i{width:22px !important;height:26px !important;margin:-9px 0 0 -11px !important}
+#nx-led4 .lb i{width:32px !important;height:40px !important;margin-left:-16px !important}
+#nx-led3,#nx-led4,.nx-cfx,#nx-tree3{transform:translateZ(0);backface-visibility:hidden}
+.nx-cfx{contain:layout paint style}
+#nesh-bnav,#nesh-fnav{-webkit-backdrop-filter:none !important;backdrop-filter:none !important;will-change:transform}
+.screen{-webkit-overflow-scrolling:touch}
+@media (hover:none){html{scroll-behavior:auto !important}}
+</style>
+
+<style id="nesh-smooth-v2">
+/* App-home Christmas lights: bulbs are grouped into 2-3 twinkle groups, so ~300 separately animated layers become ~30. Same look, far cheaper to scroll. */
+.nxg{position:absolute;left:0;top:0;right:0;bottom:0;pointer-events:none;animation:nxg 2.4s ease-in-out infinite;will-change:opacity}
+.nxg1{animation-delay:-.8s}.nxg2{animation-delay:-1.6s}
+.nxg-b{animation:nxgb 1.3s steps(1,end) infinite}
+.nxg-b.nxg1{animation-delay:-.65s}
+@keyframes nxg{0%,100%{opacity:.35}50%{opacity:1}}
+@keyframes nxgb{0%,49.9%{opacity:1}50%,100%{opacity:.3}}
+.nxg .lb,.nxg .lb i,.nxg .lb::after{animation:none !important}
+.nxg .lb i{transform:none !important;opacity:.8 !important}
+#nx-led4 .nxg .lb::after{opacity:1 !important}
+</style>
+<script id="nesh-smooth-v2-js">
+(function(){try{
+  var h=document.documentElement;
+  function group(c,n,cls){
+    if(!c||c.getAttribute('data-g'))return;
+    var bs=c.querySelectorAll(':scope > .lb'); if(!bs.length)return;
+    c.setAttribute('data-g','1');
+    var ws=[],i,w;
+    for(i=0;i<n;i++){w=document.createElement('span');w.className='nxg nxg'+i+(cls?' '+cls:'');w.setAttribute('aria-hidden','true');c.insertBefore(w,bs[0]);ws.push(w);}
+    for(i=0;i<bs.length;i++)ws[i%n].appendChild(bs[i]);
+  }
+  function run(){
+    if(!h.classList.contains('nx-xm-on'))return;
+    var a=document.querySelectorAll('.nx-cfx'),i;
+    for(i=0;i<a.length;i++)group(a[i],3);
+    group(document.getElementById('nx-led3'),3);
+    group(document.getElementById('nx-led4'),2,'nxg-b');
+  }
+  run();document.addEventListener('DOMContentLoaded',run);
+  [1100,2000,3000,4500].forEach(function(t){setTimeout(run,t);});
+  var w=document.querySelector('#screen-category .cat-wrap'),t0=0;
+  if(w&&window.MutationObserver)new MutationObserver(function(){clearTimeout(t0);t0=setTimeout(run,300);}).observe(w,{childList:true});
 }catch(e){}})();
 </script>
 </body>
