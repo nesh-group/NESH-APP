@@ -2937,12 +2937,14 @@ html.nesh-abroad-direct #screen-home[data-pravasi="1"] .home-back-btn{ display:n
     radial-gradient(180px 140px at -6% 100%, rgba(168,123,0,.30), rgba(168,123,0,0) 72%),
     linear-gradient(180deg,#F7C61F 0%,#F2B705 55%,#E3A500 100%);
 }
-#screen-category .sw-top{ align-items:flex-start; gap:12px; }
-#screen-category .sw-hello{ min-width:0; display:flex; flex-direction:row; align-items:center; gap:8px; }
+#screen-category .sw-top{ align-items:center; gap:8px; }
+/* name gets all the free width; VERIFIED badge sits under it so nothing overlaps */
+#screen-category .sw-hello{ flex:1 1 auto; min-width:0; display:flex; flex-direction:column; align-items:flex-start; justify-content:center; gap:5px; }
 #screen-category .sw-hello .eyebrow{
   color:#2B2410; font-family:'Poppins','Inter',sans-serif; font-weight:800;
-  font-size:21px; line-height:1.1; letter-spacing:-.2px;
-  max-width:42vw; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;
+  font-size:21px; line-height:1.15; letter-spacing:-.2px;
+  max-width:100%; white-space:normal; overflow-wrap:anywhere;
+  display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; overflow:hidden;
 }
 #screen-category .cat-badge-verified{
   gap:3px; padding:3px 9px 3px 7px; border:none; flex:none; border-radius:999px;
@@ -8964,12 +8966,33 @@ function openCategory(cat, opts) {
   state.category = cat; // was never set here — a previous Groceries visit left it as 'groceries'
   window._neshCatAt = Date.now();
   try { _shopLoadKey = null; syncShopLoading(); } catch (e) {}   // tapping a card: make sure this location's shops are being loaded
+  if (opts && opts.defer) {
+    // INSTANT TAP: switch the screen first (the browser paints it at once), build the heavy shop list right after.
+    try { const _hs = document.getElementById('screen-home'); if (_hs) _hs.dataset.cat = cat; } catch (e) {}
+    neshPaintFirst('home', () => {
+      renderHome();
+      persistScreen('home', { category: cat });
+      try { if (state.pravasi && typeof pvSyncAirportHeader === 'function') { pvSyncAirportHeader(); renderRestaurantList(); } } catch (e) {}
+    });
+    return;
+  }
   renderHome();
   showScreen('home');
   persistScreen('home', { category: cat });
   // Pravasi from the category cards: renderHome() ran while the category screen was still active, so the airport pin /
   // header were skipped (pvApplyAirportPos ignores that screen). Re-apply them now that the Pravasi screen is showing.
   try { if (state.pravasi && typeof pvSyncAirportHeader === 'function') { pvSyncAirportHeader(); renderRestaurantList(); } } catch (e) {}
+}
+
+// Paint-first navigation: show the target screen right away (content hidden + small spinner), then run the heavy
+// render on the next frame and reveal it. The tap feels instant instead of freezing while the list is built.
+function neshPaintFirst(id, render) {
+  const el = document.getElementById('screen-' + id);
+  if (!el) { try { render(); } finally { showScreen(id); } return; }
+  el.classList.add('nesh-pending');
+  showScreen(id);
+  const run = () => { try { render(); } catch (e) { try { console.error(e); } catch (e2) {} } finally { el.classList.remove('nesh-pending'); } };
+  requestAnimationFrame(() => setTimeout(run, 0));
 }
 
 // ---------- FOOD OFFERS STRIP ----------
@@ -11110,9 +11133,9 @@ document.getElementById('ep-save-btn').addEventListener('click', async () => {
 });
 
 neshApplyLang(); // apply the saved language (English = no changes)
-document.getElementById('cat-card-food').addEventListener('click', () => { if (neshAbroadCardsOn()) { neshAbFoodGate(() => { openCategory('hotel'); offerWebNotificationOnce(); }); return; } maybeDetectLocationOnCategoryTap(); requireLocationThen(() => { openCategory('hotel'); offerWebNotificationOnce(); }); });
-document.getElementById('cat-card-groceries').addEventListener('click', () => { if (neshAbroadCardsOn()) { neshAbFoodGate(() => { openNeshStore(); offerWebNotificationOnce(); }); return; } maybeDetectLocationOnCategoryTap(); requireLocationThen(() => { openNeshStore(); offerWebNotificationOnce(); }); });
-document.getElementById('cat-card-online-shop').addEventListener('click', () => { maybeDetectLocationOnCategoryTap(); requireLocationThen(() => { openCategory('online_shop'); offerWebNotificationOnce(); }); });
+document.getElementById('cat-card-food').addEventListener('click', () => { if (neshAbroadCardsOn()) { neshAbFoodGate(() => { openCategory('hotel'); offerWebNotificationOnce(); }); return; } maybeDetectLocationOnCategoryTap(); requireLocationThen(() => { openCategory('hotel', { defer: true }); setTimeout(offerWebNotificationOnce, 400); }); });
+document.getElementById('cat-card-groceries').addEventListener('click', () => { if (neshAbroadCardsOn()) { neshAbFoodGate(() => { openNeshStore(); offerWebNotificationOnce(); }); return; } maybeDetectLocationOnCategoryTap(); requireLocationThen(() => { openNeshStore({ defer: true }); setTimeout(offerWebNotificationOnce, 400); }); });
+document.getElementById('cat-card-online-shop').addEventListener('click', () => { maybeDetectLocationOnCategoryTap(); requireLocationThen(() => { openCategory('online_shop', { defer: true }); setTimeout(offerWebNotificationOnce, 400); }); });
 document.getElementById('home-cat-back-btn').addEventListener('click', goToCategoryScreen);
 document.getElementById('cat-card-taxi').addEventListener('click', () => { maybeDetectLocationOnCategoryTap(); goToTaxiBooking(); offerWebNotificationOnce(); });
 document.getElementById('cat-card-bus').addEventListener('click', () => { maybeDetectLocationOnCategoryTap(); openBusList(); offerWebNotificationOnce(); });
@@ -17162,7 +17185,7 @@ document.getElementById('howto-ok-btn').addEventListener('click', () => {
 document.getElementById('menu-howto-btn').addEventListener('click', openGroceriesHowTo);
 document.getElementById('menu-follow-btn').addEventListener('click', (e) => { e.stopPropagation(); const r = state.selectedRestaurant; if (r) neshFollowToggle({ r: r }); });
 
-function openNeshStore() {
+function openNeshStore(opts) {
   try { if (neshAbroadActive()) neshAbSetZone(true); } catch (e) {}
   if (isAreaUnavailable(state.customerPos)) { handleAreaUnavailable(() => openNeshStore()); return; }
   const store = resolveRestaurantById('NESH_STORE');
@@ -17179,6 +17202,10 @@ function openNeshStore() {
   state.discountReveal = null;
   state.neshCategory = null; // fresh visit starts on "All"
   menuSearchInput.value = '';
+  if (opts && opts.defer) {
+    neshPaintFirst('menu', () => { renderMenu(); persistScreen('menu', { restaurantId: 'NESH_STORE', cart: state.cart }); });
+    return;
+  }
   renderMenu();
   showScreen('menu');
   persistScreen('menu', { restaurantId: 'NESH_STORE', cart: state.cart });
@@ -28706,8 +28733,13 @@ html[data-theme="dark"] #screen-home[data-cat="hotel"] #np-banner-slot::after{ba
 
 <style>
 /* ===== Christmas 1 Dec - 1 Jan (JS adds html.nx-xm-on): live timer in the app-open header, snow on that screen only, LED strip on Food / Groceries / NESH Mart / Pravasi ===== */
-#nx-santa{display:none;flex:none;align-self:flex-start;margin-top:-2px;transform-origin:50% 100%;animation:nxbob 2.6s ease-in-out infinite;filter:drop-shadow(0 4px 5px rgba(43,36,16,.30))}
+#nx-santa{display:none;flex:none;align-self:center;margin:0 2px;transform-origin:50% 100%;animation:nxbob 2.6s ease-in-out infinite;filter:drop-shadow(0 4px 5px rgba(43,36,16,.30))}
 html.nx-xm-on #nx-santa{display:block}
+#nx-santa svg{width:48px;height:48px;display:block}
+.screen.nesh-pending > *{visibility:hidden}
+.screen.nesh-pending::after{content:'';position:fixed;top:46%;left:50%;width:34px;height:34px;margin:-17px 0 0 -17px;border:3px solid rgba(43,36,16,.14);border-top-color:#F2B705;border-radius:50%;animation:neshspin .7s linear infinite;z-index:5}
+@keyframes neshspin{to{transform:rotate(360deg)}}
+#screen-category .cat-header-right{flex:none}
 @keyframes nxbob{0%,100%{transform:rotate(-4deg)}50%{transform:rotate(4deg) translateY(-2px)}}
 @media (prefers-reduced-motion:reduce){#nx-santa{animation:none}}
 #nx-timer[hidden]{display:none}
