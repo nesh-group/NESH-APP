@@ -6484,7 +6484,7 @@ html:not([data-theme="dark"]) #screen-menu[data-store="1"] #menu-body.rail-mode 
   <div class="home-cart-stack" id="home-cart-stack"></div>
   <div class="cart-bar" id="cart-bar">
     <div class="cart-info" id="cart-info">
-      <span class="cart-info-ic" id="cart-info-ic"><img class="cart-info-img" id="cart-info-img" alt="" style="display:none" onerror="this.style.display='none';var f=document.getElementById('cart-info-free');if(f)f.style.display='none';var v=document.querySelector('#cart-info-ic   loading="lazy" decoding="async"> svg');if(v)v.style.display='';" /><span class="cart-info-free" id="cart-info-free" style="display:none">FREE</span>
+      <span class="cart-info-ic" id="cart-info-ic"><img class="cart-info-img" id="cart-info-img" alt="" style="display:none" onerror="this.style.display='none';var f=document.getElementById('cart-info-free');if(f)f.style.display='none';var v=document.querySelector('#cart-info-ic > svg');if(v)v.style.display='';" /><span class="cart-info-free" id="cart-info-free" style="display:none">FREE</span>
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="5.5" cy="17.5" r="2.5"/><circle cx="18.5" cy="17.5" r="2.5"/><path d="M8 17.5h7l-3-8H8"/><path d="M12 9.5h4l2.5 8"/></svg>
       </span>
       <span class="cart-info-txt">
@@ -6912,7 +6912,8 @@ html:not([data-theme="dark"]) #screen-menu[data-store="1"] #menu-body.rail-mode 
   // checking until `.info/connected` is true again. Cycles run only while the app is visible, so it can never stay offline.
   let awayAt = 0, recheckT = null, wentOffline = false;
   const nshMarkAway = () => { if (!awayAt) awayAt = Date.now(); };
-  const nshReconnect = () => {
+  const nshReconnect = () => { requestAnimationFrame(() => setTimeout(nshReconnectNow, 400)); };   // app paints first, then the socket reconnects (no hang on resume)
+  const nshReconnectNow = () => {
     const away = awayAt ? Date.now() - awayAt : 0; awayAt = 0;
     const hard = away > 20000 && !wentOffline; wentOffline = false;   // wentOffline: goOffline() already ran on pause, so goOnline() below is already a fresh socket
     try { goOnline(db); } catch (e) {}
@@ -8123,7 +8124,7 @@ function tryOpenPendingShopLink() {
       return;
     }
     state.category = rest.businessType || 'hotel';
-    openRestaurant(rest.id);
+    openRestaurant(rest.id, { defer: true });
     if (linkItemId) {
       // Only if the shop really opened (area/delivery checks can block it) and the product still exists.
       if (state.selectedRestaurant && state.selectedRestaurant.id === rest.id && (rest.items || []).some(i => i && i.id === linkItemId)) {
@@ -9133,7 +9134,7 @@ function neshLcList(shops) {
   return out;
 }
 function neshLcOpenShop(r) {
-  const go = () => { state.category = 'hotel'; try { const o = document.getElementById('lc-all-ov'); if (o) o.classList.remove('on'); } catch (e) {} openRestaurant(r.id); };
+  const go = () => { state.category = 'hotel'; try { const o = document.getElementById('lc-all-ov'); if (o) o.classList.remove('on'); } catch (e) {} openRestaurant(r.id, { defer: true }); };
   if (typeof requireLocationThen === 'function') requireLocationThen(go); else go();
 }
 function neshRenderLcStrip(shops) {
@@ -9440,7 +9441,7 @@ function neshStCtaRefresh() {
 }
 function neshStGo(shopId, itemId) {
   neshStClose();
-  const go = () => { state.category = 'hotel'; if (itemId) openRestaurantAtItem(shopId, itemId); else openRestaurant(shopId); };
+  const go = () => { state.category = 'hotel'; if (itemId) openRestaurantAtItem(shopId, itemId); else openRestaurant(shopId, { defer: true }); };
   if (typeof requireLocationThen === 'function') requireLocationThen(go); else go();
 }
 setTimeout(neshStLoad, 2500);
@@ -9656,7 +9657,7 @@ function neshRlClose() {
 function neshRlGo(o, itemId) {
   if (o && o.r && o.r.official) return;   // NESH's own reel: no shop to open
   neshRlClose();
-  const go = () => { try { state.category = o.r.businessType || 'hotel'; } catch (e) {} if (itemId) openRestaurantAtItem(o.r.id, itemId); else openRestaurant(o.r.id); };
+  const go = () => { try { state.category = o.r.businessType || 'hotel'; } catch (e) {} if (itemId) openRestaurantAtItem(o.r.id, itemId); else openRestaurant(o.r.id, { defer: true }); };
   let ab = false; try { ab = !!neshAbroadActive(); } catch (e) {}
   if (!ab && typeof requireLocationThen === 'function') requireLocationThen(go); else go();   // customer abroad: no location step (same as the abroad home)
 }
@@ -9689,18 +9690,24 @@ function neshFollowLoginSheet(o) {   // not logged in: nice sheet over the reel 
   document.getElementById('fl-sub').textContent = 'Login to follow ' + nm + ' and get its new videos as notifications.';
   el.classList.add('show');
 }
+window._neshFolPend = window._neshFolPend || {};   // shops whose follow/unfollow is still being saved
 async function neshFollowToggle(o) {
-  const id = o && o.r && o.r.id; if (!id) return;
+  const id = o && o.r && o.r.id != null ? String(o.r.id) : ''; if (!id) return;   // ids are always compared as text (a number id used to show "Follow" although it was followed)
   if (!(state.user && state.user.number)) { neshFollowLoginSheet(o); return; }
-  const s = neshFollowSet(), was = s.has(id);
-  if (was) s.delete(id); else s.add(id);
-  neshFollowSave(s); neshFollowPaint();
-  const ok = await neshPushCall(was ? '/unfollow' : '/follow', { shopId: String(id) });
-  if (!ok) {   // not saved on the server: put it back
-    const s2 = neshFollowSet(); if (was) s2.add(id); else s2.delete(id);
-    neshFollowSave(s2); neshFollowPaint();
-    try { showToast('Could not save. Check the network and try again.'); } catch (e) {}
-  } else if (!was) { try { showToast('Following ' + (o.r.name || 'shop')); } catch (e) {} }
+  if (window._neshFolPend[id]) return;   // fast double tap: one change at a time, so the button can never flip back by itself
+  window._neshFolPend[id] = 1;
+  try {
+    const s = neshFollowSet(), was = s.has(id);
+    if (was) s.delete(id); else s.add(id);
+    neshFollowSave(s); neshFollowPaint();
+    let ok = await neshPushCall(was ? '/unfollow' : '/follow', { shopId: id });
+    if (!ok) { await new Promise(r => setTimeout(r, 1500)); ok = await neshPushCall(was ? '/unfollow' : '/follow', { shopId: id }); }   // login token / network not ready yet: one more try before giving up
+    if (!ok) {   // not saved on the server: put it back
+      const s2 = neshFollowSet(); if (was) s2.add(id); else s2.delete(id);
+      neshFollowSave(s2); neshFollowPaint();
+      try { showToast('Could not save. Check the network and try again.'); } catch (e) {}
+    } else if (!was) { try { showToast('Following ' + (o.r.name || 'shop')); } catch (e) {} }
+  } finally { delete window._neshFolPend[id]; }
 }
 async function neshFollowPull(n) {   // after login / app start: take the server's list (other phone, reinstall). Retries a few times if the login token is not ready yet.
   n = n || 0;
@@ -9712,7 +9719,7 @@ async function neshFollowPull(n) {   // after login / app start: take the server
     const t = await neshPushIdToken();
     if (t) {
       const r = await fetch(NESH_PUSH_API + '/following', { method: 'POST', headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + t }, body: '{}' });
-      if (r.ok) { const j = await r.json(); if (j && j.ok && Array.isArray(j.shops)) { neshFollowSave(new Set(j.shops.map(String))); neshFollowPaint(); ok = true; window._neshFolOk = true; } }
+      if (r.ok) { const j = await r.json(); if (j && j.ok && Array.isArray(j.shops)) { const ns = new Set(j.shops.map(String)), cur = neshFollowSet(); Object.keys(window._neshFolPend || {}).forEach(k => { if (cur.has(k)) ns.add(k); else ns.delete(k); }); neshFollowSave(ns); neshFollowPaint(); ok = true; window._neshFolOk = true; } }
     }
   } catch (e) {}
   window._neshFolBusy = false;
@@ -9866,7 +9873,7 @@ function neshRenderFoodOffers(shops) {
       </div>`;
     c.addEventListener('click', () => {
       const go = () => {
-        state.category = 'hotel'; openRestaurant(o.r.id);
+        state.category = 'hotel'; openRestaurant(o.r.id, { defer: true });
         if (state.selectedRestaurant && state.selectedRestaurant.id === o.r.id) {
           if (o.sz) setSelectedSize(o.it.id, o.sz);   // discounted portion preselected
           neshShowOfferItem(o.it.id);                  // open the shop, scroll to the item and mark it (no item detail page)
@@ -11019,7 +11026,7 @@ function neshApplyShopFilters(list) {
 
   const dist = r => { const k = neshShopKm(r); return k == null ? Infinity : k * 1000; };
   if (neshFilt.sort === 'rating') out.sort((a, b) => (parseFloat(b.rating) || 0) - (parseFloat(a.rating) || 0));
-  else if (neshFilt.sort === 'dist' && state.customerPos) out.sort((a, b) => dist(a) - dist(b));
+  else if (state.customerPos) out.sort((a, b) => { const da = dist(a), db = dist(b); return da === db ? 0 : (da < db ? -1 : 1); });   // default (and 'Nearest'): closest shops first from the customer's CURRENT pin; equal distance keeps the operator's order
   return out;
 }
 
@@ -11295,7 +11302,7 @@ document.addEventListener('click', function (ev) {
   if (t.hasAttribute('data-pv-search')) { ev.stopPropagation(); searchInput.value = t.getAttribute('data-pv-search') || ''; renderRestaurantList(); return; }
   if (t.hasAttribute('data-pv-back')) { ev.stopPropagation(); goToCategoryScreen(); return; }
   const id = t.getAttribute('data-pv-open');
-  if (id) { ev.stopPropagation(); openRestaurant(id); }
+  if (id) { ev.stopPropagation(); openRestaurant(id, { defer: true }); }
 });
 (function () {
   const KEY = 'nesh_pravasi_cfg';
@@ -16260,7 +16267,7 @@ function buildMartTrend(container, withProds) {
       list = o.prods.map(it => ({ it, r: o.r }));
       head.style.display = 'flex';
       head.innerHTML = `<p class="mart-trend-shopname">${escapeHtml(o.r.name)}</p><button type="button" class="mart-see-all">View shop ›</button>`;
-      head.querySelector('button').addEventListener('click', () => openRestaurant(o.r.id));
+      head.querySelector('button').addEventListener('click', () => openRestaurant(o.r.id, { defer: true }));
     }
     list.forEach(({ it, r }) => {
       const c = document.createElement('div');
@@ -16308,6 +16315,7 @@ function renderMart(filtered, categoryFiltered, q, searchFiltered) {
   const trendEl = document.getElementById('mart-trend');
 
   let list = filtered.map(martShopInfo);
+  if (martState.sort === 'recommended' && state.customerPos) list.sort((a, b) => { const da = a.dist == null ? Infinity : a.dist, db = b.dist == null ? Infinity : b.dist; return da === db ? 0 : (da < db ? -1 : 1); });   // closest shops first (also feeds the Popular products strip)
 
   // Category chips are built from the shops this customer can actually order from.
   const cats = [];
@@ -16341,7 +16349,7 @@ function renderMart(filtered, categoryFiltered, q, searchFiltered) {
       const d = document.createElement('div');
       d.className = 'mart-deal';
       d.innerHTML = `<div class="mart-deal-amt">₹${activeDiscount(x.r)} <small>OFF</small></div><div class="mart-deal-name">${escapeHtml(x.r.name)}</div>${ends ? `<span class="mart-deal-timer" data-ends="${ends}">⏱ --:--:--</span>` : ''}`;
-      d.addEventListener('click', () => openRestaurant(x.r.id));
+      d.addEventListener('click', () => openRestaurant(x.r.id, { defer: true }));
       dealsEl.appendChild(d);
     });
     martTickDealTimers();
@@ -17065,7 +17073,7 @@ function renderProductResults(q, categoryFiltered) {
       card.appendChild(slot);
     }
     card.addEventListener('click', () => {
-      openRestaurant(r.id);
+      openRestaurant(r.id, { defer: true });
       // Pravasi hampers list: Back from the item returns to this list (same as the NESH Mart popular-products cards), not into the shop menu.
       if (pvItemsOnly && !(state.selectedRestaurant && state.selectedRestaurant.id === r.id)) return;   // shop was blocked (area/delivery)
       openItemDetail(it.id, pvItemsOnly);
@@ -17283,19 +17291,26 @@ function menuBackClicked() {
     return;
   }
   if (r && (r.businessType === 'hotel' || r.businessType === 'online_shop')) state.category = r.businessType;
+  let _lateRender = false;
   {
     const _sv = window._neshHomeScroll;
     const _same = !!(_sv && _sv.sig && _sv.cat === state.category && _sv.sig === neshHomeSig() && restListEl && restListEl.children.length);
     if (_same) { try { updateHomeLocationLabel(); updateHomeTrackBtn(); } catch (e) {} }   // list still correct -> keep it as is
+    else if (_sv && _sv.cat === state.category && restListEl && restListEl.children.length) _lateRender = true;   // old list of the SAME category is still on screen: show it instantly, refresh it right after (Back never waits for a full re-render)
     else renderHome();
   }
   showScreen('home');
   persistScreen('home', { category: state.category });
   // Put the shop list back where the customer left it (one clean restore - no visible jumping).
+  const sv = window._neshHomeScroll; window._neshHomeScroll = null;
   try {
-    const sv = window._neshHomeScroll; window._neshHomeScroll = null;
     if (sv && sv.y > 0 && sv.cat === state.category) neshRestoreScrollY(sv.y);
   } catch (e) {}
+  if (_lateRender) {
+    requestAnimationFrame(() => setTimeout(() => {
+      try { const h = document.getElementById('screen-home'); if (h && h.classList.contains('active')) { renderHome(); if (sv && sv.y > 0 && sv.cat === state.category) neshRestoreScrollY(sv.y); } } catch (e) {}
+    }, 30));
+  }
 }
 function openRestaurant(id, opts) {
   if (isAreaUnavailable(state.customerPos)) { handleAreaUnavailable(() => openRestaurant(id)); return; }
@@ -26775,7 +26790,7 @@ setTimeout(async function(){try{var a=JSON.parse(localStorage.getItem('nesh_pr')
 (function(){
   function upd(){
     var w=document.querySelector('#screen-home .search-wrap'); if(!w) return;
-    var top=parseFloat(getComputedStyle(w).top)||0;
+    var top=(w.__npTopW===window.innerWidth)?w.__npTop:(w.__npTopW=window.innerWidth,w.__npTop=parseFloat(getComputedStyle(w).top)||0);
     w.classList.toggle('np-stuck', w.getBoundingClientRect().top<=top+1 && window.scrollY>40);
   }
   (function(){var _r=0;window.addEventListener('scroll',function(e){var t=e&&e.target;if(t===document||t===document.documentElement||t===document.body||(t&&t.classList&&t.classList.contains('screen')))if(!_r){_r=requestAnimationFrame(function(){_r=0;upd();});}},{passive:true,capture:true});})();
@@ -27765,7 +27780,7 @@ body.has-fnav.nav-hid .order-progress-bar, body.has-bnav.nav-hid .order-progress
   function find(){ sw=document.querySelector('#screen-home .search-wrap'); ff=document.getElementById('food-filters'); }
   function upd(){
     raf=0; if(!sw||!ff) find(); if(!sw||!ff) return;
-    var h=sw.offsetHeight; if(h) document.documentElement.style.setProperty('--sw-h',(h-1)+'px');
+    var h=sw.offsetHeight; var _hm=document.getElementById('screen-home'); var _pinOn=!!(_hm&&_hm.classList.contains('active')&&/^(hotel|online_shop)$/.test(_hm.getAttribute('data-cat')||'')&&window.innerWidth<1000); if(h&&!_pinOn&&h!==upd._h){ upd._h=h; document.documentElement.style.setProperty('--sw-h',(h-1)+'px'); }
     ff.classList.toggle('ff-stuck', ff.getBoundingClientRect().top<=h+1 && window.scrollY>40);
   }
   function req(){ if(!raf) raf=requestAnimationFrame(upd); }
@@ -27823,10 +27838,10 @@ body.has-fnav.nav-hid .order-progress-bar, body.has-bnav.nav-hid .order-progress
       sw.classList.remove('nesh-fx'); sw.style.left=sw.style.right=sw.style.width=''; sSp.style.display='none'; fx=false;
     }
     var curH = fx ? sw.offsetHeight : 0;
-    document.documentElement.style.setProperty('--sw-h', Math.max(0,curH-1)+'px');
+    var _swv=Math.max(0,curH-1)+'px'; if(_swv!==window.__neshSwH){ window.__neshSwH=_swv; document.documentElement.style.setProperty('--sw-h', _swv); }
     // 3) coupon strip + "Cravings Loaded" hero fade away quickly as you scroll (search + chips stay pinned)
     var slot=document.getElementById('np-banner-slot');
-    if(slot){ if(cat==='hotel'){ var p=Math.min(1,Math.max(0,(y-10)/110)); slot.style.opacity=String(1-p); slot.style.transition='none'; var _pz=y>140; if(_pz!==slot.__pz){ slot.__pz=_pz; slot.classList.toggle('nh-paused',_pz); } } else { slot.style.opacity=''; if(slot.__pz){ slot.__pz=false; slot.classList.remove('nh-paused'); } } }
+    if(slot){ if(cat==='hotel'){ var p=Math.min(1,Math.max(0,(y-10)/110)); var _ov=String(Math.round((1-p)*50)/50); if(_ov!==slot.__ov){ slot.__ov=_ov; slot.style.opacity=_ov; slot.style.transition='none'; } var _pz=y>140; if(_pz!==slot.__pz){ slot.__pz=_pz; slot.classList.toggle('nh-paused',_pz); } } else { slot.style.opacity=''; if(slot.__pz){ slot.__pz=false; slot.classList.remove('nh-paused'); } } }
   }
   function req(){ if(!raf) raf=requestAnimationFrame(upd); }
   window.addEventListener('scroll',function(e){var t=e&&e.target;if(t===document||t===document.documentElement||t===document.body||(t&&t.classList&&t.classList.contains('screen')))req();},{passive:true,capture:true});
@@ -28325,7 +28340,7 @@ body.has-fnav.fn-kb #screen-home{ padding-bottom:20px !important; }
   var t=0;
   window.addEventListener('scroll',function(){ clearTimeout(t); t=setTimeout(fix,160); },{passive:true});
   window.addEventListener('touchend',function(){ setTimeout(fix,250); },{passive:true});
-  setInterval(fix,500);
+  setInterval(function(){ if(!window.__neshScrolling) fix(); },500);
 })();
 </script>
 <script id="nesh-statusbar-js">
@@ -28378,6 +28393,8 @@ body.has-fnav.fn-kb #screen-home{ padding-bottom:20px !important; }
         var x = Math.round(window.innerWidth / 2), el = document.elementFromPoint(x, 2);
         if (!el || !el.closest || !el.closest('#screen-menu .menu-header')) return null;
         var y = Math.max(window.pageYOffset || 0, (document.scrollingElement || {}).scrollTop || 0, scr.scrollTop || 0);
+        if (y >= 8) { var bg0 = parse(getComputedStyle(scr).backgroundColor); return (bg0 && bg0.a >= 0.9) ? bg0 : { r: 255, g: 255, b: 255, a: 1 }; }   // scrolled: no hit-test needed
+        if (y < 8 && !(document.elementFromPoint(Math.round(window.innerWidth / 2), 2) || document.body).closest('#screen-menu .menu-header')) return null;
         if (y < 8) return { r: 242, g: 183, b: 5, a: 1 };
         var bg = parse(getComputedStyle(scr).backgroundColor);
         return (bg && bg.a >= 0.9) ? bg : { r: 255, g: 255, b: 255, a: 1 };
@@ -28390,7 +28407,7 @@ body.has-fnav.fn-kb #screen-home{ padding-bottom:20px !important; }
         var a = document.querySelector('.screen.active');
         if (!a || a.id !== 'screen-category') return null;
         var y = Math.max(window.pageYOffset || 0, (document.scrollingElement || {}).scrollTop || 0, a.scrollTop || 0);
-        if (y < 8) return null;
+        if (y < 8) { if (!window.__nxHomeTop) window.__nxHomeTop = topColor(); return window.__nxHomeTop; }   // top: header yellow, measured once then reused (no per-scroll style work)
         return document.documentElement.getAttribute('data-theme') === 'dark' ? { r: 23, g: 20, b: 13, a: 1 } : { r: 255, g: 255, b: 255, a: 1 };
       } catch (e) { return null; }
     }
@@ -28416,11 +28433,16 @@ body.has-fnav.fn-kb #screen-home{ padding-bottom:20px !important; }
       }, 200);
     }
     new MutationObserver(soon).observe(document.documentElement, { attributes: true, subtree: true, attributeFilter: ['class', 'data-cat', 'data-theme', 'hidden'] });
-    window.addEventListener('scroll', function(e){var t=e&&e.target;if(t===document||t===document.documentElement||t===document.body||(t&&t.classList&&t.classList.contains('screen')))soon();}, {passive:true,capture:true});
+    var fr = 0;
+    window.addEventListener('scroll', function(e){var t=e&&e.target;if(t===document||t===document.documentElement||t===document.body||(t&&t.classList&&t.classList.contains('screen'))){
+      var a = document.querySelector('.screen.active'), id = a && a.id;
+      if (id === 'screen-category' || id === 'screen-menu') { if (!fr) fr = setTimeout(function(){ fr = 0; apply(); }, 140); }   // home + shop menu: instant and cheap
+      else soon();
+    }}, {passive:true,capture:true});
     window.addEventListener('resize', soon);
     document.addEventListener('visibilitychange', soon);
     [300, 1200, 3000, 6000].forEach(function (t) { setTimeout(apply, t); });
-    setInterval(function () { last = ''; apply(); }, 1500);   // safety net: re-send the colour so the bar can never stay stuck on a wrong one
+    setInterval(function () { if (window.__neshScrolling) return; last = ''; apply(); }, 1500);   // safety net: re-send the colour so the bar can never stay stuck on a wrong one
     window.neshStatusBarSync = apply;
   } catch (e) {}
 })();
@@ -29695,5 +29717,23 @@ html:has(#nesh-splash.show) body > *:not(#nesh-splash){visibility:hidden !import
 #nesh-splash .sp-ring.r2{animation-delay:1.4s}
 @keyframes spRing2{0%{transform:translate(-50%,-50%) scale(.28);opacity:.7}100%{transform:translate(-50%,-50%) scale(1);opacity:0}}
 </style>
+
+
+<script id="nesh-scroll-turbo-js">
+(function(){
+  var h=document.documentElement, tm=0;
+  window.__neshScrolling=false;
+  function stop(){ window.__neshScrolling=false; }
+  function go(e){
+    var t=e&&e.target;
+    // only real page / screen scrolling counts (sideways rails and tiny inner lists don't pause anything)
+    if(t && t!==document && t!==h && t!==document.body && !(t.classList && (t.classList.contains('screen')||t.id==='app'||t.classList.contains('cat-wrap')))) return;
+    window.__neshScrolling=true;
+    clearTimeout(tm); tm=setTimeout(stop,150);
+  }
+  window.addEventListener('scroll',go,{passive:true,capture:true});
+  document.addEventListener('visibilitychange',function(){ if(document.hidden) stop(); });
+})();
+</script>
 </body>
 </html>
