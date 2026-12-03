@@ -811,6 +811,14 @@ html[data-theme="dark"] .ff-price-head{ color:#E7E0CD; }
   .au-actions{ margin-top:auto; padding-top:18px; }
   .au-btn{ width:100%; background:var(--ink); color:var(--marigold); border:0; border-radius:16px; padding:17px 18px; font:800 16px/1.2 Poppins,Inter,sans-serif; cursor:pointer; }
   .au-btn:active{ transform:scale(.985); }
+  .au-fr{ display:flex; align-items:center; gap:14px; margin-top:18px; padding:16px 16px 16px 18px; border-radius:22px; text-decoration:none; color:#fff; background:radial-gradient(circle at 100% 0,rgba(242,183,5,.30),transparent 55%),linear-gradient(135deg,#2B2410 0%,#4A3A0C 100%); box-shadow:0 10px 22px rgba(43,36,16,.28); -webkit-tap-highlight-color:transparent; }
+  .au-fr:active{ transform:scale(.985); }
+  .au-fr-txt{ flex:1; min-width:0; display:flex; flex-direction:column; align-items:flex-start; gap:4px; }
+  .au-fr-tag{ font:800 10px/1 Inter,sans-serif; letter-spacing:1.2px; color:#2B2410; background:#FFD54A; padding:4px 8px; border-radius:999px; }
+  .au-fr-t{ margin-top:4px; font:800 17px/1.2 Poppins,Inter,sans-serif; color:#fff; }
+  .au-fr-s{ font:500 12.5px/1.4 Inter,sans-serif; color:#E9DDB0; }
+  .au-fr-n{ margin-top:4px; font:800 18px/1 Poppins,Inter,sans-serif; letter-spacing:.5px; color:#FFD54A; }
+  .au-fr-btn{ flex:none; width:52px; height:52px; border-radius:50%; display:flex; align-items:center; justify-content:center; background:linear-gradient(180deg,#FFD23F,#F2B705); box-shadow:0 0 0 4px rgba(255,213,74,.25); }
   .screen{ display:none; padding-bottom:24px; }
   .screen.active{ display:block; }
 
@@ -4033,6 +4041,7 @@ html[data-theme="dark"] .au-back{background:#221E15}
 html[data-theme="dark"] .au-back svg{stroke:#F2EBD8}
 html[data-theme="dark"] .au-hero{background:#221E15}
 html[data-theme="dark"] .au-sheet{background:#221E15}
+html[data-theme="dark"] .au-fr{border:1px solid rgba(255,213,74,.25)}
 html[data-theme="dark"] .au-sub{color:#BCAE8A}
 html[data-theme="dark"] .au-near{background:#383111}
 html[data-theme="dark"] .au-btn{background:#332C1A}
@@ -5019,6 +5028,15 @@ html:not([data-theme="dark"]) #screen-menu[data-store="1"] #menu-body.rail-mode 
       <h2 class="au-title">Your neighbourhood is on our wish list</h2>
       <p class="au-sub">We don't deliver here just yet, but we're expanding and will reach you soon.</p>
       <div class="au-near" id="au-near"><i></i><span id="au-near-text"></span></div>
+      <a class="au-fr" id="au-fr" href="tel:+919061567802">
+        <span class="au-fr-txt">
+          <span class="au-fr-tag">NESH FRANCHISE</span>
+          <b class="au-fr-t">Run NESH in your town</b>
+          <span class="au-fr-s">Start your own NESH franchise. Tap to talk to our team.</span>
+          <span class="au-fr-n">9061567802</span>
+        </span>
+        <span class="au-fr-btn" aria-hidden="true"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#2B2410" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1.9.4 1.8.7 2.7a2 2 0 0 1-.5 2.1L8.1 9.8a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.7.7a2 2 0 0 1 1.7 2z"/></svg></span>
+      </a>
       <div class="au-actions">
         <button type="button" class="au-btn" id="au-change-btn">Choose another location</button>
         <button type="button" class="au-btn" id="au-skip-btn" style="display:none;margin-top:10px;background:transparent;color:#2B2410;border:2px solid #2B2410;">Continue anyway</button>
@@ -9057,9 +9075,10 @@ function openCategory(cat, opts) {
 function neshPaintFirst(id, render) {
   const el = document.getElementById('screen-' + id);
   if (!el) { try { render(); } finally { showScreen(id); } return; }
+  const _t0 = performance.now();
   el.classList.add('nesh-pending');
   showScreen(id);
-  const run = () => { try { render(); } catch (e) { try { console.error(e); } catch (e2) {} } finally { el.classList.remove('nesh-pending'); } };
+  const run = () => { const _t1 = performance.now(); try { render(); } catch (e) { try { console.error(e); } catch (e2) {} } finally { el.classList.remove('nesh-pending'); try { window.__nxOpen = { wait: Math.round(_t1 - _t0), render: Math.round(performance.now() - _t1) }; } catch (e3) {} } };
   requestAnimationFrame(() => setTimeout(run, 0));
 }
 
@@ -10579,6 +10598,8 @@ Object.assign(NESH_ML, {
  "Not available in your area": "നിങ്ങളുടെ പ്രദേശത്ത് ലഭ്യമല്ല",
  "Sorry, NESH isn't available at this location yet. Please pick a different location.": "ക്ഷമിക്കണം, ഈ സ്ഥലത്ത് NESH ഇതുവരെ ലഭ്യമല്ല. മറ്റൊരു ലൊക്കേഷൻ തിരഞ്ഞെടുക്കൂ.",
  "Not available here — please pick a different location": "ഇവിടെ ലഭ്യമല്ല — മറ്റൊരു ലൊക്കേഷൻ തിരഞ്ഞെടുക്കൂ",
+ "Run NESH in your town": "നിങ്ങളുടെ നാട്ടിൽ NESH നടത്താം",
+ "Start your own NESH franchise. Tap to talk to our team.": "സ്വന്തമായി NESH ഫ്രാഞ്ചൈസി തുടങ്ങാം. ഞങ്ങളുടെ ടീമിനോട് സംസാരിക്കാൻ ടാപ്പ് ചെയ്യൂ.",
  "Shop": "കട",
  "Shop closed": "കട അടച്ചിരിക്കുന്നു",
  "This shop": "ഈ കട",
@@ -17958,7 +17979,7 @@ function renderMenu() {
     }
     return null;
   };
-  const addBatch = (from, to) => {
+  const addBatch = (from, to, noFill) => {
     const frag = document.createDocumentFragment();
     for (let i = from; i < to && i < entries.length; i++) {
       const e = entries[i];
@@ -17970,7 +17991,7 @@ function renderMenu() {
       } else { const c = buildCard(e.it); if (c) frag.appendChild(c); }
     }
     itemListEl.appendChild(frag);
-    neshFillOrphans(to >= entries.length);
+    if (!noFill) neshFillOrphans(to >= entries.length);
   };
   const FIRST_N = 14, BATCH_N = 20;
   let pos = Math.min(FIRST_N, entries.length);
@@ -17983,10 +18004,13 @@ function renderMenu() {
   if (entries.length > FIRST_N) {
     const step = () => {
       if (window.__neshMenuGen !== menuGen) return;   // a newer render started (search / category tap): stop this one
-      addBatch(pos, pos + BATCH_N); pos += BATCH_N;
+      // Time-sliced: small chunks until ~6 ms of this frame are used, then continue on the next frame (smooth open / scroll while the rest of the list is built)
+      const _t0 = performance.now();
+      do { addBatch(pos, pos + 4, true); pos += 4; } while (pos < entries.length && performance.now() - _t0 < 6);
+      neshFillOrphans(pos >= entries.length);
       if (pos < entries.length) requestAnimationFrame(step); else { try { neshSecSpy(); } catch (e) {} neshMenuVerify(menuGen, entries.filter(x => x.it).length); }
     };
-    requestAnimationFrame(step);
+    setTimeout(() => requestAnimationFrame(step), 80);   // let the open animation / first paint finish before building the rest
   }
   try { neshSecSpy(); } catch (e) {}
   updateCartBar();
@@ -29724,7 +29748,7 @@ html.nx-sc .nxg5{opacity:.55 !important}
     var el=document.createElement('div');el.id='nesh-fps';document.body.appendChild(el);
     var last=performance.now(),n=0,worst=0,t0=last;
     (function f(t){var d=t-last;last=t;n++;if(d>worst)worst=d;
-      if(t-t0>=1000){el.textContent=Math.round(n*1000/(t-t0))+' fps\nworst '+Math.round(worst)+' ms';n=0;worst=0;t0=t;}
+      if(t-t0>=1000){el.textContent=Math.round(n*1000/(t-t0))+' fps\nworst '+Math.round(worst)+' ms'+(window.__nxOpen?'\nopen: wait '+window.__nxOpen.wait+' + build '+window.__nxOpen.render+' ms':'');n=0;worst=0;t0=t;}
       requestAnimationFrame(f);})(last);
   }
 }catch(e){}})();
@@ -29883,6 +29907,86 @@ html.nx-bg *,html.nx-bg *::before,html.nx-bg *::after{animation-play-state:pause
   new MutationObserver(sync).observe(w,{attributes:true,attributeFilter:['class']});sync();
   /* 3) app in background -> no animation at all */
   document.addEventListener('visibilitychange',function(){h.classList.toggle('nx-bg',document.hidden);});
+}catch(e){}})();</script>
+
+<style id="nx-transition-guard">
+/* While a screen is switching (open / Back) the Christmas decorations hold still for ~0.6 s, then carry on from the same frame.
+   Same look, but the switch gets the whole GPU/main thread instead of competing with ~60 animated layers. */
+html[data-nxtr] .nxg,html[data-nxtr] .nxg3,html[data-nxtr] .nxg5,html[data-nxtr] #nx-led .b u,html[data-nxtr] #nx-snow2 i,
+html[data-nxtr] #nx-santa,html[data-nxtr] #nx-santa *,html[data-nxtr] #nx-peek *,html[data-nxtr] .nx-ph,html[data-nxtr] .nx-ph *,
+html[data-nxtr] #nx-tree3 svg,html[data-nxtr] #nx-tree3::before,html[data-nxtr] #nx-timer::after,html[data-nxtr] #cat-card-orders::after,
+html[data-nxtr] #nx-timer .gv-sh i,html[data-nxtr] .nh-hero *{animation-play-state:paused !important}
+</style>
+<script id="nx-transition-guard-js">(function(){try{
+  var h=document.documentElement,tm=0,orig=window.showScreen;
+  function off(){h.removeAttribute('data-nxtr');}
+  if(typeof orig==='function'&&!orig.__nxTr){
+    var w=function(){h.setAttribute('data-nxtr','1');clearTimeout(tm);tm=setTimeout(off,600);return orig.apply(this,arguments);};
+    w.__nxTr=true;
+    try{window.showScreen=w;showScreen=w;}catch(e){}
+  }
+  /* big inline Food images: decode them once while the phone is idle, so the first Food open does not have to */
+  function warm(){try{
+    var src=(typeof NX_SLIDES==='string')?NX_SLIDES:'',m=src.match(/data:image\/[a-z]+;base64,[A-Za-z0-9+\/=]+/g)||[],i;
+    for(i=0;i<m.length;i++)(function(u,d){setTimeout(function(){try{var im=new Image();im.decoding='async';im.src=u;if(im.decode)im.decode().catch(function(){});}catch(e){}},d);})(m[i],i*500);
+  }catch(e){}}
+  setTimeout(function(){if(window.requestIdleCallback)requestIdleCallback(warm,{timeout:4000});else warm();},5000);
+}catch(e){}})();</script>
+<style id="nx-tap-hold-css">
+/* Same Christmas look. While a card is opening (tap -> list fully built) the decorations hold still, then carry on from the same frame. */
+html[data-nxhold] .nxg,html[data-nxhold] .nxg3,html[data-nxhold] .nxg5,html[data-nxhold] #nx-led .b u,html[data-nxhold] #nx-snow2 i,
+html[data-nxhold] #nx-santa,html[data-nxhold] #nx-santa *,html[data-nxhold] #nx-peek *,html[data-nxhold] .nx-ph,html[data-nxhold] .nx-ph *,
+html[data-nxhold] #nx-tree3 svg,html[data-nxhold] #nx-tree3::before,html[data-nxhold] #nx-timer::after,html[data-nxhold] #cat-card-orders::after,
+html[data-nxhold] #nx-timer .gv-sh i,html[data-nxhold] .nh-hero *,html[data-nxhold] .nx-cfx .lb,html[data-nxhold] #nx-led4 .lb::after{animation-play-state:paused !important}
+</style>
+<script id="nx-tap-hold-js">(function(){try{
+  var h=document.documentElement,busy=false,tm=0;
+  var SEL='.cat-card,.food-card,.rest-card2,.mart-card,.lc-hc,.np-card';
+  function release(){
+    busy=false;clearTimeout(tm);h.removeAttribute('data-nxhold');
+    try{if(window.__nxGov)window.__nxGov.tapping=false;}catch(e){}
+  }
+  function hold(){
+    h.setAttribute('data-nxhold','1');
+    try{if(window.__nxGov)window.__nxGov.tapping=true;}catch(e){}   /* background polling also waits until the screen is fully built */
+    clearTimeout(tm);tm=setTimeout(release,2500);                    /* safety: never stays held longer than 2.5 s */
+    if(busy)return;busy=true;
+    var quiet=0,t0=performance.now();
+    (function chk(){
+      if(!busy)return;
+      var pending=document.querySelector('.screen.nesh-pending');
+      if(pending||performance.now()-t0<250)quiet=0;else quiet++;
+      if(quiet>=3){release();return;}                                /* screen built + 3 calm frames -> decorations resume */
+      requestAnimationFrame(chk);
+    })();
+  }
+  document.addEventListener('click',function(e){
+    var x=e.target;
+    if(x&&x.closest&&x.closest(SEL)&&!x.closest('.qty-slot,.rest-heart'))hold();
+  },true);
+}catch(e){}})();</script>
+<script id="nx-menu-speed-js">(function(){try{
+  /* Same results as before, just computed once instead of many times (Groceries / shop menu open). */
+  var kc=new WeakMap(),oKey=window.neshItemKey,oNorm=window.neshKeyNorm,oVis=window.neshVisibleCategories;
+  if(typeof oKey==='function'){window.neshItemKey=function(it){
+    if(!it||typeof it!=='object')return oKey(it);
+    var e=kc.get(it),n=it.name,u=it.unit;
+    if(e&&e.n===n&&e.u===u)return e.k;
+    var k=oKey(it);kc.set(it,{n:n,u:u,k:k});return k;};}
+  if(typeof oNorm==='function'){var nc=new Map();window.neshKeyNorm=function(k){
+    if(typeof k!=='string')return oNorm(k);
+    var v=nc.get(k);if(v!==undefined)return v;
+    v=oNorm(k);if(nc.size>20000)nc.clear();nc.set(k,v);return v;};}
+  if(typeof oVis==='function'){var last=null;window.neshVisibleCategories=function(r){
+    try{
+      if(!r)return oVis(r);
+      var items=r.items,cats=(r.id==='NESH_STORE')?window.NESH_CATEGORIES:r.itemCategories,now=Date.now();
+      if(last&&last.id===r.id&&last.items===items&&last.len===(items&&items.length)&&last.cats===cats&&last.clen===(cats&&cats.length)&&now-last.t<1500)return last.out;
+      var out=oVis(r);
+      last={id:r.id,items:items,len:items&&items.length,cats:cats,clen:cats&&cats.length,t:now,out:out};
+      return out;
+    }catch(e){return oVis(r);}
+  };}
 }catch(e){}})();</script>
 </body>
 </html>
