@@ -37,6 +37,14 @@
     if(t&&t!==document&&t!==document.documentElement&&t!==document.body&&!(t.classList&&(t.classList.contains('screen')||t.classList.contains('cat-wrap')||t.id==='app')))return;
     G.scrolling=true;clearTimeout(tm);tm=setTimeout(function(){G.scrolling=false;},200);}
   window.addEventListener('scroll',on,{passive:true,capture:true});
+  /* TAP PRIORITY: the moment a finger lands on a card / button, background polling and the snow redraw step aside for ~0.9 s,
+     so the open animation + list build get the whole main thread (this is what makes some taps feel instant and others ~0.5 s late). */
+  var tt=0;
+  function tap(e){var t=e&&e.target;
+    if(!(t&&t.closest&&t.closest('.cat-card,.food-card,.lc-card,.rest-card2,.item-card2,.mart-card,.mart-prod,.np-card,.lc-hc,.btn-back,.home-back-btn,button,[role="button"]')))return;
+    G.tapping=true;clearTimeout(tt);tt=setTimeout(function(){G.tapping=false;},900);}
+  document.addEventListener('touchstart',tap,{passive:true,capture:true});
+  document.addEventListener('pointerdown',tap,{passive:true,capture:true});
   var PURE=/syncAreaUnavailScreen|couponPhoneKey|neshLoyaltyExpireCheck|sig\(lastList\)|abDotSync|neshAbroadActive|neshFetchIpCountry|touchActive|pvcSyncBtns/;
   var oSI=window.setInterval;
   window.setInterval=function(fn,d){
@@ -47,7 +55,7 @@
     }
     if(ok){
       var rest=Array.prototype.slice.call(arguments,2);
-      return oSI.call(window,function(){if(document.hidden||G.scrolling)return;return fn.apply(this,rest);},d);
+      return oSI.call(window,function(){if(document.hidden||G.scrolling||G.tapping)return;return fn.apply(this,rest);},d);
     }
     return oSI.apply(window,arguments);
   };
@@ -29724,7 +29732,7 @@ html.nx-sc .nxg5{opacity:.55 !important}
       function draw(t){
         raf=0;if(!running)return;
         raf=requestAnimationFrame(draw);
-        var dt=t-last;if(dt<30)return;           // ~30fps is plenty for snow and leaves the main thread free for scrolling
+        if(window.__nxGov&&window.__nxGov.tapping){last=t;return;}var dt=t-last;if(dt<46)return;           // ~30fps is plenty for snow and leaves the main thread free for scrolling
         if(dt>100)dt=100;last=t;var d=dt/1000;
         ctx.setTransform(1,0,0,1,0,0);ctx.clearRect(0,0,cv.width,cv.height);
         for(var i=0;i<fl.length;i++){
@@ -29904,6 +29912,46 @@ html.gv-nolights #screen-category .sw-head::after,html.gv-nolights #nx-timer::be
     var now=Date.now();if(now-t0>3000)n=0;t0=now;n++;
     if(n>=5){n=0;var on=!get();try{localStorage.setItem(K,on?'1':'0');}catch(x){}apply(on);toast(on?'Test mode: Christmas decorations OFF':'Christmas decorations ON');}
   },true);
+}catch(e){}})();</script>
+
+<style id="nesh-lite-css">
+/* LITE MODE: Christmas look kept, but nothing repaints every frame. Only cheap opacity/transform (GPU) animations remain. */
+html.nx-xm-on #nx-santa,html.nx-xm-on #nx-peek,html.nx-xm-on #nx-peek *,html.nx-xm-on #nx-santa *,
+html.nx-xm-on #nx-tree3 *,html.nx-xm-on .nx-ph,html.nx-xm-on .nx-ph *,html.nx-xm-on .hl,
+html.nx-xm-on .nx-cfx .lb,html.nx-xm-on .nx-cfx .lb i,html.nx-xm-on #nx-led3 .lb,html.nx-xm-on #nx-led3 .lb i,
+html.nx-xm-on #nx-led4 .lb i,html.nx-xm-on #nx-led4 .lb::after,
+html.nx-xm-on #nx-timer::before,html.nx-xm-on #nx-timer::after,html.nx-xm-on #cat-card-orders::after,
+html.nx-xm-on #screen-category .sw-head::after,html.nx-xm-on #nx-timer .gv-sh i,
+html.nx-xm-on .nxg3,html.nx-xm-on .nxg5{animation:none !important;will-change:auto !important}
+html.nx-xm-on .nxg5{opacity:.5 !important}
+html.nx-xm-on #nx-timer .gv-sh{display:none !important}
+/* the old full-screen canvas snow is replaced by 12 compositor-only flakes */
+#nx-snow{display:none !important}
+#nx-snow2{position:fixed;left:0;right:0;top:0;height:100vh;z-index:9000;pointer-events:none;overflow:hidden;display:none;contain:strict}
+#nx-snow2.on{display:block}
+#nx-snow2 i{position:absolute;top:-14px;color:#fff;font-style:normal;animation:nxfall linear infinite;will-change:transform}
+/* when the app is in background, or the user is scrolling inside a list, pause everything */
+html.nx-bg *,html.nx-bg *::before,html.nx-bg *::after{animation-play-state:paused !important}
+</style>
+<div id="nx-snow2" aria-hidden="true"></div>
+<script id="nesh-lite-js">(function(){try{
+  var h=document.documentElement,w=document.getElementById('nx-snow'),s2=document.getElementById('nx-snow2');
+  if(!w||!s2)return;
+  /* 1) stop the canvas snow loop (JS redraw 30x/s) for good */
+  try{Object.defineProperty(w.classList,'contains',{value:function(c){return c==='on'?false:DOMTokenList.prototype.contains.call(this,c);}});}catch(e){}
+  var was=w.classList.contains.call?DOMTokenList.prototype.contains.call(w.classList,'on'):false;
+  w.classList.toggle('on');w.classList.toggle('on');          // fires its observer once -> canvas loop stops
+  /* 2) light CSS flakes, built once */
+  var ch=['\u2744','\u2745','\u2022','\u2746'],i,f;
+  for(i=0;i<12;i++){f=document.createElement('i');f.textContent=ch[i%4];
+    f.style.left=(i*8.3+Math.random()*6).toFixed(1)+'%';f.style.fontSize=(9+Math.random()*10).toFixed(0)+'px';
+    f.style.opacity=(.6+Math.random()*.4).toFixed(2);
+    f.style.animationDuration=(9+Math.random()*7).toFixed(1)+'s';f.style.animationDelay=(-Math.random()*14).toFixed(1)+'s';
+    f.style.setProperty('--dx',((Math.random()*60)-30).toFixed(0)+'px');s2.appendChild(f);}
+  function sync(){s2.classList.toggle('on',DOMTokenList.prototype.contains.call(w.classList,'on'));}
+  new MutationObserver(sync).observe(w,{attributes:true,attributeFilter:['class']});sync();
+  /* 3) app in background -> no animation at all */
+  document.addEventListener('visibilitychange',function(){h.classList.toggle('nx-bg',document.hidden);});
 }catch(e){}})();</script>
 </body>
 </html>
