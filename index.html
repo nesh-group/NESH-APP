@@ -24969,7 +24969,7 @@ if ('serviceWorker' in navigator) {
 
   // One slider instance per placement. p = element id prefix ('posters' = home, 'posters-mart' = NESH Mart)
   function makeSlider(p, wants) {
-    var posters = [], idx = 0, timer = null, activeIdx = -1, settleT = null, lastVT = -1, stuck = 0, looping = false, loopT = null;
+    var posters = [], idx = 0, timer = null, activeIdx = -1, settleT = null, lastVT = -1, stuck = 0, looping = false, loopT = null, actT = null;
     function render(all) {
       var list = all.filter(wants);
       posters = list;
@@ -25030,7 +25030,9 @@ if ('serviceWorker' in navigator) {
       var target = wrapFwd ? t.children[n] : t.children[idx];
       if (wrapFwd) { looping = true; clearTimeout(loopT); loopT = setTimeout(finishLoop, 1400); }   // fallback if no scroll-end is seen
       t.scrollTo({ left: target.offsetLeft - t.children[0].offsetLeft, behavior: 'smooth' });
-      mark(); activate(idx);
+      mark();
+      if (p === 'posters') { clearTimeout(timer); clearTimeout(actT); actT = setTimeout(function () { if (idx !== activeIdx) activate(idx); }, 700); }   // app-open home: begin next poster only after the slide arrived
+      else activate(idx);
     }
     // After sliding forward onto the copy of poster 1: jump (instantly, invisible) to the real poster 1.
     function finishLoop() {
@@ -25047,7 +25049,7 @@ if ('serviceWorker' in navigator) {
     // Make slide i the active one: stop other videos, play this one from the start (video) or start the 4s timer (photo)
     function activate(i) {
       activeIdx = i; clearTimeout(timer); lastVT = -1; stuck = 0;
-      vids().forEach(function (v) { if (v !== curVideo()) { try { v.pause(); v.currentTime = 0; } catch (e) {} } });
+      vids().forEach(function (v) { if (v !== curVideo()) { try { v.pause(); if (v.currentTime) v.currentTime = 0; } catch (e) {} } });
       var v = curVideo();
       if (v) {
         v.loop = posters.length === 1;
@@ -29067,7 +29069,7 @@ transform:rotate(calc(var(--r) * -1));transform-origin:50% 0;animation:nx4gl var
 @keyframes nx4gl{0%,46%{opacity:1}50%,96%{opacity:0}100%{opacity:1}}
 .nx-hl{position:absolute;pointer-events:none;z-index:4}
 .nx-hl svg{display:block;width:100%;height:auto;overflow:visible}
-#nx-hl-br{right:-4px;bottom:2px;width:60px}
+#nx-hl-br{right:-6px;bottom:3px;width:36px;z-index:1}   /* same size/position/layer as the left leaf, so the right white corner is clean like the left */
 #nx-hl-bl{left:-6px;bottom:3px;width:36px;z-index:1}
 #nx-hl-tr{right:-6px;top:-17px;width:44px}
 #nx-hl-tl{left:-7px;top:-15px;width:40px}
@@ -29470,7 +29472,7 @@ html.nx-eco #nx-snow i{animation-name:nxfall !important;animation-iteration-coun
   var h=document.documentElement,tm=0;
   function onS(){if(!h.classList.contains('nx-sc'))h.classList.add('nx-sc');clearTimeout(tm);tm=setTimeout(function(){h.classList.remove('nx-sc');},200);}
   if(!('IntersectionObserver' in window))return;
-  var io=new IntersectionObserver(function(es){es.forEach(function(e){e.target.classList.toggle('nx-off',!e.isIntersecting);});},{rootMargin:'60px'}),seen=[];
+  var io=new IntersectionObserver(function(es){es.forEach(function(e){if(e.target.closest&&e.target.closest('#screen-category'))e.target.classList.remove('nx-off');else e.target.classList.toggle('nx-off',!e.isIntersecting);});},{rootMargin:'60px'}),seen=[];
   function watch(){
     var q=document.querySelectorAll('.nx-cfx,#nx-led4,#nx-led3,#nx-tree3'),i;
     for(i=0;i<q.length;i++)if(seen.indexOf(q[i])<0){seen.push(q[i]);io.observe(q[i]);}
@@ -29516,6 +29518,7 @@ html.nx-eco #nx-snow i{animation-name:nxfall !important;animation-iteration-coun
   var tm=0,on=false,last=0,slow=0,bad=0;
   function frame(t){ if(last&&t-last>34)slow++; last=t; if(on)requestAnimationFrame(frame); else last=0; }
   function s(){
+    if((function(){var c=document.getElementById('screen-category');return !!(c&&c.classList.contains('active'));})())return;   /* app-open home: never toggle (full-page restyle at every scroll start/stop) */
     if(!on){on=true;slow=0;h.classList.add('nx-sc');}
     clearTimeout(tm);
     tm=setTimeout(function(){
@@ -29648,5 +29651,49 @@ html.nx-sc .nxg5{opacity:.55 !important}
   if(sc&&window.MutationObserver)new MutationObserver(function(){clearTimeout(it);it=setTimeout(imgs,400);}).observe(sc,{childList:true,subtree:true});
 }catch(e){}})();
 </script>
+
+<style id="nesh-home-fix">
+#screen-category .sw-head{transform:translateZ(0);backface-visibility:hidden}
+#posters .posters-track{will-change:scroll-position}
+#posters .posters-track .poster-slide{will-change:transform;backface-visibility:hidden}
+#nesh-fps{position:fixed;left:6px;top:calc(env(safe-area-inset-top,0px) + 30px);z-index:2147483647;background:rgba(0,0,0,.75);color:#0f0;font:700 11px/1.3 monospace;padding:3px 6px;border-radius:6px;pointer-events:none;white-space:pre}
+</style>
+<script id="nesh-home-fix-js">
+(function(){try{
+  var cat=document.getElementById('screen-category');
+  function homeOn(){return !!(cat&&cat.classList.contains('active'));}
+  /* If the WebView ever drops the header tiles (blank band), re-paint it: once after scrolling stops and when the app returns */
+  var rt=0;
+  function nudge(){
+    if(!homeOn())return;
+    var hd=cat.querySelector('.sw-head'); if(!hd)return;
+    hd.style.opacity='.999';
+    requestAnimationFrame(function(){requestAnimationFrame(function(){hd.style.opacity='';});});
+  }
+  window.addEventListener('scroll',function(){clearTimeout(rt);rt=setTimeout(nudge,220);},{passive:true});
+  document.addEventListener('visibilitychange',function(){if(!document.hidden)setTimeout(nudge,150);});
+  if(cat&&window.MutationObserver)new MutationObserver(function(){if(homeOn())setTimeout(nudge,250);}).observe(cat,{attributes:true,attributeFilter:['class']});
+  /* add #fps to the page address (or run localStorage.nesh_fps=1) to see live FPS + worst frame while scrolling */
+  var on=false;try{on=/fps/.test(location.hash)||localStorage.getItem('nesh_fps')==='1';}catch(e){}
+  if(on){
+    var el=document.createElement('div');el.id='nesh-fps';document.body.appendChild(el);
+    var last=performance.now(),n=0,worst=0,t0=last;
+    (function f(t){var d=t-last;last=t;n++;if(d>worst)worst=d;
+      if(t-t0>=1000){el.textContent=Math.round(n*1000/(t-t0))+' fps\nworst '+Math.round(worst)+' ms';n=0;worst=0;t0=t;}
+      requestAnimationFrame(f);})(last);
+  }
+}catch(e){}})();
+</script>
+
+<style id="nesh-splash-smooth">
+/* While "Locating..." is up, nothing of the app underneath is painted/rastered or visible: the splash gets the whole GPU and never shows Home behind it */
+html:has(#nesh-splash.show) body > *:not(#nesh-splash){visibility:hidden !important}
+/* every animated splash piece lives on its own GPU layer (compositor-only animation = smooth even while the app script is busy) */
+#nesh-splash .sp-glow,#nesh-splash .sp-ring,#nesh-splash .sp-fl,#nesh-splash .sp-logo,#nesh-splash::before{will-change:transform,opacity;backface-visibility:hidden}
+/* ripple ring: drawn once at its FINAL size and only scaled DOWN->UP from small, so the browser never re-rasterises it on every frame (same look: 0.7x..2.5x of the old size) */
+#nesh-splash .sp-ring{width:min(115vw,490px);border-width:5px;animation:spRing2 2.8s ease-out infinite}
+#nesh-splash .sp-ring.r2{animation-delay:1.4s}
+@keyframes spRing2{0%{transform:translate(-50%,-50%) scale(.28);opacity:.7}100%{transform:translate(-50%,-50%) scale(1);opacity:0}}
+</style>
 </body>
 </html>
