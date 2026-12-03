@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="en">
-<head>
+<head><script>try{if(sessionStorage.getItem('nx_xm_intro')==='1'){sessionStorage.removeItem('nx_xm_intro');var _h=document.documentElement;_h.classList.add('nx-xi');var _s=document.createElement('style');_s.textContent='html.nx-xi::before{content:"";position:fixed;inset:0;z-index:99998;background:linear-gradient(135deg,#b3121f,#165b33)}';_h.appendChild(_s);}}catch(e){}</script>
 <script id="nesh-scroll-hub">(function(){try{
   /* ONE scroll dispatcher: every window/document 'scroll' listener is served by a single real listener per (target, capture).
      Handlers still run in the same event, same order, same event object - only the number of native listeners drops from 15 to 3. */
@@ -30087,13 +30087,52 @@ html.nx-weak.nx-xm-on .nxg,html.nx-weak.nx-xm-on .nxg3,html.nx-weak.nx-xm-on .nx
     if(on&&!first){nudge();setTimeout(nudge,500);}   /* lets the Christmas builders fill in anything they skipped while OFF */
   }
   btn.removeAttribute('aria-hidden');btn.setAttribute('role','switch');btn.setAttribute('aria-label','Christmas mode on / off');
+  /* Christmas ON/OFF transition: a red-green circle grows out of the Santa button and covers the screen (GPU only: transform + opacity), the switch happens hidden behind it, then it fades away. No hang is visible, nothing heavy animates. */
+  var busy=false,RM=false;try{RM=window.matchMedia('(prefers-reduced-motion:reduce)').matches;}catch(x){}
+  function mk(css){var d=document.createElement('div');d.setAttribute('aria-hidden','true');d.style.cssText='position:fixed;pointer-events:none;will-change:transform,opacity;'+css;document.body.appendChild(d);return d;}
+  function fx(on,mid,reload){
+    if(RM){mid();return;}
+    var r=btn.getBoundingClientRect(),cx=r.left+r.width/2,cy=r.top+r.height/2,vw=window.innerWidth,vh=window.innerHeight;
+    var d=Math.ceil(2*Math.hypot(Math.max(cx,vw-cx),Math.max(cy,vh-cy)))+24;
+    var bg=on?'radial-gradient(circle,#e0303c 0,#b3121f 38%,#165b33 100%)':'radial-gradient(circle,#fff6d8 0,#e9dfb8 55%,#cdbf8a 100%)';
+    var w=mk('z-index:99999;border-radius:50%;left:'+(cx-d/2)+'px;top:'+(cy-d/2)+'px;width:'+d+'px;height:'+d+'px;background:'+bg+';transform:scale(0)');
+    var em=mk('z-index:100000;left:0;right:0;top:50%;margin-top:-44px;text-align:center;font-size:64px;line-height:1;opacity:0');em.textContent=on?'\uD83C\uDF84':'\uD83C\uDF85';
+    if(on){var ring=mk('z-index:99998;border-radius:50%;border:3px solid #ffd45a;left:'+(cx-19)+'px;top:'+(cy-19)+'px;width:38px;height:38px');
+      ring.animate([{transform:'scale(1)',opacity:.9},{transform:'scale(5)',opacity:0}],{duration:800,easing:'ease-out'}).onfinish=function(){ring.remove();};
+      for(var k=0;k<10;k++){(function(k){var s=mk('z-index:100001;left:'+(cx-7)+'px;top:'+(cy-7)+'px;font-size:14px;line-height:1');s.textContent=k%2?'\u2728':'\u2744\uFE0F';var a=k/10*6.283,rr=48+Math.random()*34;
+        s.animate([{transform:'translate(0,0) scale(.3)',opacity:1},{transform:'translate('+Math.cos(a)*rr+'px,'+Math.sin(a)*rr+'px) scale(1.2) rotate(160deg)',opacity:0}],{duration:850,easing:'ease-out'}).onfinish=function(){s.remove();};})(k);}}
+    w.animate([{transform:'scale(0)'},{transform:'scale(1)'}],{duration:460,easing:'cubic-bezier(.5,0,.25,1)',fill:'forwards'});
+    em.animate([{opacity:0,transform:'scale(.4)'},{opacity:1,transform:'scale(1)'}],{duration:380,delay:120,easing:'cubic-bezier(.2,1.5,.4,1)',fill:'forwards'});
+    setTimeout(function(){
+      mid();   /* switch happens here, hidden behind the cover */
+      if(reload)return;
+      setTimeout(function(){
+        em.animate([{opacity:1},{opacity:0}],{duration:300,fill:'forwards'});
+        w.animate([{opacity:1,transform:'scale(1)'},{opacity:0,transform:'scale(1.08)'}],{duration:700,easing:'ease-out',fill:'forwards'}).onfinish=function(){w.remove();em.remove();busy=false;};
+      },160);
+    },470);
+  }
   btn.addEventListener('click',function(e){
     e.stopPropagation();
+    if(busy)return;
     var on=!h.classList.contains('nx-xm-on');
     try{localStorage.setItem(K,on?'1':'0');}catch(x){}
-    apply(on);
-    if(on&&!loadedOn){setTimeout(function(){try{location.reload();}catch(x){}},520);}   /* page started OFF: reload once so ALL the original Christmas decorations build (lights, tree, holly, garlands) */
+    var rel=on&&!loadedOn;   /* page started OFF: reload once so ALL the original Christmas decorations build (lights, tree, holly, garlands) */
+    busy=true;
+    if(rel){try{sessionStorage.setItem('nx_xm_intro','1');}catch(x){}}
+    fx(on,function(){apply(on);if(rel){try{location.reload();}catch(x){busy=false;}}},rel);
+    if(RM)busy=false;
   });
+  /* after the one-time reload: the cover is already there (head script), fade it away to reveal Christmas */
+  if(h.classList.contains('nx-xi')){
+    var cv=mk('z-index:99999;left:0;top:0;right:0;bottom:0;background:linear-gradient(135deg,#b3121f,#165b33)');
+    var ce=mk('z-index:100000;left:0;right:0;top:50%;margin-top:-44px;text-align:center;font-size:64px;line-height:1');ce.textContent='\uD83C\uDF84';
+    h.classList.remove('nx-xi');
+    setTimeout(function(){
+      ce.animate([{opacity:1},{opacity:0}],{duration:300,fill:'forwards'});
+      cv.animate([{opacity:1},{opacity:0}],{duration:750,easing:'ease-out',fill:'forwards'}).onfinish=function(){cv.remove();ce.remove();};
+    },350);
+  }
   apply(pref(),true);
 }catch(e){}})();</script>
 </body>
