@@ -29017,7 +29017,7 @@ html[data-theme="dark"] #screen-home[data-cat="hotel"] #np-banner-slot::after{ba
 
 
 <style>
-/* ===== Christmas 1 Dec - 1 Jan (JS adds html.nx-xm-on): live timer in the app-open header, snow on that screen only, LED strip on Food / Groceries / NESH Mart / Pravasi ===== */
+/* ===== Christmas 1 Dec - 1 Jan (JS adds html.nx-xm-on): live timer in the app-open header, snow on app-open home + Food / Groceries / NESH Mart / Pravasi screens, LED strip on Food / Groceries / NESH Mart / Pravasi ===== */
 #nx-santa{display:none;flex:none;align-self:center;margin:0 2px;transform-origin:50% 100%;animation:nxbob 2.6s ease-in-out infinite;filter:drop-shadow(0 4px 5px rgba(43,36,16,.30))}
 html.nx-xm-on #nx-santa{display:block}
 #nx-santa svg{width:48px;height:48px;display:block}
@@ -29107,7 +29107,7 @@ html.nx-led-on #screen-menu[data-store="1"] #menu-search-wrap{padding-top:14px !
       var xmOff=document.documentElement.classList.contains('nx-cm-off');   // Christmas mode switched OFF: no snow / lights / timer
       var onCat=!xmOff&&!!(cat&&cat.classList.contains('active'));
       var onLed=!xmOff&&!!((home&&home.classList.contains('active'))||(menu&&menu.classList.contains('active')&&menu.getAttribute('data-store')==='1'));
-      snow.classList.toggle('on',onCat);                         // snow: app-open home only
+      snow.classList.toggle('on',onCat||onLed);                  // snow: app-open home + Food, Groceries (NESH Store), NESH Mart, Pravasi screens
       led.classList.toggle('on',onLed);                          // LED: Food, Groceries (NESH Store), NESH Mart, Pravasi
       document.documentElement.classList.toggle('nx-led-on',onLed);
       if(box)run(onCat);
@@ -29973,6 +29973,8 @@ html.nx-xm-on .nxg3{animation:none !important;will-change:auto !important}
 html.nx-bg *,html.nx-bg *::before,html.nx-bg *::after{animation-play-state:paused !important}
 </style>
 <div id="nx-snow2" aria-hidden="true"></div>
+<style id="nx-snow-scroll-pause">/* Food / Groceries / NESH Mart / Pravasi lists: flakes hold still while the finger scrolls (same as the other decorations), then carry on */
+html.nx-sc #nx-snow2 i{animation-play-state:paused !important}</style>
 <script id="nesh-lite-js">(function(){try{
   var h=document.documentElement,w=document.getElementById('nx-snow'),s2=document.getElementById('nx-snow2');
   if(!w||!s2)return;
@@ -30129,6 +30131,12 @@ html.nx-weak.nx-xm-on .nxg,html.nx-weak.nx-xm-on .nxg3,html.nx-weak.nx-xm-on .nx
 @keyframes nxsFly{0%{opacity:0;transform:translate(var(--x0),46px) scale(.8) rotate(-3deg)}10%{opacity:1}35%{transform:translate(var(--xa),6px) scale(.95) rotate(-4deg)}65%{transform:translate(var(--xb),-14px) scale(1.02) rotate(-2deg)}90%{opacity:1}100%{opacity:0;transform:translate(var(--x1),-48px) scale(1.1) rotate(-5deg)}}
 .nxs-rays{position:absolute;border-radius:50%;opacity:0;background:repeating-conic-gradient(from 0deg,rgba(255,214,90,.55) 0 8deg,transparent 8deg 24deg);-webkit-mask:radial-gradient(circle,#000 8%,transparent 70%);mask:radial-gradient(circle,#000 8%,transparent 70%)}
 html.nx-weak .nxs-rig,html.nx-weak .nxs-ly{animation:none}
+/* Card-tap flight: same sleigh, mirrored so it flies LEFT -> RIGHT (reindeer in front), like the reference photo */
+.nxs-sl.r{animation:nxsFlyR 2s cubic-bezier(.3,.15,.6,.9) forwards}
+.nxs-sl.r .nxs-rig{filter:none}
+.nxs-sl.r::before{content:'';position:absolute;left:-12%;top:-30%;width:124%;height:160%;z-index:-1;background:radial-gradient(ellipse at 50% 55%,rgba(255,214,90,.60),rgba(255,214,90,.22) 40%,rgba(255,214,90,0) 68%)}
+.nxs-fl{width:100%;transform:scaleX(-1)}
+@keyframes nxsFlyR{0%{opacity:0;transform:translate(var(--x0),30px) scale(.8) rotate(3deg)}10%{opacity:1}35%{transform:translate(var(--xa),4px) scale(.95) rotate(2deg)}65%{transform:translate(var(--xb),-10px) scale(1.02) rotate(-2deg)}90%{opacity:1}100%{opacity:0;transform:translate(var(--x1),-34px) scale(1.08) rotate(-4deg)}}
 </style>
 <script id="nx-xm-toggle-js">(function(){try{
   var h=document.documentElement,K='nx_xm_pref',btn=document.getElementById('nx-santa'),box=document.getElementById('nx-timer');
@@ -30262,6 +30270,50 @@ html.nx-weak .nxs-rig,html.nx-weak .nxs-ly{animation:none}
       if(RM)busy=false;
     }
   });
+  /* Christmas ON + tap Food / Groceries / NESH Mart / Pravasi card: the same sleigh flies across the screen, left -> right. Overlay only (pointer-events none), starts after the tap is handed over, so opening the card is never delayed. */
+  var cflying=false;
+  function flyCard(){
+    var vw=window.innerWidth,vh=window.innerHeight,w=Math.min(vw>700?380:300,Math.round(vw*.78));
+    if(!document.getElementById('nxs-cb')){var sv=document.createElement('div');sv.style.cssText='position:absolute;width:0;height:0;overflow:hidden';sv.setAttribute('aria-hidden','true');sv.innerHTML='<svg width="0" height="0">'+NXS_CLIP+'</svg>';document.body.appendChild(sv);}
+    var wrap=mk('z-index:99990;left:0;top:0;right:0;bottom:0;overflow:hidden');wrap.style.willChange='auto';
+    var x0=-w-10,x1=vw+10,topPx=Math.max(80,Math.round(vh*.16)),sl=document.createElement('div');sl.className='nxs-sl r';
+    sl.style.cssText='width:'+w+'px;top:'+topPx+'px;--img:url('+SL_IMG+');--x0:'+x0+'px;--xa:'+(x0+(x1-x0)*.40)+'px;--xb:'+(x0+(x1-x0)*.62)+'px;--x1:'+x1+'px';
+    sl.innerHTML='<div class="nxs-fl"><div class="nxs-rig"><div class="nxs-ly b"></div><div class="nxs-ly nxs-sa"></div><div class="nxs-ly nxs-sb"></div><div class="nxs-ly nxs-sc"></div><div class="nxs-ly nxs-sd"></div><div class="nxs-ly nxs-se"></div><div class="nxs-ly nxs-sf"></div><div class="nxs-ly nxs-hand"></div></div></div>';
+    wrap.appendChild(sl);
+    var SP=['\u2728','\u2744\uFE0F','\u2B50','\u2728'];
+    for(var q=0;q<12;q++){(function(q){var t=.1+q*.065,s2=document.createElement('span'),fs=11+Math.round(Math.random()*8);
+      s2.style.cssText='position:absolute;left:'+(x0+(x1-x0)*(.08+t*.85)+w*.1)+'px;top:'+(topPx+w*(.12+Math.random()*.34))+'px;font-size:'+fs+'px;line-height:1';s2.textContent=SP[q%SP.length];wrap.appendChild(s2);
+      s2.animate([{transform:'translate(0,0) scale(.4)',opacity:0},{opacity:1,offset:.25},{transform:'translate('+(-10-Math.random()*20)+'px,'+(40+Math.random()*50)+'px) scale(1) rotate(-120deg)',opacity:0}],{duration:1000,delay:t*1500,fill:'both'});})(q);}
+    /* scrolling always wins: if the finger scrolls while the sleigh is flying, it fades out at once and is removed */
+    var done=false,tm=0,ev=['touchmove','wheel'];
+    function end(fast){
+      if(done)return;done=true;clearTimeout(tm);
+      for(var k=0;k<ev.length;k++)window.removeEventListener(ev[k],onS,true);
+      if(fast&&wrap.animate){var an=wrap.animate([{opacity:1},{opacity:0}],{duration:160,fill:'forwards'});an.onfinish=function(){try{wrap.remove();}catch(e){}cflying=false;};setTimeout(function(){try{wrap.remove();}catch(e){}cflying=false;},400);}
+      else{try{wrap.remove();}catch(e){}cflying=false;}
+    }
+    function onS(){end(true);}
+    for(var k=0;k<ev.length;k++)window.addEventListener(ev[k],onS,{capture:true,passive:true});
+    tm=setTimeout(function(){end(false);},2200);
+  }
+  document.addEventListener('click',function(e){
+    try{
+      if(cflying||busy||RM||!h.classList.contains('nx-xm-on'))return;
+      var t=e.target;if(!t||!t.closest||!t.closest('#cat-card-food,#cat-card-groceries,#cat-card-online-shop,#cat-card-pravasi'))return;
+      cflying=true;
+      /* wait for the loading screen: fly only once the card's screen is open, its loading spinner is gone and 3 calm frames have passed */
+      var t0=performance.now(),calm=0;
+      (function chk(){
+        try{
+          var el=performance.now()-t0,a=document.querySelector('.screen.active'),left=!!a&&a.id!=='screen-category',pend=!!document.querySelector('.screen.nesh-pending');
+          if(left&&!pend&&el>250)calm++;else calm=0;
+          if(calm>=3){flyCard();return;}
+          if(el>4000){cflying=false;return;}   /* screen never opened (e.g. a location prompt): no sleigh */
+          requestAnimationFrame(chk);
+        }catch(x){cflying=false;}
+      })();
+    }catch(x){}
+  },true);
   /* after the one-time reload: the cover is already there (head script), fade it away to reveal Christmas */
   if(h.classList.contains('nx-xi')){
     var cv=mk('z-index:99999;left:0;top:0;right:0;bottom:0;background:linear-gradient(135deg,#b3121f,#165b33)');
