@@ -29,6 +29,29 @@
   patch(window);patch(document);
 }catch(e){}})();
 </script>
+<script id="nesh-gov-timers">(function(){try{
+  /* Timer governor: fast "sync" timers (300-999 ms) do nothing while the finger is scrolling or the app is in the background.
+     Same UI, same results - the work just waits ~0.2 s until scrolling stops, so the main thread stays free for smooth scrolling. */
+  var G=window.__nxGov={scrolling:false},tm=0;
+  function on(e){var t=e&&e.target;
+    if(t&&t!==document&&t!==document.documentElement&&t!==document.body&&!(t.classList&&(t.classList.contains('screen')||t.classList.contains('cat-wrap')||t.id==='app')))return;
+    G.scrolling=true;clearTimeout(tm);tm=setTimeout(function(){G.scrolling=false;},200);}
+  window.addEventListener('scroll',on,{passive:true,capture:true});
+  var PURE=/syncAreaUnavailScreen|couponPhoneKey|neshLoyaltyExpireCheck|sig\(lastList\)|abDotSync|neshAbroadActive|neshFetchIpCountry|touchActive|pvcSyncBtns/;
+  var oSI=window.setInterval;
+  window.setInterval=function(fn,d){
+    var ok=false;
+    if(typeof fn==='function'){
+      if(d>=300&&d<1000)ok=true;
+      else if(d>=1000&&d<5000){try{ok=PURE.test(Function.prototype.toString.call(fn));}catch(e){}}   /* pure state-polling timers only (never countdowns) */
+    }
+    if(ok){
+      var rest=Array.prototype.slice.call(arguments,2);
+      return oSI.call(window,function(){if(document.hidden||G.scrolling)return;return fn.apply(this,rest);},d);
+    }
+    return oSI.apply(window,arguments);
+  };
+}catch(e){}})();</script>
 <script>try{var _t=localStorage.getItem('nesh_theme')||'light';if(_t==='dark'||(_t==='system'&&window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches))document.documentElement.setAttribute('data-theme','dark');}catch(e){}</script>
 <style id="nesh-extra-css">
 /* dark mode: see #nesh-dark-theme */
@@ -11209,8 +11232,8 @@ document.getElementById('ep-save-btn').addEventListener('click', async () => {
 });
 
 neshApplyLang(); // apply the saved language (English = no changes)
-document.getElementById('cat-card-food').addEventListener('click', () => { if (neshAbroadCardsOn()) { neshAbFoodGate(() => { openCategory('hotel'); offerWebNotificationOnce(); }); return; } maybeDetectLocationOnCategoryTap(); requireLocationThen(() => { openCategory('hotel', { defer: true }); setTimeout(offerWebNotificationOnce, 400); }); });
-document.getElementById('cat-card-groceries').addEventListener('click', () => { if (neshAbroadCardsOn()) { neshAbFoodGate(() => { openNeshStore(); offerWebNotificationOnce(); }); return; } maybeDetectLocationOnCategoryTap(); requireLocationThen(() => { openNeshStore({ defer: true }); setTimeout(offerWebNotificationOnce, 400); }); });
+document.getElementById('cat-card-food').addEventListener('click', () => { if (neshAbroadCardsOn()) { neshAbFoodGate(() => { openCategory('hotel', { defer: true }); setTimeout(offerWebNotificationOnce, 400); }); return; } maybeDetectLocationOnCategoryTap(); requireLocationThen(() => { openCategory('hotel', { defer: true }); setTimeout(offerWebNotificationOnce, 400); }); });
+document.getElementById('cat-card-groceries').addEventListener('click', () => { if (neshAbroadCardsOn()) { neshAbFoodGate(() => { openNeshStore({ defer: true }); setTimeout(offerWebNotificationOnce, 400); }); return; } maybeDetectLocationOnCategoryTap(); requireLocationThen(() => { openNeshStore({ defer: true }); setTimeout(offerWebNotificationOnce, 400); }); });
 document.getElementById('cat-card-online-shop').addEventListener('click', () => { maybeDetectLocationOnCategoryTap(); requireLocationThen(() => { openCategory('online_shop', { defer: true }); setTimeout(offerWebNotificationOnce, 400); }); });
 document.getElementById('home-cat-back-btn').addEventListener('click', goToCategoryScreen);
 document.getElementById('cat-card-taxi').addEventListener('click', () => { maybeDetectLocationOnCategoryTap(); goToTaxiBooking(); offerWebNotificationOnce(); });
@@ -11393,7 +11416,7 @@ document.addEventListener('click', function (ev) {
     try { neshAbSetZone(false); } catch (e) {}
     try { if (pendingLocationRequiredAction && pendingLocationRequiredAction._abFood) pendingLocationRequiredAction = null; } catch (e) {}   // stale Food/Groceries action must not flip this to Food mode
     if (!pvAirportActive()) maybeDetectLocationOnCategoryTap(); pvGate(() => {
-      openCategory('online_shop', { pravasi: true }); offerWebNotificationOnce();
+      openCategory('online_shop', { pravasi: true, defer: true }); setTimeout(offerWebNotificationOnce, 400);
       // customer abroad with no airport chosen yet: ask for the airport straight away (instead of an India location / empty list)
       try { if (pvAirportActive()) setTimeout(() => { try { if (pvAirportUiOn() && !pvSelectedAirport() && !document.getElementById('pv-ap-ov')) pvOpenAirportPicker(); } catch (e) {} }, 300); } catch (e) {}
     });
@@ -29689,7 +29712,7 @@ html.nx-sc .nxg5{opacity:.55 !important}
       }
       function size(){
         W=wrap.clientWidth||window.innerWidth;H=wrap.clientHeight||window.innerHeight;
-        S=Math.min(window.devicePixelRatio||1,1.5);
+        S=1;
         cv.width=Math.round(W*S);cv.height=Math.round(H*S);
         mkSprites();
       }
@@ -29803,5 +29826,84 @@ html:has(#nesh-splash.show) body > *:not(#nesh-splash){visibility:hidden !import
 .cat-wrap > .cat-card,.cat-wrap > .cat-card.span2{box-shadow:0 6px 14px rgba(43,36,16,.18) !important}
 #screen-category .cat-loc-card{box-shadow:0 6px 14px rgba(43,36,16,.16) !important}
 </style>
+<style id="nesh-gov-css">
+/* Off-screen decoration (not visible right now) is paused; it resumes the moment it comes back into view. Everything on screen keeps animating exactly as before, also while scrolling. */
+[data-gv="off"] *,[data-gv="off"] *::before,[data-gv="off"] *::after,[data-gv="off"]::before,[data-gv="off"]::after{animation-play-state:paused !important}
+</style>
+<script id="nesh-gov-js">(function(){try{
+  if(!('IntersectionObserver' in window))return;
+  var home=document.getElementById('screen-category');if(!home)return;
+  var io=new IntersectionObserver(function(es){
+    for(var i=0;i<es.length;i++)es[i].target.setAttribute('data-gv',es[i].isIntersecting?'on':'off');
+  },{rootMargin:'160px 0px 160px 0px'});
+  var seen=new WeakSet();
+  function watch(){
+    var q=home.querySelectorAll('.cat-wrap > .cat-card,#cat-card-orders,#posters,#nx-led3,#nx-led4,#nx-tree3,#nx-timer,.sw-head'),i;
+    for(i=0;i<q.length;i++)if(!seen.has(q[i])){seen.add(q[i]);io.observe(q[i]);}
+  }
+  watch();[600,1500,3000,6000,12000].forEach(function(t){setTimeout(watch,t);});
+  document.addEventListener('visibilitychange',function(){if(!document.hidden)watch();});
+  new MutationObserver(function(){setTimeout(watch,300);}).observe(home.querySelector('.cat-wrap')||home,{childList:true});
+}catch(e){}})();</script>
+<style id="nesh-gov2-css">
+/* Christmas banner shine: same gradient, same timing, but moved with transform (GPU) instead of background-position (repainted every frame) */
+#nx-timer.gv-has::before{animation:none !important;background:none !important}
+#nx-timer .gv-sh{position:absolute;inset:0;overflow:hidden;pointer-events:none;z-index:0}
+#nx-timer .gv-sh i{position:absolute;top:0;left:0;height:100%;width:250%;background:linear-gradient(105deg,transparent 40%,rgba(255,255,255,.17) 50%,transparent 60%);animation:gvShine 5.5s ease-in-out infinite;transform:translate3d(-90%,0,0)}
+@keyframes gvShine{0%{transform:translate3d(-90%,0,0)}55%,100%{transform:translate3d(60%,0,0)}}
+html:not(.nx-xm-on) #nx-timer .gv-sh{display:none}
+</style>
+<script id="nesh-gov2-js">(function(){try{
+  /* A) shine wrapper */
+  function shine(){
+    var t=document.getElementById('nx-timer');if(!t||t.querySelector(':scope > .gv-sh'))return;
+    var w=document.createElement('div');w.className='gv-sh';w.setAttribute('aria-hidden','true');w.appendChild(document.createElement('i'));
+    t.insertBefore(w,t.firstChild);t.classList.add('gv-has');
+  }
+  shine();[500,1200,2500,5000].forEach(function(x){setTimeout(shine,x);});
+  var T=document.getElementById('nx-timer');
+  if(T&&window.MutationObserver)new MutationObserver(function(){if(!T.querySelector(':scope > .gv-sh'))setTimeout(shine,50);}).observe(T,{childList:true});
+
+  /* B) Back buttons: act on finger-up. A tap that drifts a few pixels, or lands while the page is still gliding, used to be dropped by the WebView
+        (button showed the pressed shade but never went back). Now a short tap that stays within ~24px always counts. */
+  var SEL='.home-back-btn,.btn-back',sx=0,sy=0,st=0,tgt=null,fired=0;
+  document.addEventListener('touchstart',function(e){
+    var b=e.target&&e.target.closest?e.target.closest(SEL):null;
+    if(!b||!e.touches||e.touches.length!==1){tgt=null;return;}
+    tgt=b;sx=e.touches[0].clientX;sy=e.touches[0].clientY;st=Date.now();
+  },{passive:true,capture:true});
+  document.addEventListener('touchcancel',function(){tgt=null;},{passive:true,capture:true});
+  document.addEventListener('touchend',function(e){
+    var b=tgt;tgt=null;if(!b||b.disabled)return;
+    var t=e.changedTouches&&e.changedTouches[0];if(!t)return;
+    if(Math.abs(t.clientX-sx)>24||Math.abs(t.clientY-sy)>24||Date.now()-st>700)return;
+    if(e.cancelable)e.preventDefault();
+    fired=Date.now();b.click();
+  },{capture:true});
+  document.addEventListener('click',function(e){
+    if(e.isTrusted&&Date.now()-fired<600&&e.target&&e.target.closest&&e.target.closest(SEL)){e.stopPropagation();e.preventDefault();}
+  },true);
+}catch(e){}})();</script>
+<style id="nesh-gov3-css">
+/* TEST MODE ONLY (tap the Christmas banner 5 times): hides every Christmas decoration so we can tell whether they cause the lag / white patches. Normal look is untouched. */
+html.gv-nolights .nx-cfx,html.gv-nolights #nx-led,html.gv-nolights #nx-led3,html.gv-nolights #nx-led4,html.gv-nolights #nx-tree3,
+html.gv-nolights #nx-santa,html.gv-nolights #nx-peek,html.gv-nolights #nx-snow,html.gv-nolights .nxg,html.gv-nolights .nxg3,html.gv-nolights .nxg5,
+html.gv-nolights #nx-timer .gv-sh,html.gv-nolights .hl{display:none !important}
+html.gv-nolights #screen-category .sw-head::after,html.gv-nolights #nx-timer::before,html.gv-nolights #nx-timer::after,html.gv-nolights #cat-card-orders::after{animation:none !important;display:none !important}
+#gv-toast{position:fixed;left:50%;bottom:110px;transform:translateX(-50%);background:rgba(20,17,10,.88);color:#FFD54A;font:700 13px/1 Inter,sans-serif;padding:11px 16px;border-radius:999px;z-index:99999;pointer-events:none}
+</style>
+<script id="nesh-gov3-js">(function(){try{
+  var h=document.documentElement,K='nesh_nolights';
+  function get(){try{return localStorage.getItem(K)==='1';}catch(e){return false;}}
+  function apply(on){h.classList.toggle('gv-nolights',on);}
+  apply(get());
+  function toast(t){var d=document.createElement('div');d.id='gv-toast';d.textContent=t;document.body.appendChild(d);setTimeout(function(){d.remove();},2200);}
+  var n=0,t0=0;
+  document.addEventListener('click',function(e){
+    if(!(e.target&&e.target.closest&&e.target.closest('#nx-timer')))return;
+    var now=Date.now();if(now-t0>3000)n=0;t0=now;n++;
+    if(n>=5){n=0;var on=!get();try{localStorage.setItem(K,on?'1':'0');}catch(x){}apply(on);toast(on?'Test mode: Christmas decorations OFF':'Christmas decorations ON');}
+  },true);
+}catch(e){}})();</script>
 </body>
 </html>
