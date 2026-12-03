@@ -30134,6 +30134,7 @@ html.nx-weak .nxs-rig,html.nx-weak .nxs-ly{animation:none}
 /* Card-tap flight: same sleigh, mirrored so it flies LEFT -> RIGHT (reindeer in front), like the reference photo */
 .nxs-sl.r{animation:nxsFlyR 2s cubic-bezier(.3,.15,.6,.9) forwards}
 .nxs-sl.r .nxs-rig{filter:none}
+.nxs-lite .nxs-rig,.nxs-lite .nxs-ly,.nxs-lite .nxs-ly *{animation-play-state:paused !important}.nxs-lite>span{display:none !important}.nxs-lite .nxs-sl::before{display:none}
 .nxs-sl.r::before{content:'';position:absolute;left:-12%;top:-30%;width:124%;height:160%;z-index:-1;background:radial-gradient(ellipse at 50% 55%,rgba(255,214,90,.60),rgba(255,214,90,.22) 40%,rgba(255,214,90,0) 68%)}
 .nxs-fl{width:100%;transform:scaleX(-1)}
 @keyframes nxsFlyR{0%{opacity:0;transform:translate(var(--x0),30px) scale(.8) rotate(3deg)}10%{opacity:1}35%{transform:translate(var(--xa),4px) scale(.95) rotate(2deg)}65%{transform:translate(var(--xb),-10px) scale(1.02) rotate(-2deg)}90%{opacity:1}100%{opacity:0;transform:translate(var(--x1),-34px) scale(1.08) rotate(-4deg)}}
@@ -30284,15 +30285,15 @@ html.nx-weak .nxs-rig,html.nx-weak .nxs-ly{animation:none}
     for(var q=0;q<12;q++){(function(q){var t=.1+q*.065,s2=document.createElement('span'),fs=11+Math.round(Math.random()*8);
       s2.style.cssText='position:absolute;left:'+(x0+(x1-x0)*(.08+t*.85)+w*.1)+'px;top:'+(topPx+w*(.12+Math.random()*.34))+'px;font-size:'+fs+'px;line-height:1';s2.textContent=SP[q%SP.length];wrap.appendChild(s2);
       s2.animate([{transform:'translate(0,0) scale(.4)',opacity:0},{opacity:1,offset:.25},{transform:'translate('+(-10-Math.random()*20)+'px,'+(40+Math.random()*50)+'px) scale(1) rotate(-120deg)',opacity:0}],{duration:1000,delay:t*1500,fill:'both'});})(q);}
-    /* scrolling always wins: if the finger scrolls while the sleigh is flying, it fades out at once and is removed */
-    var done=false,tm=0,ev=['touchmove','wheel'];
+    /* scrolling: the sleigh keeps flying to the end of the screen; while the finger scrolls only the small inner wobbles + sparkles pause (the fly itself is one GPU transform), so scrolling stays smooth */
+    var done=false,tm=0,ev=['touchmove','wheel'],lite=false;
     function end(fast){
       if(done)return;done=true;clearTimeout(tm);
       for(var k=0;k<ev.length;k++)window.removeEventListener(ev[k],onS,true);
       if(fast&&wrap.animate){var an=wrap.animate([{opacity:1},{opacity:0}],{duration:160,fill:'forwards'});an.onfinish=function(){try{wrap.remove();}catch(e){}cflying=false;};setTimeout(function(){try{wrap.remove();}catch(e){}cflying=false;},400);}
       else{try{wrap.remove();}catch(e){}cflying=false;}
     }
-    function onS(){end(true);}
+    function onS(){if(lite||done)return;lite=true;wrap.classList.add('nxs-lite');}
     for(var k=0;k<ev.length;k++)window.addEventListener(ev[k],onS,{capture:true,passive:true});
     tm=setTimeout(function(){end(false);},2200);
   }
