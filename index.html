@@ -9033,7 +9033,7 @@ function openCategory(cat, opts) {
   martState.cat = 'All';
   state.category = cat; // was never set here — a previous Groceries visit left it as 'groceries'
   window._neshCatAt = Date.now();
-  try { _shopLoadKey = null; syncShopLoading(); } catch (e) {}   // tapping a card: make sure this location's shops are being loaded
+  try { if (!(window.RESTAURANTS && window.RESTAURANTS.length)) _shopLoadKey = null; syncShopLoading(); } catch (e) {}   // tapping a card: only force a (re)load while no shops are loaded yet; with shops already in memory this used to rebuild EVERY shop record on each tap (random lag)
   if (opts && opts.defer) {
     // INSTANT TAP: switch the screen first (the browser paints it at once), build the heavy shop list right after.
     try { const _hs = document.getElementById('screen-home'); if (_hs) _hs.dataset.cat = cat; } catch (e) {}
@@ -11023,6 +11023,8 @@ function neshObserverStart() {
   if (_neshMO) return;
   _neshMO = new MutationObserver(muts => {
     for (const m of muts) {
+      { const _e = m.target && (m.target.nodeType === 3 ? m.target.parentNode : m.target);
+        if (_e && _e.id && _e.id.indexOf('nxt-') === 0 && _e.id !== 'nxt-t') continue; }   // Christmas countdown digits: numbers only, nothing to translate
       if (m.type === 'childList') m.addedNodes.forEach(n => _neshQ.add(n));
       else _neshQ.add(m.target);
     }
@@ -29025,13 +29027,11 @@ html.nx-led-on #screen-menu[data-store="1"] #menu-search-wrap{padding-top:14px !
       if(t<=0){document.getElementById('nxt-t').textContent='Merry Christmas! \uD83C\uDF85';
         ['d','h','m','s'].forEach(function(k){var e=document.getElementById('nxt-'+k);if(e&&e.parentNode)e.parentNode.style.display='none';});
         [].forEach.call(box.querySelectorAll('.nxt-c'),function(c){c.style.display='none';});return;}
-      document.getElementById('nxt-d').textContent=p2(Math.floor(t/864e5));
-      document.getElementById('nxt-h').textContent=p2(Math.floor(t%864e5/36e5));
-      document.getElementById('nxt-m').textContent=p2(Math.floor(t%36e5/6e4));
-      document.getElementById('nxt-s').textContent=p2(Math.floor(t%6e4/1e3));
+      var _v=[['d',p2(Math.floor(t/864e5))],['h',p2(Math.floor(t%864e5/36e5))],['m',p2(Math.floor(t%36e5/6e4))],['s',p2(Math.floor(t%6e4/1e3))]],_i,_e;
+      for(_i=0;_i<4;_i++){_e=document.getElementById('nxt-'+_v[_i][0]);if(_e&&_e.textContent!==_v[_i][1])_e.textContent=_v[_i][1];}
     }
     function run(on){
-      if(on&&!tick){upd();tick=setInterval(upd,1000);}
+      if(on&&!tick){upd();tick=setInterval(function(){if(document.hidden||(window.__nxGov&&window.__nxGov.scrolling))return;upd();},1000);}
       if(!on&&tick){clearInterval(tick);tick=null;}
     }
     if(box)box.hidden=false;
@@ -29150,6 +29150,8 @@ html.nx-xm-on .nxt-u{box-shadow:inset 0 1px 0 rgba(255,255,255,.28),0 2px 6px rg
 @media (max-width:380px){html.nx-xm-on #nx-timer{padding-left:66px;gap:3px}#nx-tree3{width:58px !important}html.nx-xm-on .nxt-l b{font-size:11.5px}}
 #nx-tree3{position:absolute;left:0;bottom:-1px;width:68px;z-index:2;pointer-events:none}
 #nx-tree3 svg{display:block;width:100%;height:auto;overflow:visible}
+#nx-tree3 svg.nt3-ov{position:absolute;left:0;top:0;width:100%;height:auto;pointer-events:none}
+#nx-tree3 svg.nt3-halo{z-index:-1}
 .nt3a{animation:nt3tw 1.7s ease-in-out infinite}
 .nt3b{animation:nt3tw 2.3s ease-in-out .6s infinite}
 .nt3c{animation:nt3tw 1.25s ease-in-out 1.1s infinite}
@@ -29440,24 +29442,24 @@ html.nx-eco #nx-snow i{animation-name:nxfall !important;animation-iteration-coun
       var ti=1+Math.floor(r()*4),tt=T[ti],by=Math.min(104,tt[0]+(tt[1]-tt[0])*(.35+.5*r())),be=tt[2]*(by-tt[0])/(tt[1]-tt[0]),bx=50+(r()*2-1)*be*.72,rr=2.5+r()*.8;
       s+='<rect x="'+n1(bx-.9)+'" y="'+n1(by-rr-1.4)+'" width="1.8" height="1.6" fill="#e8c34a"/><circle cx="'+n1(bx)+'" cy="'+n1(by)+'" r="'+n1(rr)+'" fill="url(#nt3b'+bc[k]+')"/>';
     }
-    /* tiny tree lights in 3 twinkle groups */
-    var cls=['nt3a','nt3b','nt3c'],g;
+    /* tiny tree lights in 3 twinkle groups (kept as separate layers: opacity-only animation, tree itself is rasterised once) */
+    var cls=['nt3a','nt3b','nt3c'],g,LG=['','',''];
     for(g=0;g<3;g++){
-      s+='<g class="'+cls[g]+'">';
       for(k=0;k<7;k++){
         var li=1+Math.floor(r()*4),lt=T[li],ly=Math.min(106,lt[0]+(lt[1]-lt[0])*(.2+.7*r())),le=lt[2]*(ly-lt[0])/(lt[1]-lt[0]),lx=50+(r()*2-1)*le*.85;
-        s+='<circle cx="'+n1(lx)+'" cy="'+n1(ly)+'" r="3.4" fill="url(#nt3gl)"/><circle cx="'+n1(lx)+'" cy="'+n1(ly)+'" r="1" fill="#fff8d0"/>';
+        LG[g]+='<circle cx="'+n1(lx)+'" cy="'+n1(ly)+'" r="3.4" fill="url(#nt3gl)"/><circle cx="'+n1(lx)+'" cy="'+n1(ly)+'" r="1" fill="#fff8d0"/>';
       }
-      s+='</g>';
     }
-    if(snow)s+='<path d="'+snow+'" stroke="#fff" stroke-opacity=".92" stroke-width="1.5" stroke-linecap="round" fill="none"/>';
     /* star */
     var pts=[];for(k=0;k<10;k++){var an=-Math.PI/2+k*Math.PI/5,rd=k%2?3.7:8.6;pts.push(n1(50+rd*Math.cos(an))+','+n1(10.5+rd*Math.sin(an)));}
-    s+='<circle class="nt3s" cx="50" cy="10.5" r="15" fill="url(#nt3gl)"/><polygon points="'+pts.join(' ')+'" fill="url(#nt3st)" stroke="#b8780a" stroke-width=".4" stroke-linejoin="round"/>'
-      +'<path class="nt3s" d="M50 .5V20.5M40 10.5H60" stroke="#fff" stroke-opacity=".8" stroke-width=".5"/>';
+    s+='<polygon points="'+pts.join(' ')+'" fill="url(#nt3st)" stroke="#b8780a" stroke-width=".4" stroke-linejoin="round"/>'
+      +'<path d="M50 .5V20.5M40 10.5H60" stroke="#fff" stroke-opacity=".6" stroke-width=".5"/>';
     /* gifts */
     s+=gift(3,104,27,24,'nt3gr','nt3rg')+gift(66,106,28,22,'nt3gg','nt3rr')+gift(29,115,16,13,'nt3gy','nt3rr')+gift(56,118,12,10,'nt3gr','nt3rg');
-    return s+'</svg>';
+    var VB='viewBox="0 0 100 130" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"';
+    return '<svg class="nt3-ov nt3s nt3-halo" '+VB+'><circle cx="50" cy="10.5" r="15" fill="url(#nt3gl)"/></svg>'
+      +s+'</svg>'
+      +'<svg class="nt3-ov nt3a" '+VB+'>'+LG[0]+'</svg><svg class="nt3-ov nt3b" '+VB+'>'+LG[1]+'</svg><svg class="nt3-ov nt3c" '+VB+'>'+LG[2]+'</svg>';
   }
 
   function ledHTML(){
@@ -29581,19 +29583,6 @@ html.nx-eco #nx-snow i{animation-name:nxfall !important;animation-iteration-coun
   if(wrap&&window.MutationObserver)new MutationObserver(function(){build();}).observe(wrap,{childList:true});
 }catch(e){}})();
 (function(){try{
-  var h=document.documentElement,tm=0;
-  function onS(){if(!h.classList.contains('nx-sc'))h.classList.add('nx-sc');clearTimeout(tm);tm=setTimeout(function(){h.classList.remove('nx-sc');},200);}
-  if(!('IntersectionObserver' in window))return;
-  var io=new IntersectionObserver(function(es){es.forEach(function(e){if(e.target.closest&&e.target.closest('#screen-category'))e.target.classList.remove('nx-off');else e.target.classList.toggle('nx-off',!e.isIntersecting);});},{rootMargin:'60px'}),seen=[];
-  function watch(){
-    var q=document.querySelectorAll('.nx-cfx,#nx-led4,#nx-led3,#nx-tree3'),i;
-    for(i=0;i<q.length;i++)if(seen.indexOf(q[i])<0){seen.push(q[i]);io.observe(q[i]);}
-  }
-  watch();setTimeout(watch,1200);setTimeout(watch,3000);
-  var w=document.querySelector('#screen-category');
-  if(w&&window.MutationObserver)new MutationObserver(function(){watch();}).observe(w,{childList:true,subtree:true});
-}catch(e){}})();
-(function(){try{
   var h=document.documentElement;
   try{ localStorage.removeItem('nx_eco'); }catch(e){}
   /* ---- 1) merge every bulb's glow into 2-3 shared layers per strip ---- */
@@ -29624,7 +29613,7 @@ html.nx-eco #nx-snow i{animation-name:nxfall !important;animation-iteration-coun
   run();document.addEventListener('DOMContentLoaded',run);
   [1300,2200,3200,5000].forEach(function(t){setTimeout(run,t);});
   var sc=document.querySelector('#screen-category'),t0=0;
-  if(sc&&window.MutationObserver)new MutationObserver(function(){clearTimeout(t0);t0=setTimeout(run,300);}).observe(sc,{childList:true,subtree:true});
+  if(sc&&window.MutationObserver)new MutationObserver(function(){clearTimeout(t0);t0=setTimeout(run,300);}).observe(sc.querySelector('.cat-wrap')||sc,{childList:true});
 
   /* ---- 2) pause decorations while scrolling + 3) measure this phone's frame rate ---- */
   var tm=0,on=false,last=0,slow=0,bad=0;
@@ -29670,7 +29659,7 @@ html.nx-eco #nx-snow i{animation-name:nxfall !important;animation-iteration-coun
   run();document.addEventListener('DOMContentLoaded',run);
   [1000,1800,2800,4200,6000].forEach(function(t){setTimeout(run,t);});
   var sc=document.querySelector('#screen-category'),t0=0;
-  if(sc&&window.MutationObserver)new MutationObserver(function(){clearTimeout(t0);t0=setTimeout(run,300);}).observe(sc,{childList:true,subtree:true});
+  if(sc&&window.MutationObserver)new MutationObserver(function(){clearTimeout(t0);t0=setTimeout(run,300);}).observe(sc.querySelector('.cat-wrap')||sc,{childList:true});
 }catch(e){}})();</script>
 
 <style id="nesh-final-perf">
@@ -29700,59 +29689,6 @@ html.nx-sc .nxg5{opacity:.55 !important}
   h.classList.remove('nx-eco');
   try{localStorage.removeItem('nx_eco');}catch(e){}
 
-  /* ---------- 1) SNOW on a single canvas: always keeps falling (also while scrolling) ---------- */
-  var wrap=document.getElementById('nx-snow');
-  if(wrap){
-    while(wrap.firstChild)wrap.removeChild(wrap.firstChild);
-    var cv=document.createElement('canvas');wrap.appendChild(cv);
-    var ctx=cv.getContext('2d');
-    if(ctx){
-      var N=34,fl=[],sprites=[],W=0,H=0,S=1,raf=0,last=0,running=false,GL=['\u2744','\u2745','\u2022','\u2746'];
-      function mkSprites(){
-        sprites=[];
-        for(var k=0;k<GL.length;k++){
-          var c=document.createElement('canvas'),px=Math.ceil(22*S);c.width=c.height=px;
-          var x=c.getContext('2d');x.fillStyle='#fff';x.textAlign='center';x.textBaseline='middle';
-          x.shadowColor='rgba(120,150,200,.55)';x.shadowBlur=2*S;
-          x.font=(16*S)+'px sans-serif';x.fillText(GL[k],px/2,px/2+S);
-          sprites.push(c);
-        }
-      }
-      function size(){
-        W=wrap.clientWidth||window.innerWidth;H=wrap.clientHeight||window.innerHeight;
-        S=1;
-        cv.width=Math.round(W*S);cv.height=Math.round(H*S);
-        mkSprites();
-      }
-      function seed(){
-        fl=[];
-        for(var i=0;i<N;i++)fl.push({x:Math.random()*W,y:Math.random()*H,s:8+Math.random()*11,v:34+Math.random()*46,
-          a:.55+Math.random()*.45,ph:Math.random()*6.28,sw:10+Math.random()*22,sp:.5+Math.random()*.8,g:i%4});
-      }
-      function draw(t){
-        raf=0;if(!running)return;
-        raf=requestAnimationFrame(draw);
-        if(window.__nxGov&&window.__nxGov.tapping){last=t;return;}var dt=t-last;if(dt<46)return;           // ~30fps is plenty for snow and leaves the main thread free for scrolling
-        if(dt>100)dt=100;last=t;var d=dt/1000;
-        ctx.setTransform(1,0,0,1,0,0);ctx.clearRect(0,0,cv.width,cv.height);
-        for(var i=0;i<fl.length;i++){
-          var f=fl[i];f.y+=f.v*d;f.ph+=f.sp*d;
-          if(f.y>H+16){f.y=-16;f.x=Math.random()*W;}
-          var x=(f.x+Math.sin(f.ph)*f.sw)*S,y=f.y*S,sz=f.s*S*1.0;
-          ctx.globalAlpha=f.a;ctx.drawImage(sprites[f.g],x-sz/2,y-sz/2,sz,sz);
-        }
-        ctx.globalAlpha=1;
-      }
-      function start(){if(running||document.hidden)return;running=true;if(!W)size();if(!fl.length)seed();last=0;raf=requestAnimationFrame(draw);}
-      function stop(){running=false;if(raf){cancelAnimationFrame(raf);raf=0;}}
-      function sync(){if(wrap.classList.contains('on'))start();else stop();}
-      size();seed();sync();
-      new MutationObserver(sync).observe(wrap,{attributes:true,attributeFilter:['class']});
-      document.addEventListener('visibilitychange',function(){if(document.hidden)stop();else sync();});
-      var rt=0;window.addEventListener('resize',function(){clearTimeout(rt);rt=setTimeout(function(){size();seed();},200);});
-    }
-  }
-
   /* ---------- 3) images decode off the main thread (no scroll hitch, no white flashes) ---------- */
   function imgs(){
     var a=document.images,i;
@@ -29760,7 +29696,7 @@ html.nx-sc .nxg5{opacity:.55 !important}
   }
   imgs();document.addEventListener('DOMContentLoaded',imgs);[1200,3000,6000].forEach(function(t){setTimeout(imgs,t);});
   var it=0,sc=document.getElementById('screen-category');
-  if(sc&&window.MutationObserver)new MutationObserver(function(){clearTimeout(it);it=setTimeout(imgs,400);}).observe(sc,{childList:true,subtree:true});
+  if(sc&&window.MutationObserver)new MutationObserver(function(){clearTimeout(it);it=setTimeout(imgs,400);}).observe(sc.querySelector('.cat-wrap')||sc,{childList:true});
 }catch(e){}})();
 </script>
 
@@ -29916,15 +29852,12 @@ html.gv-nolights #screen-category .sw-head::after,html.gv-nolights #nx-timer::be
 
 <style id="nesh-lite-css">
 /* LITE MODE: Christmas look kept, but nothing repaints every frame. Only cheap opacity/transform (GPU) animations remain. */
-html.nx-xm-on #nx-santa,html.nx-xm-on #nx-peek,html.nx-xm-on #nx-peek *,html.nx-xm-on #nx-santa *,
-html.nx-xm-on #nx-tree3 *,html.nx-xm-on .nx-ph,html.nx-xm-on .nx-ph *,html.nx-xm-on .hl,
+html.nx-xm-on .hl,
 html.nx-xm-on .nx-cfx .lb,html.nx-xm-on .nx-cfx .lb i,html.nx-xm-on #nx-led3 .lb,html.nx-xm-on #nx-led3 .lb i,
 html.nx-xm-on #nx-led4 .lb i,html.nx-xm-on #nx-led4 .lb::after,
-html.nx-xm-on #nx-timer::before,html.nx-xm-on #nx-timer::after,html.nx-xm-on #cat-card-orders::after,
-html.nx-xm-on #screen-category .sw-head::after,html.nx-xm-on #nx-timer .gv-sh i,
-html.nx-xm-on .nxg3,html.nx-xm-on .nxg5{animation:none !important;will-change:auto !important}
-html.nx-xm-on .nxg5{opacity:.5 !important}
-html.nx-xm-on #nx-timer .gv-sh{display:none !important}
+html.nx-xm-on #nx-timer::before,html.nx-xm-on #screen-category .sw-head::after,
+html.nx-xm-on .nxg3{animation:none !important;will-change:auto !important}
+/* santa / peeking santa / tree / lights / banner shine / sparkles run again: all are opacity or transform animations on their own layer */
 /* the old full-screen canvas snow is replaced by 12 compositor-only flakes */
 #nx-snow{display:none !important}
 #nx-snow2{position:fixed;left:0;right:0;top:0;height:100vh;z-index:9000;pointer-events:none;overflow:hidden;display:none;contain:strict}
@@ -29938,9 +29871,7 @@ html.nx-bg *,html.nx-bg *::before,html.nx-bg *::after{animation-play-state:pause
   var h=document.documentElement,w=document.getElementById('nx-snow'),s2=document.getElementById('nx-snow2');
   if(!w||!s2)return;
   /* 1) stop the canvas snow loop (JS redraw 30x/s) for good */
-  try{Object.defineProperty(w.classList,'contains',{value:function(c){return c==='on'?false:DOMTokenList.prototype.contains.call(this,c);}});}catch(e){}
-  var was=w.classList.contains.call?DOMTokenList.prototype.contains.call(w.classList,'on'):false;
-  w.classList.toggle('on');w.classList.toggle('on');          // fires its observer once -> canvas loop stops
+  while(w.firstChild)w.removeChild(w.firstChild);            // old DOM flakes are not used any more
   /* 2) light CSS flakes, built once */
   var ch=['\u2744','\u2745','\u2022','\u2746'],i,f;
   for(i=0;i<12;i++){f=document.createElement('i');f.textContent=ch[i%4];
