@@ -8740,9 +8740,17 @@ function syncAreaUnavailScreen() {
 function showScreen(id) {
   try { if (id === 'category' && window._neshAbZone) neshAbSetZone(false); } catch (e) {}
   try { if (id === 'category' && neshAbroadActive()) neshAbRestorePos(); } catch (e) {}
+  let _catY = 0;
+  try {
+    const _prev = document.querySelector('.screen.active');
+    if (_prev && _prev.id === 'screen-category' && id !== 'category') window._neshCatY = window.scrollY || document.documentElement.scrollTop || 0;   // leaving the app Home: remember the spot
+    else if (id === 'category' && _prev && _prev.id !== 'screen-category' && window._neshCatY > 0) _catY = window._neshCatY;
+    if (id === 'category') window._neshCatY = 0;
+  } catch (e) {}
   document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
   document.getElementById('screen-' + id).classList.add('active');
   window.scrollTo(0, 0);
+  if (_catY > 0) { try { neshRestoreScrollY(_catY); } catch (e) {} }   // Back to the app Home: same place, not the top
   // The "Place order" bar lives outside the .screen sections now (so it can
   // be shared by both the menu grid and the item detail page) — keep it
   // hidden on every other screen regardless of what updateCartBar last set.
@@ -9691,35 +9699,68 @@ function neshFollowLoginSheet(o) {   // not logged in: nice sheet over the reel 
   el.classList.add('show');
 }
 window._neshFolPend = window._neshFolPend || {};   // shops whose follow/unfollow is still being saved
+function neshFolQ() { try { return JSON.parse(localStorage.getItem('nesh_fol_q') || '{}') || {}; } catch (e) { return {}; } }
+function neshFolUnqueue(id) { try { const q = neshFolQ(); if (id in q) { delete q[id]; localStorage.setItem('nesh_fol_q', JSON.stringify(q)); } } catch (e) {} }
+function neshFolQueue(id, on) { try { const q = neshFolQ(); q[id] = on ? 1 : 0; localStorage.setItem('nesh_fol_q', JSON.stringify(q)); } catch (e) {} setTimeout(neshFolFlush, 15000); }
+async function neshFolFlush() {   // save follow / unfollow changes that could not reach the server the first time
+  if (window._neshFolFlushing) return; window._neshFolFlushing = true;
+  try {
+    if (!(state.user && state.user.number)) return;
+    const q = neshFolQ(), ids = Object.keys(q); let left = 0;
+    for (const id of ids) {
+      if (window._neshFolPend[id]) { left++; continue; }
+      const ok = await neshPushCall(q[id] ? '/follow' : '/unfollow', { shopId: id });
+      if (ok) neshFolUnqueue(id); else left++;
+    }
+    if (left) setTimeout(neshFolFlush, 30000);
+  } catch (e) {} finally { window._neshFolFlushing = false; }
+}
+window.addEventListener('online', function () { setTimeout(neshFolFlush, 1500); });
 async function neshFollowToggle(o) {
   const id = o && o.r && o.r.id != null ? String(o.r.id) : ''; if (!id) return;   // ids are always compared as text (a number id used to show "Follow" although it was followed)
   if (!(state.user && state.user.number)) { neshFollowLoginSheet(o); return; }
   if (window._neshFolPend[id]) return;   // fast double tap: one change at a time, so the button can never flip back by itself
+  if (neshFollowSet().has(id)) {   // already Following: only an deliberate, confirmed tap may turn it back to Follow
+    window._neshFolPend[id] = 1;
+    let yes = false;
+    try { yes = await showConfirmModal('Unfollow ' + (o.r.name || 'this shop') + '?', 'You will stop getting its new video notifications.', 'Unfollow', 'Keep following'); } catch (e) { yes = false; }
+    delete window._neshFolPend[id];
+    if (!yes) { neshFollowPaint(); return; }
+    if (window._neshFolPend[id]) return;
+  }
   window._neshFolPend[id] = 1;
   try {
     const s = neshFollowSet(), was = s.has(id);
     if (was) s.delete(id); else s.add(id);
+    window._neshFolChg = window._neshFolChg || {}; window._neshFolChg[id] = { on: !was, t: Date.now() };   // local change wins over any older server list
     neshFollowSave(s); neshFollowPaint();
     let ok = await neshPushCall(was ? '/unfollow' : '/follow', { shopId: id });
     if (!ok) { await new Promise(r => setTimeout(r, 1500)); ok = await neshPushCall(was ? '/unfollow' : '/follow', { shopId: id }); }   // login token / network not ready yet: one more try before giving up
-    if (!ok) {   // not saved on the server: put it back
-      const s2 = neshFollowSet(); if (was) s2.add(id); else s2.delete(id);
-      neshFollowSave(s2); neshFollowPaint();
-      try { showToast('Could not save. Check the network and try again.'); } catch (e) {}
-    } else if (!was) { try { showToast('Following ' + (o.r.name || 'shop')); } catch (e) {} }
+    window._neshFolChg[id] = { on: !was, t: Date.now() };
+    if (!ok) {   // not saved yet: keep what the person sees (never flip back by itself) and save it again in the background
+      neshFolQueue(id, !was);
+    } else {
+      neshFolUnqueue(id);
+      if (!was) { try { showToast('Following ' + (o.r.name || 'shop')); } catch (e) {} }
+    }
   } finally { delete window._neshFolPend[id]; }
 }
 async function neshFollowPull(n) {   // after login / app start: take the server's list (other phone, reinstall). Retries a few times if the login token is not ready yet.
   n = n || 0;
   if (window._neshFolBusy) return;
   window._neshFolBusy = true;
+  const pullT0 = Date.now();
   let ok = false;
   try {
     if (!state.user || !state.user.number) { window._neshFolBusy = false; return; }
     const t = await neshPushIdToken();
     if (t) {
       const r = await fetch(NESH_PUSH_API + '/following', { method: 'POST', headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + t }, body: '{}' });
-      if (r.ok) { const j = await r.json(); if (j && j.ok && Array.isArray(j.shops)) { const ns = new Set(j.shops.map(String)), cur = neshFollowSet(); Object.keys(window._neshFolPend || {}).forEach(k => { if (cur.has(k)) ns.add(k); else ns.delete(k); }); neshFollowSave(ns); neshFollowPaint(); ok = true; window._neshFolOk = true; } }
+      if (r.ok) { const j = await r.json(); if (j && j.ok && Array.isArray(j.shops)) { const ns = new Set(j.shops.map(String)), cur = neshFollowSet(); Object.keys(window._neshFolPend || {}).forEach(k => { if (cur.has(k)) ns.add(k); else ns.delete(k); });
+        const _chg = window._neshFolChg || {}, _q = neshFolQ(), _now = Date.now();
+        Object.keys(_chg).forEach(k => { if (_chg[k].t >= pullT0 || _now - _chg[k].t < 600000) { if (_chg[k].on) ns.add(k); else ns.delete(k); } });   // changed on this phone just now: the server list may be older
+        Object.keys(_q).forEach(k => { if (_q[k]) ns.add(k); else ns.delete(k); });
+        neshFollowSave(ns); neshFollowPaint(); ok = true; window._neshFolOk = true; try { neshFolFlush(); } catch (e) {} } }
     }
   } catch (e) {}
   window._neshFolBusy = false;
@@ -27475,13 +27516,18 @@ body.has-fnav.nav-hid .order-progress-bar, body.has-bnav.nav-hid .order-progress
 /* End of page: the bottom space is reserved for the nav bar, so bring the bar back when the user reaches the end
    (otherwise the reserved space shows as an empty gap) */
 (function(){
+  var _r=0;
   window.addEventListener('scroll',function(){
-    var de=document.documentElement;
-    var atEnd=(window.innerHeight+(window.scrollY||0))>=de.scrollHeight-6;
-    if(!atEnd) return;
-    ['nesh-fnav','nesh-bnav'].forEach(function(id){
-      var n=document.getElementById(id);
-      if(n&&n.classList.contains('on')) n.classList.remove('nb-hide');
+    if(_r) return;   // one check per frame (reading scrollHeight on every scroll event slowed fast scrolling)
+    _r=requestAnimationFrame(function(){
+      _r=0;
+      var de=document.documentElement;
+      var atEnd=(window.innerHeight+(window.scrollY||0))>=de.scrollHeight-6;
+      if(!atEnd) return;
+      ['nesh-fnav','nesh-bnav'].forEach(function(id){
+        var n=document.getElementById(id);
+        if(n&&n.classList.contains('on')) n.classList.remove('nb-hide');
+      });
     });
   },{passive:true});
 })();
@@ -27771,8 +27817,8 @@ body.has-fnav.nav-hid .order-progress-bar, body.has-bnav.nav-hid .order-progress
 @media (max-width:999px){
   #screen-home[data-cat="hotel"] .search-wrap{ position:sticky !important; top:0 !important; z-index:41; transition:padding .18s ease, box-shadow .18s ease; }
   #screen-home[data-cat="hotel"] .search-wrap .field{ transition:height .18s ease, box-shadow .18s ease; }
-  #screen-home[data-cat="hotel"] .search-wrap.nesh-fx.np-stuck{ padding:max(6px, env(safe-area-inset-top,0px)) 16px 8px !important; box-shadow:0 3px 10px rgba(43,36,16,.14); }
-  #screen-home[data-cat="hotel"] .search-wrap.nesh-fx.np-stuck .field{ height:42px !important; box-shadow:none !important; }
+  #screen-home[data-cat="hotel"] .search-wrap.nesh-fx.np-stuck{ box-shadow:0 3px 10px rgba(43,36,16,.14); }   /* same size pinned or not: no height change = no shake when scrolling back up */
+  
   #screen-home[data-cat="hotel"] #food-filters{
     position:sticky; top:var(--sw-h,60px); z-index:40; background:inherit; padding-bottom:7px !important; transition:box-shadow .18s ease;
   }
@@ -27826,7 +27872,7 @@ body.has-fnav.nav-hid .order-progress-bar, body.has-bnav.nav-hid .order-progress
     raf=0; if(!init()) return;
     var cat = home.getAttribute('data-cat');
     var on = home.classList.contains('active') && (cat==='hotel' || cat==='online_shop') && window.innerWidth<1000 && home.offsetParent!==null;
-    if(!on){ unpin(); var _bs=document.getElementById('np-banner-slot'); if(_bs) _bs.style.opacity=''; return; }   // leaving Food: never leave the hero faded out for the next visit
+    if(!on){ unpin(); var _bs=document.getElementById('np-banner-slot'); if(_bs){ _bs.style.opacity=''; _bs.__ov=null; if(_bs.__pz){ _bs.__pz=false; _bs.classList.remove('nh-paused'); } } return; }   // leaving Food: never leave the hero faded out for the next visit
     var y=window.scrollY||0;
     var fx=sw.classList.contains('nesh-fx'), cx=ff.classList.contains('nesh-fx');
     // natural positions (document coords), measured from the spacers which stay in flow
