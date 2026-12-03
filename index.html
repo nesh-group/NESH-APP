@@ -29073,6 +29073,7 @@ html.nx-led-on #screen-menu[data-store="1"] #menu-search-wrap{padding-top:14px !
     var _h=document.documentElement,_on=false;
     try{_on=localStorage.getItem('nx_xm_pref')==='1';}catch(e){}      // saved choice, default OFF
     _h.classList.add('nx-season');                                   // Dec 1 - Jan 1: the Santa button exists
+    try{var _n=navigator;if((_n.hardwareConcurrency&&_n.hardwareConcurrency<=4)||(_n.deviceMemory&&_n.deviceMemory<=3))_h.classList.add('nx-weak');}catch(e){}   // weak phone: Christmas stays the same look but stands still (no continuous animation)
     if(_on)_h.classList.add('nx-xm-on');else _h.classList.add('nx-cm-off');   // OFF: no Christmas builder runs at all (no lag / heat)
     var cat=document.getElementById('screen-category'),home=document.getElementById('screen-home'),menu=document.getElementById('screen-menu');
     var snow=document.getElementById('nx-snow'),led=document.getElementById('nx-led'),i,ch=['\u2744','\u2745','\u2022','\u2746'];
@@ -30055,23 +30056,27 @@ html[data-nxhold] #nx-timer .gv-sh i,html[data-nxhold] .nh-hero *,html[data-nxho
   if(box.classList.contains('show'))paint();
 }catch(e){}})();</script>
 <style id="nx-xm-toggle-css">
-/* Santa head = knob of a pill ON/OFF switch in the app-open header. OFF (default): small knob on the left, grey track. ON: knob slides right, grows, track turns green. Eyes blink in both states. */
-html.nx-season #nx-santa{--k:42px;--kx:7px;position:relative;display:block !important;flex:none;width:clamp(88px,calc(100vw - 268px),152px) !important;height:56px !important;margin:0 !important;border-radius:28px !important;cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent;overflow:visible !important;filter:none !important;animation:none !important;transform:none !important;background:rgba(43,36,16,.34) !important;box-shadow:inset 0 2px 5px rgba(0,0,0,.28),0 0 0 2px rgba(255,255,255,.35) !important;transition:background .3s}
-html.nx-season.nx-xm-on #nx-santa{--k:66px;--kx:calc(100% - 71px);background:#1b9e5a !important}
-html.nx-season #nx-santa::before{content:'OFF';position:absolute;inset:auto;right:15px;top:50%;transform:translateY(-50%);font:900 13px/1 system-ui,-apple-system,sans-serif;letter-spacing:.6px;color:rgba(255,255,255,.92)}
-html.nx-season.nx-xm-on #nx-santa::before{content:'ON';right:auto;left:12px}
-html.nx-season #nx-santa::after{content:'';position:absolute;z-index:1;left:var(--kx);top:50%;width:var(--k);height:var(--k);transform:translateY(-50%);border-radius:50%;background:radial-gradient(circle at 50% 40%,#ffe27a,#f2b705 70%);box-shadow:0 0 0 2px rgba(255,255,255,.75),0 3px 8px rgba(43,36,16,.35);transition:left .32s cubic-bezier(.2,1.3,.4,1),width .32s cubic-bezier(.2,1.3,.4,1),height .32s cubic-bezier(.2,1.3,.4,1)}
-html.nx-season #nx-santa .nx-ph{position:absolute !important;z-index:2;left:calc(var(--kx) + var(--k)*.065);top:calc(50% - var(--k)/2 + var(--k)*.065);width:calc(var(--k)*.87) !important;margin:0 !important;transform-origin:50% 90%;transition:left .32s cubic-bezier(.2,1.3,.4,1),top .32s cubic-bezier(.2,1.3,.4,1),width .32s cubic-bezier(.2,1.3,.4,1)}
+/* Santa head alone is the Christmas button (no switch). OFF (default): small, dimmed "shade" head, eyes still blink. Tap: it grows to full colour and the whole Christmas UI comes in. Tap again: back to the small shade. */
+html.nx-season #nx-santa{--k:38px;position:relative;display:block !important;flex:none;width:var(--k) !important;height:var(--k) !important;margin:0 !important;border-radius:50% !important;cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent;overflow:visible !important;filter:none !important;animation:none !important;transform:none !important;background:radial-gradient(circle at 50% 40%,#e6d79c,#b09a55 72%) !important;box-shadow:0 0 0 2px rgba(255,255,255,.35),0 2px 6px rgba(43,36,16,.25) !important;transition:width .34s cubic-bezier(.2,1.3,.4,1),height .34s cubic-bezier(.2,1.3,.4,1)}
+html.nx-season.nx-xm-on #nx-santa{--k:62px;background:radial-gradient(circle at 50% 40%,#ffe27a,#f2b705 70%) !important;box-shadow:0 0 0 3px rgba(255,255,255,.4),0 6px 12px rgba(43,36,16,.28) !important}
+html.nx-season #nx-santa::before{content:'';position:absolute;inset:-8px}
+html.nx-season #nx-santa::after{content:none}
+html.nx-season #nx-santa .nx-ph{position:relative !important;left:auto !important;top:auto !important;width:calc(var(--k)*.87) !important;margin:calc(var(--k)*.065) auto 0 !important;transform-origin:50% 90%;filter:grayscale(.6) brightness(.82);opacity:.82;transition:width .34s cubic-bezier(.2,1.3,.4,1),margin .34s cubic-bezier(.2,1.3,.4,1),filter .34s,opacity .34s}
+html.nx-season.nx-xm-on #nx-santa .nx-ph{filter:none;opacity:1}
 html.nx-season.nx-cm-off #nx-santa .nx-ph{animation:none !important}   /* OFF: only the eye blink */
 html.nx-season.nx-xm-on #nx-santa .nx-ph{animation:nxSway 2.6s ease-in-out infinite !important}   /* ON: head sways + eyes blink */
 html.nx-cm-off #nx-snow,html.nx-cm-off #nx-snow2,html.nx-cm-off #nx-led,html.nx-cm-off #nx-led3,html.nx-cm-off #nx-led4,html.nx-cm-off #nx-tree3,
 html.nx-cm-off #nx-timer,html.nx-cm-off #nx-peek,html.nx-cm-off .nx-cfx,html.nx-cm-off .nx-hl,html.nx-cm-off .nx-hl *{display:none !important}
+/* WEAK PHONES (4 cores or less, or 3 GB RAM or less): same Christmas look, but lights / snow / shine / sway stand still, so nothing keeps repainting. Strong phones keep every animation. */
+html.nx-weak.nx-xm-on #nx-snow2{display:none !important}
+html.nx-weak.nx-xm-on .nxg,html.nx-weak.nx-xm-on .nxg3,html.nx-weak.nx-xm-on .nxg5,html.nx-weak.nx-xm-on #nx-led .b u,html.nx-weak.nx-xm-on #nx-led3 .lb,html.nx-weak.nx-xm-on #nx-led3 .lb i,html.nx-weak.nx-xm-on #nx-led4 .lb i,html.nx-weak.nx-xm-on #nx-led4 .lb::after,html.nx-weak.nx-xm-on .nx-cfx .lb,html.nx-weak.nx-xm-on .nx-cfx .lb i,html.nx-weak.nx-xm-on .nx-hl *,html.nx-weak.nx-xm-on #nx-timer::before,html.nx-weak.nx-xm-on #nx-timer .gv-sh,html.nx-weak.nx-xm-on #screen-category .sw-head::after,html.nx-weak.nx-xm-on #cat-card-orders::after,html.nx-weak.nx-xm-on #nx-peek .nx-ph,html.nx-weak.nx-xm-on #nx-santa .nx-ph{animation:none !important}
 @media (prefers-reduced-motion:no-preference){#nx-santa .nx-bl{animation:nxBlinkP 4.2s infinite !important}}
 </style>
 <script id="nx-xm-toggle-js">(function(){try{
   var h=document.documentElement,K='nx_xm_pref',btn=document.getElementById('nx-santa'),box=document.getElementById('nx-timer');
   if(!btn||!h.classList.contains('nx-season'))return;   /* only exists 1 Dec - 1 Jan */
   try{var _r=document.querySelector('#screen-category .cat-header-right');if(_r&&btn.parentNode!==_r)_r.insertBefore(btn,_r.firstChild);}catch(e){}   /* switch sits inside the right group, directly left of Settings + Account */
+  var loadedOn=h.classList.contains('nx-xm-on');   /* was Christmas built when this page loaded? */
   function pref(){try{return localStorage.getItem(K)==='1';}catch(e){return false;}}   /* default: OFF */
   function nudge(){var w=document.querySelector('#screen-category .cat-wrap');if(!w)return;var d=document.createElement('i');d.hidden=true;w.appendChild(d);setTimeout(function(){try{d.remove();}catch(e){}},30);}
   function apply(on,first){
@@ -30087,6 +30092,7 @@ html.nx-cm-off #nx-timer,html.nx-cm-off #nx-peek,html.nx-cm-off .nx-cfx,html.nx-
     var on=!h.classList.contains('nx-xm-on');
     try{localStorage.setItem(K,on?'1':'0');}catch(x){}
     apply(on);
+    if(on&&!loadedOn){setTimeout(function(){try{location.reload();}catch(x){}},520);}   /* page started OFF: reload once so ALL the original Christmas decorations build (lights, tree, holly, garlands) */
   });
   apply(pref(),true);
 }catch(e){}})();</script>
