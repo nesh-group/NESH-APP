@@ -11326,7 +11326,7 @@ document.addEventListener('click', function (ev) {
     card.classList.remove('pv-art');
     let st = document.getElementById('pravasi-dyn-css');
     if (!st) { st = document.createElement('style'); st.id = 'pravasi-dyn-css'; document.head.appendChild(st); }
-    st.textContent = pvBuildCss(c);
+    { const _css = pvBuildCss(c); if (st.textContent !== _css) st.textContent = _css; }
     try { neshAbroadSync(); } catch (e) {}
   }
   (function () { const cd = document.getElementById('cat-card-pravasi'); if (cd) { cd.dataset.pvDefault = cd.innerHTML; cd.dataset.pvBg = cd.style.backgroundImage; } })();
@@ -16278,7 +16278,7 @@ function buildMartTrend(container, withProds) {
         ${it.ratingCount > 0 ? `<p class="mart-prod-shop" style="color:#0E8A5C; font-weight:700;">${escapeHtml(itemRatingLabel(it))}</p>` : ''}
         ${martState.trendShop === 'all' ? `<p class="mart-prod-shop mart-prod-shopname">🏪 ${escapeHtml(r.name)}</p>` : ''}
         <p class="mart-prod-price"><span class="mart-price-chip">₹${escapeHtml(String(it.price))}${UNIT_SUFFIX[it.unit] || ''}</span></p>`;
-      c.addEventListener('click', () => { openRestaurant(r.id); openItemDetail(it.id, true); });
+      c.addEventListener('click', () => { openRestaurant(r.id, { noRender: true }); if (state.selectedRestaurant && state.selectedRestaurant.id === r.id) openItemDetail(it.id, true); });
       row.appendChild(c);
     });
     row.scrollLeft = 0;
@@ -17296,7 +17296,7 @@ function menuBackClicked() {
     const _sv = window._neshHomeScroll;
     const _same = !!(_sv && _sv.sig && _sv.cat === state.category && _sv.sig === neshHomeSig() && restListEl && restListEl.children.length);
     if (_same) { try { updateHomeLocationLabel(); updateHomeTrackBtn(); } catch (e) {} }   // list still correct -> keep it as is
-    else if (_sv && _sv.cat === state.category && restListEl && restListEl.children.length) _lateRender = true;   // old list of the SAME category is still on screen: show it instantly, refresh it right after (Back never waits for a full re-render)
+    else if (_sv && _sv.cat === state.category && restListEl && restListEl.children.length) { try { updateHomeLocationLabel(); updateHomeTrackBtn(); } catch (e) {} }   // v3: keep the list exactly as it is -> no jump to top   // old list of the SAME category is still on screen: show it instantly, refresh it right after (Back never waits for a full re-render)
     else renderHome();
   }
   showScreen('home');
@@ -17332,6 +17332,7 @@ function openRestaurant(id, opts) {
   // different shop's checkout (or a completed order) and shouldn't carry over.
   state.discountReveal = null;
   menuSearchInput.value = '';
+  if (opts && opts.noRender) return;   // caller opens the item page straight away: the shop menu is built only if the person goes there
   if (opts && opts.defer) {   // INSTANT TAP: open the shop screen now, build its menu on the next frame
     neshPaintFirst('menu', () => { renderMenu(); persistScreen('menu', { restaurantId: id, cart: state.cart }); });
     return;
@@ -17343,16 +17344,18 @@ function openRestaurant(id, opts) {
 // Home food tile -> open the shop's menu, scroll to the tapped item and flash it
 // (no single-item full view).
 function openRestaurantAtItem(restId, itemId) {
-  openRestaurant(restId);
+  openRestaurant(restId, { defer: true });
   if (!state.selectedRestaurant || state.selectedRestaurant.id !== restId) return; // shop was blocked (area/delivery)
-  setTimeout(() => {
+  let _tries = 0;
+  const _find = () => {
     const card = document.querySelector('#screen-menu .item-card2[data-item-id="' + String(itemId).replace(/"/g, '\\"') + '"]');
-    if (!card) return;
+    if (!card) { if (_tries++ < 25) setTimeout(_find, 80); return; }
     card.scrollIntoView({ behavior: 'smooth', block: 'center' });
     card.style.transition = 'box-shadow .3s, background .3s';
     card.style.boxShadow = '0 0 0 3px var(--marigold-dark)';
     setTimeout(() => { card.style.boxShadow = ''; }, 1800);
-  }, 150);
+  };
+  setTimeout(_find, 120);
 }
 // Used by the home posters: tap a poster -> open the shop the operator picked for it.
 window.neshOpenShop = function (id) {
@@ -18231,10 +18234,12 @@ itemDetailWeightInput.addEventListener('input', () => {
   updateCartBar();
 });
 document.getElementById('item-detail-back-btn').addEventListener('click', () => {
-  renderMenu(); // pick up any weight/price change made on this screen
+  if (!state.itemFromHome) renderMenu(); // pick up any weight/price change made on this screen (not needed when going straight back to the home list)
   const _is = window._neshItemScroll; window._neshItemScroll = null;
   if (state.itemFromHome) {
-    state.itemFromHome = false; renderHome(); showScreen('home'); persistScreen('home', { category: state.category });
+    state.itemFromHome = false;
+    { const _k = window._neshHomeScroll; const _keep = !!(_k && _k.sig && _k.cat === state.category && _k.sig === neshHomeSig() && restListEl && restListEl.children.length); if (!_keep) renderHome(); }
+    showScreen('home'); persistScreen('home', { category: state.category });
     // back to the list at the same spot: from the home list directly, or from a home tile that opened shop+item
     const _hs = window._neshHomeScroll; window._neshHomeScroll = null;
     if (_is && _is.scr === 'screen-home' && _is.y > 0) neshRestoreScrollY(_is.y);
@@ -29675,9 +29680,8 @@ html.nx-sc .nxg5{opacity:.55 !important}
 </script>
 
 <style id="nesh-home-fix">
-#screen-category .sw-head{transform:translateZ(0);backface-visibility:hidden}
-#posters .posters-track{will-change:scroll-position}
-#posters .posters-track .poster-slide{will-change:transform;backface-visibility:hidden}
+/* v3: header is NOT its own GPU layer any more (a dropped layer = blank yellow band); solid colour under the gradient as a fallback */
+#screen-category .sw-head{background-color:#F2B705}
 #nesh-fps{position:fixed;left:6px;top:calc(env(safe-area-inset-top,0px) + 30px);z-index:2147483647;background:rgba(0,0,0,.75);color:#0f0;font:700 11px/1.3 monospace;padding:3px 6px;border-radius:6px;pointer-events:none;white-space:pre}
 </style>
 <script id="nesh-home-fix-js">
@@ -29692,9 +29696,7 @@ html.nx-sc .nxg5{opacity:.55 !important}
     hd.style.opacity='.999';
     requestAnimationFrame(function(){requestAnimationFrame(function(){hd.style.opacity='';});});
   }
-  window.addEventListener('scroll',function(){clearTimeout(rt);rt=setTimeout(nudge,220);},{passive:true});
-  document.addEventListener('visibilitychange',function(){if(!document.hidden)setTimeout(nudge,150);});
-  if(cat&&window.MutationObserver)new MutationObserver(function(){if(homeOn())setTimeout(nudge,250);}).observe(cat,{attributes:true,attributeFilter:['class']});
+  /* v3: header repaint 'nudge' removed - it flashed the header after every scroll; the real cause (too many GPU layers) is fixed in nesh-perf-v3 */
   /* add #fps to the page address (or run localStorage.nesh_fps=1) to see live FPS + worst frame while scrolling */
   var on=false;try{on=/fps/.test(location.hash)||localStorage.getItem('nesh_fps')==='1';}catch(e){}
   if(on){
@@ -29735,5 +29737,17 @@ html:has(#nesh-splash.show) body > *:not(#nesh-splash){visibility:hidden !import
   document.addEventListener('visibilitychange',function(){ if(document.hidden) stop(); });
 })();
 </script>
+
+<style id="nesh-perf-v3">
+/* NESH perf v3: Christmas animations are untouched. Only layer/paint fixes below. */
+.nx-cfx,#nx-led,#nx-led3,#nx-led4,#nx-tree3,#screen-category .sw-head,#posters .posters-track,#posters .posters-track .poster-slide{transform:none !important;backface-visibility:visible !important}
+/* lists: never leave an un-painted (white) box while scrolling fast */
+.item-card2,.food-card,.lc-card,.mart-card,.mart-prod{content-visibility:visible !important;contain-intrinsic-size:auto !important}
+.item-img-wrap,.mart-prod-img,.poster-slide{background-color:#F6F0DA}
+/* cheaper paint: no filters / huge blurred shadows on big cards */
+#cat-card-pravasi .cat-card-icon.pv-logo img{filter:none !important}
+.cat-wrap > .cat-card,.cat-wrap > .cat-card.span2{box-shadow:0 6px 14px rgba(43,36,16,.18) !important}
+#screen-category .cat-loc-card{box-shadow:0 6px 14px rgba(43,36,16,.16) !important}
+</style>
 </body>
 </html>
