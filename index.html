@@ -5118,10 +5118,10 @@ html:not([data-theme="dark"]) #screen-menu[data-store="1"] #menu-body.rail-mode 
           <button type="button" class="au-lb-change" id="au-loc-card-btn">Change</button>
         </div>
         <div class="au-near" id="au-near"><i></i><span id="au-near-text"></span></div>
+        <button type="button" class="au-btn" id="au-change-btn"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#2B2410" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg>Change location<svg class="au-arr" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#2B2410" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 6 15 12 9 18"/></svg></button>
       </div>
 
       <div class="au-actions">
-        <button type="button" class="au-btn" id="au-change-btn">Choose another location</button>
         <button type="button" class="au-btn" id="au-skip-btn" style="display:none;margin-top:10px;background:transparent;color:#2B2410;border:2px solid #2B2410;">Continue anyway</button>
       </div>
 
@@ -29362,7 +29362,7 @@ html.nx-led-on #screen-menu[data-store="1"] #menu-search-wrap{padding-top:14px !
 <div id="nx-snow" aria-hidden="true"></div>
 <div id="nx-led" aria-hidden="true"><div class="w"></div><div class="b"></div></div>
 
-<script>
+<script id="nx-xmas-init">
 (function(){
   try{
     var n=new Date(),y=n.getFullYear(),m=n.getMonth(),d=n.getDate();
@@ -30411,7 +30411,73 @@ html[data-theme="dark"] html[data-theme="dark"] #area-unavail .au-locbox{backgro
 #area-unavail .au-tree{position:absolute;right:9%;bottom:34px;filter:drop-shadow(0 4px 4px rgba(43,36,16,.2))}
 @keyframes auBob{0%,100%{transform:translateY(0)}50%{transform:translateY(-5px)}}
 @media (prefers-reduced-motion:reduce){#area-unavail .au-pin{animation:none}}
+
+/* v-compact: everything visible on one screen, single Change button */
+#area-unavail{overflow-y:auto}
+#area-unavail .au-hero{flex:none;padding:0 0 22px}
+#area-unavail .au-scene{max-width:50%;max-height:21vh}
+#area-unavail .au-hero::before{width:170px;height:170px;top:52%}
+#area-unavail .au-sheet{flex:none;margin-top:-18px;padding:14px 18px calc(14px + env(safe-area-inset-bottom))}
+#area-unavail .au-title{font-size:19px;line-height:1.2;margin-bottom:4px}
+#area-unavail .au-sub{font-size:13px;line-height:1.4}
+#area-unavail .au-locbox{margin-top:10px;padding:10px 12px 9px}
+#area-unavail .au-lb-tag{margin-bottom:7px}
+#area-unavail .au-lb-ic{width:36px;height:36px}
+#area-unavail .au-lb-txt{flex:1 1 0;min-width:0;overflow:hidden}
+#area-unavail .au-lb-txt b{max-width:100%;font-size:14px}
+#area-unavail .au-lb-change{flex:none;padding:7px 14px}
+#area-unavail .au-near{margin-top:8px;padding-top:8px;font-size:12.5px}
+#area-unavail .au-lb-change{display:none !important}
+#au-change-btn{display:flex !important;align-items:center;justify-content:center;gap:8px}
+#area-unavail .au-actions{margin-top:0}
+#area-unavail #au-skip-btn{margin-top:10px}
+#area-unavail .au-fr{margin-top:12px;padding:12px 14px;gap:9px}
+#area-unavail .au-fr-ic{width:36px;height:36px}
+#area-unavail .au-fr-t{font-size:16px}
+#area-unavail .au-fr-s{font-size:12px;line-height:1.35}
+#area-unavail .au-fr-call{padding:9px}
+#area-unavail .au-fr-n{font-size:15px}
+#area-unavail .au-sky{bottom:22px;height:44px}
+#area-unavail .au-tree{transform:scale(.8);transform-origin:bottom right;bottom:26px}
+#area-unavail .au-pin.p1{top:24%}
+
+/* v-match: one card (location + change button) and a dark franchise card, same palette */
+#au-change-btn{width:100% !important;margin-top:12px !important;padding:13px 16px !important;border-radius:14px !important;background:linear-gradient(180deg,#FFD23F,#F2B705) !important;color:#2B2410 !important;font:800 15px/1 Poppins,Inter,sans-serif;box-shadow:0 6px 12px rgba(242,183,5,.4),inset 0 -2px 0 rgba(0,0,0,.08) !important}
+#au-change-btn .au-arr{margin-left:auto}
+#au-change-btn svg:first-child{margin-left:0}
+#area-unavail .au-locbox{border-left-width:1.5px;border-left-color:#F6D86B;background:#FFFBEA;box-shadow:0 6px 16px rgba(242,183,5,.16)}
+#area-unavail .au-actions{margin-top:0}
+#area-unavail .au-fr{background:linear-gradient(135deg,#3A3017 0%,#2B2410 100%);box-shadow:0 10px 20px rgba(43,36,16,.28)}
+#area-unavail .au-fr::after{background:linear-gradient(100deg,transparent,rgba(255,213,74,.22),transparent)}
+#area-unavail .au-fr-ic{background:linear-gradient(180deg,#FFD23F,#F2B705)}
+#area-unavail .au-fr-ic svg{stroke:#2B2410}
+#area-unavail .au-fr-tag{color:#FFD54A}
+#area-unavail .au-fr-t{color:#fff}
+#area-unavail .au-fr-s{color:#E6DCC0}
+#area-unavail .au-fr-call{background:linear-gradient(180deg,#FFD23F,#F2B705)}
+#area-unavail .au-fr-call svg{stroke:#2B2410}
+#area-unavail .au-fr-n{color:#2B2410}
 @media (prefers-reduced-motion:reduce){#area-unavail .au-fr::after{animation:none}}
+</style>
+<style id="au-fit">
+/* Out-of-area screen: fills the whole phone screen on every device. Hero (rider) absorbs spare height, sizes and gaps scale with screen height, so there is never a big empty gap at the bottom. */
+#area-unavail{ height:100vh; height:100dvh; bottom:auto; overflow-y:auto; }
+#area-unavail .au-top{ flex:none; padding-top:clamp(8px,1.6vh,16px); }
+#area-unavail .au-hero{ flex:1 1 auto; display:flex; align-items:center; justify-content:center; min-height:clamp(110px,18vh,200px); padding:0 0 clamp(18px,3vh,30px); }
+#area-unavail .au-scene{ max-width:62%; max-height:clamp(105px,29vh,320px); width:auto; height:auto; }
+#area-unavail .au-sheet{ flex:none; margin-top:-18px; padding:clamp(12px,2vh,22px) clamp(16px,5vw,24px) calc(clamp(12px,2vh,24px) + env(safe-area-inset-bottom)); }
+#area-unavail .au-title{ font-size:clamp(18px,2.9vh,25px); margin-bottom:clamp(3px,.7vh,8px); }
+#area-unavail .au-sub{ font-size:clamp(12.5px,1.9vh,15px); }
+#area-unavail .au-locbox{ margin-top:clamp(8px,1.6vh,16px); padding:clamp(9px,1.5vh,14px) 14px clamp(9px,1.4vh,13px); }
+#area-unavail .au-lb-tag{ margin-bottom:clamp(5px,1vh,10px); }
+#area-unavail .au-near{ margin-top:clamp(6px,1.1vh,12px); padding-top:clamp(6px,1.1vh,11px); }
+#au-change-btn{ margin-top:clamp(8px,1.4vh,14px) !important; padding:clamp(11px,1.8vh,16px) 16px !important; }
+#area-unavail .au-fr{ margin-top:clamp(9px,1.6vh,16px); padding:clamp(10px,1.7vh,16px) 14px; gap:clamp(7px,1.2vh,12px); }
+#area-unavail .au-fr-t{ font-size:clamp(15px,2.2vh,18px); }
+#area-unavail .au-fr-s{ font-size:clamp(11.5px,1.6vh,13px); }
+#area-unavail .au-fr-call{ padding:clamp(8px,1.4vh,13px); }
+#area-unavail .au-fr-ic{ width:clamp(34px,5vh,42px); height:clamp(34px,5vh,42px); }
+@media (max-height:600px){ #area-unavail .au-sub{ line-height:1.3; } #area-unavail .au-fr-s{ line-height:1.3; } #area-unavail .au-hero{ min-height:96px; } }
 </style>
 <script id="au-setup-js">(function(){try{
   var box=document.getElementById('area-unavail'),txt=document.getElementById('au-loc-card-text'),btn=document.getElementById('au-loc-card-btn');
@@ -30593,25 +30659,32 @@ html.nx-weak .nxs-rig,html.nx-weak .nxs-ly{animation:none}
       enter(cw,j);});},350);
     setTimeout(function(){try{wrap.remove();}catch(e){}busy=false;},2300);
   }
+  /* Builds everything a fresh page load would build for Christmas, without reloading: re-runs the init + builder scripts that returned early while OFF. */
+  function buildLive(){
+    try{
+      if(loadedOn)return;
+      h.classList.remove('nx-cm-off');h.classList.add('nx-xm-on');
+      ['nx-xmas-init','nx-xmas-all-js'].forEach(function(id){
+        try{var o=document.getElementById(id);if(!o)return;var n=document.createElement('script');n.textContent=o.textContent;document.body.appendChild(n);n.remove();}catch(e){}
+      });
+      box=document.getElementById('nx-timer')||box;
+      loadedOn=true;
+    }catch(e){}
+  }
   btn.addEventListener('click',function(e){
     e.stopPropagation();
     if(busy)return;
     var on=!h.classList.contains('nx-xm-on');
     try{window.__nxXmSet(on);}catch(x){}
-    var rel=on&&!loadedOn;   /* page started OFF: reload once so ALL the original Christmas decorations build (lights, tree, holly, garlands) */
+    var rel=false;   /* no reload any more: buildLive() builds everything in place */
     busy=true;
     if(rel){try{sessionStorage.setItem('nx_xm_intro','1');}catch(x){}}
     if(on&&!RM){
-      if(rel){   /* page started OFF: soft cover fades in, page reloads, the sleigh then flies over the freshly built Christmas UI */
-        var _bgc=bgc();try{sessionStorage.setItem('nx_xm_bg',_bgc);}catch(x){}
-        try{var _p=(typeof state!=='undefined'&&state&&state.customerPos)||null;if(_p&&typeof _p.lat==='number'&&typeof _p.lng==='number')localStorage.setItem('nesh_last_gps',JSON.stringify({lat:_p.lat,lng:_p.lng,t:Date.now()}));localStorage.setItem('nesh_last_active',String(Date.now()));}catch(x){}   /* the reload keeps the same location: no Locating / Choose-location screen */
-        var cv0=mk('z-index:99999;left:0;top:0;right:0;bottom:0;background:'+_bgc+';opacity:0');
-        cv0.animate([{opacity:0},{opacity:1}],{duration:200,fill:'forwards'});
-        setTimeout(function(){try{location.reload();}catch(x){busy=false;}},210);
-      }else fly(function(){apply(on);});
+      /* NO RELOAD (a reload = long blank cream screen). If the page started OFF, build the Christmas UI live behind the sleigh. */
+      fly(function(){ if(!loadedOn){ buildLive(); } apply(on); });
     }else if(!on&&!RM){leave();
     }else{
-      fx(on,function(){apply(on);if(rel){try{location.reload();}catch(x){busy=false;}}},rel);
+      fx(on,function(){if(on&&!loadedOn)buildLive();apply(on);},false);
       if(RM)busy=false;
     }
   });
