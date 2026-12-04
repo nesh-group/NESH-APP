@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="en">
-<head><script id="nx-xmas-guard">(function(){try{var n=new Date(),m=n.getMonth(),d=n.getDate();window.__nxXmWin=function(t){t=t||new Date();return t.getMonth()===11&&t.getDate()>=18;};/* Christmas window: 18 Dec - 31 Dec only (change 18 to move the start day). Before 18 Dec and from 1 Jan: fully OFF, nothing loads. */if(!window.__nxXmWin(n)){window.__nxXmasOff=true;var h=document.documentElement;h.classList.add('nx-xmas-gone');try{sessionStorage.removeItem('nx_xm_intro');sessionStorage.removeItem('nx_xm_bg');}catch(e){}}}catch(e){}})();</script><style id="nx-xmas-gone-css">html.nx-xmas-gone #nx-santa,html.nx-xmas-gone #nx-timer,html.nx-xmas-gone #nx-snow,html.nx-xmas-gone #nx-snow2,html.nx-xmas-gone #nx-led,html.nx-xmas-gone #nx-led3,html.nx-xmas-gone #nx-led4,html.nx-xmas-gone #nx-tree3,html.nx-xmas-gone #nx-peek,html.nx-xmas-gone .nx-cfx,html.nx-xmas-gone .nx-hl{display:none !important}</style><script>try{if(sessionStorage.getItem('nx_xm_intro')==='1'){sessionStorage.removeItem('nx_xm_intro');var _h=document.documentElement;_h.classList.add('nx-xi');var _s=document.createElement('style');_s.textContent='html.nx-xi::before{content:"";position:fixed;inset:0;z-index:99998;background:'+(function(){var c=sessionStorage.getItem('nx_xm_bg')||'#FFFBEF';return /^[#a-z0-9(),.\s%]+$/i.test(c)?c:'#FFFBEF';})()+'}';_h.appendChild(_s);}}catch(e){}</script>
+<head><script id="nx-xmas-guard">(function(){try{var n=new Date(),m=n.getMonth(),d=n.getDate();window.__nxXmWin=function(t){t=t||new Date();return t.getMonth()===11;};window.__nxXmPref=function(){try{var n=new Date(),s=new Date(n.getFullYear(),11,18).getTime(),v=null,t=0;try{v=localStorage.getItem('nx_xm_pref');t=parseInt(localStorage.getItem('nx_xm_pref_t')||'0',10)||0;}catch(e){}if(n.getTime()>=s){return (v!==null&&t>=s)?v!=='0':true;}return v==='1';}catch(e){return false;}};window.__nxXmSet=function(on){try{localStorage.setItem('nx_xm_pref',on?'1':'0');localStorage.setItem('nx_xm_pref_t',String(Date.now()));}catch(e){}};/* Christmas window: 18 Dec - 31 Dec only (change 18 to move the start day). Before 18 Dec and from 1 Jan: fully OFF, nothing loads. */if(!window.__nxXmWin(n)){window.__nxXmasOff=true;var h=document.documentElement;h.classList.add('nx-xmas-gone');try{sessionStorage.removeItem('nx_xm_intro');sessionStorage.removeItem('nx_xm_bg');}catch(e){}}}catch(e){}})();</script><style id="nx-xmas-gone-css">html.nx-xmas-gone #nx-santa,html.nx-xmas-gone #nx-timer,html.nx-xmas-gone #nx-snow,html.nx-xmas-gone #nx-snow2,html.nx-xmas-gone #nx-led,html.nx-xmas-gone #nx-led3,html.nx-xmas-gone #nx-led4,html.nx-xmas-gone #nx-tree3,html.nx-xmas-gone #nx-peek,html.nx-xmas-gone .nx-cfx,html.nx-xmas-gone .nx-hl{display:none !important}</style><script>try{if(sessionStorage.getItem('nx_xm_intro')==='1'){sessionStorage.removeItem('nx_xm_intro');var _h=document.documentElement;_h.classList.add('nx-xi');var _s=document.createElement('style');_s.textContent='html.nx-xi::before{content:"";position:fixed;inset:0;z-index:99998;background:'+(function(){var c=sessionStorage.getItem('nx_xm_bg')||'#FFFBEF';return /^[#a-z0-9(),.\s%]+$/i.test(c)?c:'#FFFBEF';})()+'}';_h.appendChild(_s);}}catch(e){}</script>
 <script id="nesh-scroll-hub">(function(){try{
   /* ONE scroll dispatcher: every window/document 'scroll' listener is served by a single real listener per (target, capture).
      Handlers still run in the same event, same order, same event object - only the number of native listeners drops from 15 to 3. */
@@ -573,9 +573,9 @@ html[data-theme="dark"] .ff-price-head{ color:#E7E0CD; }
   .lc-head b{ display:block; font-size:17px; font-weight:900; color:#7C1D0B; line-height:1.2; }
   .lc-head span{ display:block; font-size:12px; font-weight:600; color:#8a5a3c; margin-top:1px; }
   #lc-home{ align-items:stretch; }
-  #lc-home .lc-hc{ flex:none; width:158px; background:#fff; border-radius:18px; overflow:hidden; cursor:pointer; -webkit-tap-highlight-color:transparent; box-shadow:0 4px 14px rgba(220,38,38,.18); display:flex; flex-direction:column; }
-  #lc-home .lc-hc .lc-img{ position:relative; height:112px; background:linear-gradient(160deg,#FFF3E8,#FFD9C2); }
-  #lc-home .lc-hc .lc-img img{ width:100%; height:100%; object-fit:contain; display:block; padding:6px; box-sizing:border-box; }
+  #lc-home .lc-hc{ flex:none; width:170px; background:#fff; border-radius:18px; overflow:hidden; cursor:pointer; -webkit-tap-highlight-color:transparent; box-shadow:0 4px 14px rgba(220,38,38,.18); display:flex; flex-direction:column; }
+  #lc-home .lc-hc .lc-img{ position:relative; height:124px; background:linear-gradient(160deg,#FFF3E8,#FFD9C2); }
+  #lc-home .lc-hc .lc-img img{ width:100%; height:100%; object-fit:cover; display:block; }
   .lc-left{ position:absolute; left:8px; top:8px; background:#DC2626; color:#fff; font-weight:800; font-size:11px; padding:3px 8px; border-radius:20px; box-shadow:0 2px 6px rgba(220,38,38,.4); }
   .lc-offb{ position:absolute; right:8px; top:8px; background:#16A34A; color:#fff; font-weight:800; font-size:11px; padding:3px 8px; border-radius:20px; }
   #lc-home .lc-info{ padding:9px 11px 11px; display:flex; flex-direction:column; flex:1; }
@@ -591,28 +591,31 @@ html[data-theme="dark"] .ff-price-head{ color:#E7E0CD; }
   #lc-home .lc-all{ flex:none; width:104px; border-radius:18px; background:linear-gradient(160deg,#DC2626,#F2560C); color:#fff; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:6px; font-weight:900; font-size:14px; text-align:center; cursor:pointer; box-shadow:0 4px 14px rgba(220,38,38,.25); }
   #lc-home .lc-all i{ font-style:normal; width:34px; height:34px; border-radius:50%; background:rgba(255,255,255,.25); display:flex; align-items:center; justify-content:center; font-size:18px; }
   #lc-home .lc-all small{ font-size:11px; font-weight:600; opacity:.9; }
-  #lc-shop-top{ margin:0 0 14px; }
-  .lc-banner{ background:linear-gradient(135deg,#B91C1C,#EA580C); color:#fff; border-radius:20px; padding:14px 16px; box-shadow:0 6px 18px rgba(220,38,38,.3); }
+  #lc-shop-top{ margin:0 0 10px; padding:6px 10px 0; }
+  .lc-banner{ background:linear-gradient(135deg,#B91C1C,#EA580C); color:#fff; border-radius:14px; padding:8px 12px; box-shadow:0 4px 12px rgba(220,38,38,.25); }
   .lc-banner .lc-bt{ display:flex; align-items:center; justify-content:space-between; gap:8px; }
-  .lc-banner .lc-bt b{ font-size:20px; font-weight:900; letter-spacing:.3px; }
-  .lc-banner .lc-sub{ margin:2px 0 0; font-size:12px; font-weight:600; opacity:.92; }
-  .lc-banner .lc-cd{ color:#fff; font-size:26px; background:rgba(0,0,0,.22); padding:3px 12px; border-radius:12px; }
+  .lc-banner .lc-bt b{ font-size:15px; font-weight:900; letter-spacing:.2px; }
+  .lc-banner .lc-sub{ display:none; }
+  .lc-banner .lc-cd{ color:#fff; font-size:16px; background:rgba(0,0,0,.22); padding:2px 9px; border-radius:9px; }
   .lc-banner .lc-cd.urgent{ background:#fff; color:#DC2626; }
-  .lc-card{ position:relative; margin-top:12px; background:#fff; border-radius:20px; overflow:hidden; box-shadow:0 5px 18px rgba(220,38,38,.16); border:1.5px solid #FECACA; }
-  .lc-card .lc-photo{ position:relative; height:120px; background:linear-gradient(160deg,#FFF3E8,#FFD9C2); }
-  .lc-card .lc-photo img{ width:100%; height:100%; object-fit:contain; display:block; padding:8px; box-sizing:border-box; }
-  .lc-card .lc-left{ font-size:13px; padding:4px 12px; left:12px; top:12px; }
-  .lc-card .lc-off{ position:absolute; right:12px; top:12px; background:#16A34A; color:#fff; font-weight:800; font-size:13px; padding:4px 12px; border-radius:20px; }
-  .lc-card .lc-body{ padding:12px 14px 14px; display:flex; align-items:center; justify-content:space-between; gap:10px; }
-  .lc-card .lc-t{ margin:0; font-size:16px; font-weight:800; color:#2B2410; }
-  .lc-card .lc-p{ margin:4px 0 0; font-size:22px; font-weight:900; color:#DC2626; line-height:1.1; }
-  .lc-card .lc-only{ margin:5px 0 0; font-size:12px; font-weight:800; color:#DC2626; }
-  .lc-card .lc-tl{ margin:6px 0 0; }
-  .lc-card .lc-body2{ padding:12px 14px 14px; }
-  .lc-prow{ display:flex; align-items:center; justify-content:space-between; gap:10px; margin-top:10px; padding:10px 12px; background:#FFF6EE; border-radius:14px; }
-  .lc-pinfo b{ display:block; font-size:15px; font-weight:900; color:#2B2410; }
+  /* one compact card per Last Call item: menu-style photo (cover, rounded) on the left, details on the right, portion rows underneath */
+  .lc-card{ position:relative; margin-top:8px; padding:10px; background:#fff; border-radius:16px; overflow:hidden; box-shadow:0 3px 12px rgba(220,38,38,.12); border:1.5px solid #FECACA; }
+  .lc-card .lc-top{ display:flex; gap:10px; align-items:stretch; }
+  .lc-card .lc-photo{ position:relative; flex:none; width:88px; height:88px; border-radius:14px; overflow:hidden; background:var(--cloud,#F6F0DA); }
+  .lc-card .lc-photo img{ width:100%; height:100%; object-fit:cover; display:block; }
+  .lc-card .lc-off{ position:absolute; left:5px; top:5px; background:#16A34A; color:#fff; font-weight:800; font-size:10.5px; line-height:1; padding:3px 7px; border-radius:20px; }
+  .lc-card .lc-meta{ flex:1; min-width:0; display:flex; flex-direction:column; justify-content:center; gap:2px; }
+  .lc-card .lc-t{ margin:0; font-size:14.5px; font-weight:800; color:#2B2410; line-height:1.25; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; word-break:break-word; }
+  .lc-card .lc-only{ margin:0; font-size:11.5px; font-weight:800; color:#DC2626; }
+  .lc-card .lc-prrow{ display:flex; align-items:center; justify-content:space-between; gap:8px; margin-top:2px; }
+  .lc-card .lc-p{ margin:0; font-size:18px; font-weight:900; color:#DC2626; line-height:1.1; white-space:nowrap; }
+  .lc-card .lc-tl{ margin:2px 0 0; }
+  .lc-card .lc-tl .lc-pill{ padding:2px 8px; font-size:11.5px; }
+  .lc-card .lc-rows{ margin-top:2px; }
+  .lc-prow{ display:flex; align-items:center; justify-content:space-between; gap:8px; margin-top:8px; padding:8px 10px; background:#FFF6EE; border-radius:12px; }
+  .lc-pinfo b{ display:block; font-size:14px; font-weight:900; color:#2B2410; }
   .lc-pinfo small{ font-size:11px; font-weight:700; color:#8a5a3c; }
-  .lc-pp{ flex:1; font-size:18px; font-weight:900; color:#DC2626; line-height:1.15; }
+  .lc-pp{ flex:1; font-size:16px; font-weight:900; color:#DC2626; line-height:1.15; }
   .lc-pp em{ display:block; font-style:normal; font-size:11px; font-weight:800; color:#16A34A; }
   #lc-all-ov{ position:fixed; inset:0; z-index:2600; background:#FFF8EE; display:none; flex-direction:column; }
   #lc-all-ov.on{ display:flex; }
@@ -620,7 +623,7 @@ html[data-theme="dark"] .ff-price-head{ color:#E7E0CD; }
   #lc-all-ov .lc-ovh b{ display:block; font-size:18px; font-weight:900; }
   #lc-all-ov .lc-ovh span{ display:block; font-size:12px; opacity:.92; }
   #lc-all-ov .lc-ovh button{ border:0; background:rgba(255,255,255,.22); color:#fff; border-radius:12px; width:38px; height:38px; font-size:20px; flex:none; }
-  #lc-all-ov .lc-ph{ width:84px; height:84px; border-radius:14px; object-fit:contain; flex:none; align-self:flex-start; background:linear-gradient(160deg,#FFF3E8,#FFD9C2); }
+  #lc-all-ov .lc-ph{ width:84px; height:84px; border-radius:14px; object-fit:cover; flex:none; align-self:flex-start; background:#F6F0DA; }
   .lc-row .lc-rb{ flex:1; min-width:0; }
   .lc-row .lc-sh{ display:flex; align-items:center; gap:6px; margin:3px 0 0; font-size:12px; color:#6b6554; }
   .lc-row .lc-sh span:last-child{ white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
@@ -653,7 +656,7 @@ html[data-theme="dark"] .ff-price-head{ color:#E7E0CD; }
   #lc-cartbar small{ display:block; font-size:11px; font-weight:600; opacity:.9; }
   #lc-all-list{ overflow-y:auto; padding:14px 16px 40px; flex:1; }
   .lc-row{ display:flex; gap:12px; background:#fff; border-radius:18px; padding:10px; margin-bottom:12px; box-shadow:0 4px 14px rgba(220,38,38,.12); border:1.5px solid #FECACA; cursor:pointer; }
-  .lc-row img{ width:92px; height:92px; border-radius:14px; object-fit:contain; flex:none; background:linear-gradient(160deg,#FFF3E8,#FFD9C2); }
+  .lc-row img{ width:92px; height:92px; border-radius:14px; object-fit:cover; flex:none; background:#F6F0DA; }
   .lc-row p{ margin:0; }
   .lc-toast{ position:fixed; left:50%; bottom:90px; transform:translateX(-50%); background:#2B2410; color:#fff; padding:10px 16px; border-radius:12px; font-size:13px; z-index:3000; max-width:86%; text-align:center; }
   /* ---- Food screen: "Offers on food" strip (discounted items / portions, built from the shops already loaded) ---- */
@@ -774,7 +777,7 @@ html[data-theme="dark"] .ff-price-head{ color:#E7E0CD; }
   #fo-grid .fo-por{ display:inline-block; padding:1px 6px; border-radius:999px; background:#FFF1B8; color:#6B5410; font:800 10px/1.4 Inter,sans-serif; vertical-align:1px; }
   #fo-grid .fo-price{ margin:4px 0 0; font:800 14px/1.2 Poppins,Inter,sans-serif; color:#0E8A5C; }
   #fo-grid .fo-price s{ margin-left:6px; font:500 11.5px/1 Inter,sans-serif; color:#9A8F72; }
-  #fn-offers, #food-offers-wrap{ display:none !important; }   /* Offers option removed: Last Call replaces it */
+  #food-offers-wrap{ display:none !important; }   /* the old home strip stays hidden; the Offers tab (#fn-offers) is visible again and shows Last Call + ordinary offers */
   #fo-grid .fo-sec{ grid-column:1/-1; margin:2px 0 0; }
   #fo-grid .fo-sec b{ display:block; font:800 16px/1.2 Poppins,Inter,sans-serif; color:var(--ink,#2B2410); }
   #fo-grid .fo-sec span{ display:block; margin-top:2px; font:500 12px/1.3 Inter,sans-serif; color:#8A7E5A; }
@@ -7533,12 +7536,13 @@ html:not([data-theme="dark"]) #screen-menu[data-store="1"] #menu-body.rail-mode 
     const nv = s0.val(), changed = catGot.ver && nv !== catVer;
     catVer = (typeof nv === 'number') ? nv : null; catGot.ver = true; catCheckKnown();
     if (changed) catReload(id => typeof shopVer[id] !== 'number');   // only shops that have no stamp of their own yet
+    if (changed) { try { window.neshOracleLive && window.neshOracleLive(); } catch (e) {} }
   }, () => { catGot.ver = true; catCheckKnown(); });
   // Per-shop stamps: when shop X is edited only X's cache is dropped and re-downloaded, every other shop stays cached.
   onValue(ref(db, 'catalogVerShop'), s0 => {
     const old = shopVer, first = !catGot.sv;
     shopVer = s0.val() || {}; catGot.sv = true; catCheckKnown();
-    if (!first) catReload(id => shopVer[id] !== old[id]);
+    if (!first) { catReload(id => shopVer[id] !== old[id]); try { window.neshOracleLive && window.neshOracleLive(); } catch (e) {} }   // a shop was edited (Last Call, closed, unavailable...): fetch the new catalog now
   }, () => { catGot.sv = true; catCheckKnown(); });
   // ---- Oracle catalog (bandwidth saver) ----
   // Shops + menu are read from https://api.neshapp.in/shops (Postgres on Oracle) instead of Firebase.
@@ -7582,18 +7586,87 @@ html:not([data-theme="dark"]) #screen-menu[data-store="1"] #menu-body.rail-mode 
       setTimeout(() => { if (oracleState === 'idle') oracleStart(); }, 8000);
     });
   }
-  // Re-check every 2 min (tiny reply when nothing changed). On change: re-read those shops from the new data.
-  setInterval(() => {
-    if (oracleState !== 'ready' || !oracleOn() || document.hidden) return;
-    oracleFetch().then(d => {
+  // LIVE catalog check (Last Call / shop closed / unavailable / out of stock must show up at once, without extra bandwidth).
+  // The reply is tiny ({unchanged:true}) when nothing changed. Triggers: (1) Firebase catalogVerShop stamp of ANY shop changes (listener already open, no extra data),
+  // (2) app comes back to the foreground, (3) the old 2 min safety timer.
+  let oracleChkBusy = false, oracleChkAt = 0;
+  function oracleCheck(force) {
+    if (oracleState !== 'ready' || !oracleOn() || document.hidden) return Promise.resolve();
+    if (oracleChkBusy) return Promise.resolve();
+    if (!force && Date.now() - oracleChkAt < 3000) return Promise.resolve();
+    oracleChkBusy = true; oracleChkAt = Date.now();
+    return oracleFetch().then(d => {
       if (oracleData && d.ver === oracleData.ver) return;
       oracleData = d;
       if (lastShopArgs) {
         Object.keys(shopUnsubs).forEach(id => { if (shopUnsubs[id] && shopUnsubs[id]._oracle) delete shopUnsubs[id]; });
         try { window.setShopLoading(lastShopArgs[0], lastShopArgs[1]); } catch (e) {}
       }
-    }).catch(() => {});   // keep showing the last good data
-  }, 120000);
+    }).catch(() => {}).then(() => { oracleChkBusy = false; });   // keep showing the last good data on error
+  }
+  window.neshOracleLive = function () {   // stamp changed / app resumed: check after a small random delay (0-2 s, so thousands of phones do not hit Oracle together), then once more in case the server write lagged the stamp
+    clearTimeout(window._neshOraLive1); clearTimeout(window._neshOraLive2);
+    window._neshOraLive1 = setTimeout(() => {
+      oracleCheck(true).then(() => { window._neshOraLive2 = setTimeout(() => oracleCheck(true), 2500); });
+    }, Math.floor(Math.random() * 2000));
+  };
+  setInterval(() => {
+    try {
+      if (oracleState !== 'ready' || document.hidden) return;
+      if (Date.now() - oracleChkAt >= 120000 - 500) oracleCheck(false);   // safety net only (same as before); live updates come from the Firebase stamp
+    } catch (e) {}
+  }, 5000);
+  // ORACLE LIVE CHANNEL (Server-Sent Events): one idle connection to api.neshapp.in/shops/live. The server sends a few bytes ONLY when a shop changes
+  // (Last Call added/removed/sold out, shop closed/unavailable, menu edit). No polling, no Firebase. Closed while the app is in the background.
+  // If the server has no /shops/live yet (or it fails) the app quietly keeps the 2-minute check; retries back off 30 s -> 5 min.
+  let oraEs = null, oraEsFail = 0, oraEsTimer = null;
+  // Server says {ver, ids:[changed shop ids]}: download ONLY those shops (/shops/:id), patch them into the catalog, re-read. Anything unexpected -> full catalog check.
+  let oraMsgChain = Promise.resolve();
+  function oraLiveMsg(raw) {
+    let m = null; try { m = JSON.parse(raw); } catch (e) {}
+    oraMsgChain = oraMsgChain.then(async () => {
+      try {
+        if (oracleState !== 'ready' || !oracleData || !m || typeof m.ver !== 'number' || !Array.isArray(m.ids) || m.ids.length > 5) { await oracleCheck(true); return; }
+        if (m.ver === oracleData.ver) return;
+        const got = {};
+        for (const id of m.ids) {
+          const ctl = new AbortController(), tm = setTimeout(() => ctl.abort(), 8000);
+          try {
+            const r = await fetch('https://api.neshapp.in/shops/' + encodeURIComponent(id), { signal: ctl.signal, cache: 'no-store' });
+            if (r.status === 404) got[id] = null;
+            else if (r.ok) { const j = await r.json(); delete j.id; got[id] = j; }
+            else throw new Error('http ' + r.status);
+          } finally { clearTimeout(tm); }
+        }
+        Object.keys(got).forEach(id => { if (got[id] === null) delete oracleData.shops[id]; else oracleData.shops[id] = got[id]; });
+        oracleData = { ver: m.ver, shops: oracleData.shops };
+        if (lastShopArgs) {
+          Object.keys(shopUnsubs).forEach(id => { if (shopUnsubs[id] && shopUnsubs[id]._oracle) delete shopUnsubs[id]; });
+          try { window.setShopLoading(lastShopArgs[0], lastShopArgs[1]); } catch (e) {}
+        }
+      } catch (e) { try { await oracleCheck(true); } catch (x) {} }
+    });
+  }
+  function oraLiveClose() { clearTimeout(oraEsTimer); if (oraEs) { try { oraEs.close(); } catch (e) {} oraEs = null; } }
+  function oraLiveOpen() {
+    if (oraEs || document.hidden || typeof EventSource === 'undefined') return;
+    try {
+      const es = new EventSource('https://api.neshapp.in/shops/live');
+      oraEs = es;
+      es.onopen = () => { oraEsFail = 0; try { window.neshOracleLive(); } catch (e) {} };   // (re)connected: catch up on anything missed
+      es.addEventListener('ch', ev => { try { oraLiveMsg(ev && ev.data); } catch (e) { try { window.neshOracleLive(); } catch (x) {} } });
+      es.onerror = () => {
+        oraLiveClose(); oraEsFail++;
+        oraEsTimer = setTimeout(oraLiveOpen, Math.min(300000, 30000 * oraEsFail));
+      };
+    } catch (e) { oraEs = null; }
+  }
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) { oraLiveClose(); return; }
+    try { window.neshOracleLive(); } catch (e) {}
+    oraLiveOpen();
+  });
+  setTimeout(oraLiveOpen, 3000);
   // Server clock offset (Firebase gives it locally: no data download). Last Call end times use server time, not the phone clock.
   try { onValue(ref(db, '.info/serverTimeOffset'), so => { window.__neshSrvOff = Number(so.val()) || 0; }); } catch (e) {}
   // Kill switch: Firebase app_config/oracleCatalogOn === false sends everyone back to the Firebase path at once.
@@ -9242,9 +9315,9 @@ function neshRenderLcShop(r, hide) {
   its.forEach(it0 => {
     const l = it0.lastCall, c = document.createElement('div'); c.className = 'lc-card'; c.dataset.itemId = it0.id;
     const unitWord = l.sz ? ' പീസ്' : ' എണ്ണം';
-    const photo = '<div class="lc-photo"><img src="' + escapeHtml(it0.image || 'icon-192.png') + '" alt="" decoding="async" onerror="this.onerror=null;this.src=\'icon-192.png\';" /><span class="lc-left">ഇനി ' + l.qty + unitWord + '</span>';
+    const img = '<img src="' + escapeHtml(it0.image || 'icon-192.png') + '" alt="" decoding="async" onerror="this.onerror=null;this.src=\'icon-192.png\';" />';
     const timer = '<p class="lc-tl"><span class="lc-pill">⏱ <span class="lc-cd" data-end="' + l.endsAt + '">' + neshLcFmt(l.endsAt - nowS) + '</span></span></p>';
-    const only = l.qty < 3 ? '<p class="lc-only">ഇനി ' + l.qty + unitWord + ' മാത്രം!</p>' : '';
+    const only = '<p class="lc-only">ഇനി ' + l.qty + unitWord + ' മാത്രം</p>';
     if (l.sz) {
       const names = (it0.sizes || []).filter(n => l.sz[n]);
       const rows = names.map(n => {
@@ -9252,12 +9325,12 @@ function neshRenderLcShop(r, hide) {
         return '<div class="lc-prow"><div class="lc-pinfo"><b>' + escapeHtml(n) + '</b><small>' + d.units + ' പീസ്</small></div>'
           + '<div class="lc-pp">₹' + money(d.price) + '<s>₹' + money(mrp) + '</s><em>' + off + '% OFF</em></div><div class="qty-slot" data-size="' + escapeHtml(n) + '"></div></div>';
       }).join('');
-      c.innerHTML = photo + '</div><div class="lc-body2"><p class="lc-t">' + escapeHtml(it0.name) + '</p>' + only + rows + timer + '</div>';
+      c.innerHTML = '<div class="lc-top"><div class="lc-photo">' + img + '</div><div class="lc-meta"><p class="lc-t">' + escapeHtml(it0.name) + '</p>' + only + timer + '</div></div><div class="lc-rows">' + rows + '</div>';
       c.querySelectorAll('.qty-slot').forEach(sl => renderQtyControl(sl, it0.id, neshLcPortionQty(it0, sl.dataset.size), sl.dataset.size));
     } else {
       const it = neshLcView(it0), mrp = Number(it.offerMrp) || l.price, off = Math.max(1, Math.round((1 - it.price / mrp) * 100));
-      c.innerHTML = photo + '<span class="lc-off">' + off + '% OFF</span></div>'
-        + '<div class="lc-body"><div><p class="lc-t">' + escapeHtml(it.name) + '</p><p class="lc-p">₹' + money(it.price) + '<s>₹' + money(mrp) + '</s></p>' + only + timer + '</div><div class="qty-slot"></div></div>';
+      c.innerHTML = '<div class="lc-top"><div class="lc-photo">' + img + '<span class="lc-off">' + off + '% OFF</span></div><div class="lc-meta"><p class="lc-t">' + escapeHtml(it.name) + '</p>' + only
+        + '<div class="lc-prrow"><p class="lc-p">₹' + money(it.price) + '<s>₹' + money(mrp) + '</s></p><div class="qty-slot"></div></div>' + timer + '</div></div>';
       renderQtyControl(c.querySelector('.qty-slot'), it0.id, neshLcUnits(it0));
     }
     host.appendChild(c);
@@ -9957,12 +10030,19 @@ async function neshFolFlush() {   // save follow / unfollow changes that could n
     for (const id of ids) {
       if (window._neshFolPend[id]) { left++; continue; }
       const ok = await neshPushCall(q[id] ? '/follow' : '/unfollow', { shopId: id });
-      if (ok) neshFolUnqueue(id); else left++;
+      if (ok) { neshFolUnqueue(id); neshFolCount(id, q[id] ? 1 : -1); } else left++;
     }
     if (left) setTimeout(neshFolFlush, 30000);
   } catch (e) {} finally { window._neshFolFlushing = false; }
 }
 window.addEventListener('online', function () { setTimeout(neshFolFlush, 1500); });
+// Follower COUNT only (a number at restaurants/{shop}/followerCount, shown in the shop app). No customer details are stored there.
+function neshFolCount(id, delta) {
+  try {
+    const { db, ref, runTransaction } = window.fb;
+    runTransaction(ref(db, 'restaurants/' + id + '/followerCount'), v => Math.max(0, (Number(v) || 0) + delta)).catch(() => {});
+  } catch (e) {}
+}
 async function neshFollowToggle(o) {
   const id = o && o.r && o.r.id != null ? String(o.r.id) : ''; if (!id) return;   // ids are always compared as text (a number id used to show "Follow" although it was followed)
   if (!(state.user && state.user.number)) { neshFollowLoginSheet(o); return; }
@@ -9987,7 +10067,9 @@ async function neshFollowToggle(o) {
     if (!ok) {   // not saved yet: keep what the person sees (never flip back by itself) and save it again in the background
       neshFolQueue(id, !was);
     } else {
+      const hadQ = (id in neshFolQ());   // an earlier change that never reached the server was never counted
       neshFolUnqueue(id);
+      if (!hadQ) neshFolCount(id, was ? -1 : 1);
       if (!was) { try { showToast('Following ' + (o.r.name || 'shop')); } catch (e) {} }
     }
   } finally { delete window._neshFolPend[id]; }
@@ -10114,7 +10196,7 @@ function neshFoodOffers(shops) {
     });
   });
   out.sort((a, b) => (1 - b.price / b.mrp) - (1 - a.price / a.mrp));
-  return out.slice(0, 12);
+  return out.slice(0, 60);   // was 12: with more offers than that, the rest never showed in the Offers tab
 }
 // Offers card tap -> the shop menu is already open: find the item's card (menu cards are built in batches, so wait for it),
 // scroll it to the middle and mark it with an orange ring for a few seconds.
@@ -10138,7 +10220,6 @@ function neshShowOfferItem(itemId) {
 function neshRenderFoodOffers(shops) {
   const wrap = document.getElementById('food-offers-wrap'), el = document.getElementById('food-offers');
   if (!wrap || !el) return;
-  wrap.style.display = 'none'; window.__foCount = 0; return;   // ordinary Offers are off: Last Call is the only offer feature (nothing is built, no extra work)
   const offers = shops ? neshFoodOffers(shops) : [];
   const sig = offers.map(o => [o.r.id, o.it.id, o.sz, o.price, o.mrp, o.it.name, (o.it.image || '').length].join('~')).join('|');
   wrap.style.display = offers.length ? 'block' : 'none';
@@ -15229,10 +15310,11 @@ async function neshPushSync() {
     if (++_neshPushTries < 4) { clearTimeout(_neshPushT); _neshPushT = setTimeout(neshPushSync, 20000); }
   } catch (e) {}
 }
-async function neshPushOrder() {
+async function neshPushOrder(cat) {
   try {
     if (!state.user || !state.user.number) return;
-    if (!(await neshPushCall('/order', {}))) setTimeout(() => { neshPushCall('/order', {}); }, 8000);
+    const _b = { cat: cat === 'grocery' ? 'grocery' : 'food' };
+    if (!(await neshPushCall('/order', _b))) setTimeout(() => { neshPushCall('/order', _b); }, 8000);
   } catch (e) {}
 }
 async function neshPushLogout(tokP) {
@@ -17018,7 +17100,14 @@ function renderRestaurantList() {
     : searchFiltered;
   if (state.category === 'hotel' || martFoodLook()) filtered = neshApplyShopFilters(filtered);
   try { neshRenderLcStrip((state.category === 'hotel' && !martFoodLook() && !q && !_pvAp) ? filtered : null); } catch (e) {}   // ⏰ Last Call strip (Food only, above the Offers strip)
-  try { neshRenderFoodOffers((state.category === 'hotel' && !martFoodLook() && !q && !_pvAp) ? filtered : null); } catch (e) {}   // 🔥 Offers strip (Food only, not while searching)
+  // Offers tab: every deliverable Food shop's offers - NOT narrowed by the shop-name search box or the rating / price / open filters
+  // (before, typing in search or setting a filter emptied the Offers tab, so a shop's offers seemed to disappear).
+  try {
+    const _offShops = (state.category === 'hotel' && !martFoodLook() && !_pvAp)
+      ? ((state.customerPos && !neshZoneCheckSkipped()) ? categoryFiltered.filter(r => shopDeliversTo(r, state.customerPos)) : categoryFiltered)
+      : null;
+    neshRenderFoodOffers(_offShops);
+  } catch (e) {}   // 🔥 Offers tab (Food only)
   try { neshRenderReferralCard(); } catch (e) {}   // 🎁 Refer & Earn card (Food only)
   try { neshSyncFoodNav(); } catch (e) {}
 
@@ -23680,7 +23769,7 @@ payConfirmBtn.addEventListener('click', async () => {
         await set(ref(db, 'customers/' + orderPayload.customerAccount + '/orderIndex/' + orderRef.key), { restId: r.id, createdAt: orderPayload.createdAt });
       }
     } catch (e) {}
-    try { neshPushOrder(); } catch (e) {}   // usual-time stats on the Oracle server
+    try { neshPushOrder((r.businessType === 'groceries' || r.id === 'NESH_STORE') ? 'grocery' : 'food'); } catch (e) {}   // usual-time stats on the Oracle server
 
     // The shop-alert push only fires once there IS a shop — for NESH
     // Store that happens later, from the operator panel at assignment
@@ -29269,13 +29358,13 @@ html.nx-led-on #screen-menu[data-store="1"] #menu-search-wrap{padding-top:14px !
 (function(){
   try{
     var n=new Date(),y=n.getFullYear(),m=n.getMonth(),d=n.getDate();
-    if(!(window.__nxXmWin?window.__nxXmWin(n):(m===11&&d>=18)))return;   // 18 Dec - 31 Dec only
+    if(!(window.__nxXmWin?window.__nxXmWin(n):(m===11)))return;   // 18 Dec - 31 Dec only
     var _h=document.documentElement,_on=true;
-    try{_on=localStorage.getItem('nx_xm_pref')!=='0';}catch(e){}      // default ON inside the window; only the customer's own OFF choice ('0') keeps it off
+    try{_on=window.__nxXmPref?window.__nxXmPref():false;}catch(e){}      // default ON inside the window; only the customer's own OFF choice ('0') keeps it off
     // Christmas mode turns ON by itself on 18 Dec (before that nothing is loaded at all) and is gone again on 1 Jan.
     _h.classList.add('nx-season');                                   // 18 Dec - 31 Dec: the Santa button exists
     try{var _n=navigator;if((_n.hardwareConcurrency&&_n.hardwareConcurrency<=4)||(_n.deviceMemory&&_n.deviceMemory<=3))_h.classList.add('nx-weak');}catch(e){}   // weak phone: Christmas stays the same look but stands still (no continuous animation)
-    if(_on)_h.classList.add('nx-xm-on');else _h.classList.add('nx-cm-off');   // OFF: no Christmas builder runs at all (no lag / heat)
+    if(_on)_h.classList.add('nx-xm-on');else{_h.classList.add('nx-cm-off');return;}   // OFF: nothing is built (no snow, lights, timer, observer). Turning ON from here reloads once, which builds everything.
     var cat=document.getElementById('screen-category'),home=document.getElementById('screen-home'),menu=document.getElementById('screen-menu');
     var snow=document.getElementById('nx-snow'),led=document.getElementById('nx-led'),i,ch=['\u2744','\u2745','\u2022','\u2746'];
     for(i=0;i<16;i++)led.querySelector('.b').appendChild(document.createElement('u'));
@@ -29679,7 +29768,7 @@ html.nx-eco #nx-snow i{animation-name:nxfall !important;animation-iteration-coun
   function build(){
     if(!h.classList.contains('nx-season'))return;   /* head exists ON and OFF */
     var a=document.getElementById('nx-santa'); if(a&&!a.getAttribute('data-v4')){a.innerHTML='<div class="nx-ph"><img alt="" draggable="false" src="'+AV+'"><img class="nx-bl" alt="" draggable="false" style="left:25.0%;top:38.76%;width:41.36%;height:10.08%" src="data:image/webp;base64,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"></div>';a.setAttribute('data-v4','1');}
-    var t=document.getElementById('nx-timer'); if(t&&!document.getElementById('nx-peek')){var p=document.createElement('div');p.id='nx-peek';p.setAttribute('aria-hidden','true');p.innerHTML='<div class="nx-ph"><img alt="" draggable="false" src="'+PK+'"><img class="nx-bl" alt="" draggable="false" style="left:38.79%;top:42.47%;width:21.52%;height:12.9%" src="data:image/webp;base64,UklGRnwFAABXRUJQVlA4WAoAAAAQAAAARgAAFwAAQUxQSNUBAAANkGDbbtw2HwAHDdn/RhsNIAkgST0driAiFLlt26DzyIz2EXgaRMQszIQIc3ePwIsxD/dflVIWFkK4j79hboHJOCJJpdaSUyKicBtDm+r4f5mJI85lXdeamRkUCMQYel/3NdyBaTiSvG77mh9SFAH6P+BNv8+rmQOTcCR5278WIRt/wx0kklISHnp+Hw9zCo4o7/tXZdPW+niIh1hyqSXhgeYBzMBRWravhZrezSKeiyipLGshPb6v4cAMHJd1X6nf+rpjQJzyshXoeaoHZuAkb2uyu/n7Bpe8LNnusw0QT8BJKQVD/ZOXIqkW6tosMAPHkgnDgE9onIRiWDjRBBxA+HgQHvsbmIFzH0HM8pHP3IJECBETcN51RK7yAS3MWo9UMgMzcNau29JSC/M7mPd2dSxrJYRPwFm/Do2y1cpM9MplXU/1um0JwAxc9Ps4Guqy1CT0YItwH12v2/O2l/+SGbjwdv47OnItNYsQIWDWu9490va1PmRvCi7s/6NWp5xSFmGE2Ri9O+U/2EMxJ+Hc2nkc2p34MeMe5kGp7nt9rOQsnNu4r/Nqr/5YZinLuuaHfpiIC7OmTbXbiABYJNVaMj9051ycu/c++nBzAkvKSZ5us3AAAFZQOCCAAwAAsBIAnQEqRwAYAD5RIo1FI6IhFNquSDgFBLMAWI+Qn4vdOQL40MzoYGcA/YD0QOmO/oHWAeg1+uXpafs78Dv7U+jf/87rfIrFkFw20d+8ugh/0vMB9E+wN+pv+/6VX2IP1JF1XFcwdPOKQ31918bicACmTXOEqRYsqCnf4J7d1d4i6KAN0Sae7R22nf9qkJWuMaBnKaGgTXmSgbPm0AAA/vdTnNecy2loi0NYgC8fzyWJQKBWAyOWF5HU+XztrXsAdeb3BaRQ/hwBUaaMv2WnR9zaq1RY+8qvwKrbnFFrFSNW6NkNTX2ep/+01BIr+mRP0vgiRXYP90CCAYviIKqzUnInF33++LMO01LkXXjZK1FpJYvQadLtWafTpme0Mi/2UcrHVfor0Bm/rTeAR5xxA5/8Gu9ReHFnPBbOFPqmxU4WdvmgpxLibaSe/68Gm601r+70QzX5bfBlGbfc69tg4Q/VUH1+oDQ25YRXsTZDFnG+SQVLhKREIZgRLnYmVLaYOqq/61EYOU/UL2kJvg3ZV3sdyfChT4OqAp/Lo0WWpeAj01RWh2GA4ZZDBAVwpN4/gbg+dhwfRvL6LsaGesKphD+e3qkXxl6wFOoghKxPMd4/GtcSl/rP6/+ZDLQnhWgsbhtDrcpG2q7qjCe4Ug88UNC6EID2aUwhiPeaoIf+y9lysp2naxPnjZlv8WqUs53Yeg2Zuqn6vsEGC8iOShbcW1zD8TscNOpewC/D8lYkkf+Ax0lb43wtCAQxlj9U8qLPRLkjnSIbAyXpvU/FEWD/KpUz3RyhNg3S93jSA2jd3nzACvfFSyZDhCEEW9fIOPZE+XnmxOFtvaQ6F0eD5cIKjKUbgcz/T1uY013kLuhLy9J/ozj/1uUqCbycSQtoZPrNr1Fw17nO8n/MMaS5CmfY5u/c09dHy9k90LNpJem5VSuq/vqILzn/GmQiwXQvyCMhIzS3ukH08MfwCf+ZwFR8D0Ei8sl4GPtwkWSZPnD65ytV2Mj4GGKrezl/C5Hkzvv2Xl5sMK+1v7isCkmTcTrbwU9fGD8+GXRDnhJ8r1NEqxQIZTXyWqaMLnBfZiy2yC6ER2CiU3vGuy2PHitRjKrkDOKYt3DdCn9ZXKyKeo+oqFmu1wa+nIy8+fw3lSjMYmn9ZR5+FMC/PdnIwY2p1zR90DpietH9+TOCKua7sXbQAAA="></div>';t.appendChild(p);}
+    var t=document.getElementById('nx-timer'); if(t&&!document.getElementById('nx-peek')&&h.classList.contains('nx-xm-on')){var p=document.createElement('div');p.id='nx-peek';p.setAttribute('aria-hidden','true');p.innerHTML='<div class="nx-ph"><img alt="" draggable="false" src="'+PK+'"><img class="nx-bl" alt="" draggable="false" style="left:38.79%;top:42.47%;width:21.52%;height:12.9%" src="data:image/webp;base64,UklGRnwFAABXRUJQVlA4WAoAAAAQAAAARgAAFwAAQUxQSNUBAAANkGDbbtw2HwAHDdn/RhsNIAkgST0driAiFLlt26DzyIz2EXgaRMQszIQIc3ePwIsxD/dflVIWFkK4j79hboHJOCJJpdaSUyKicBtDm+r4f5mJI85lXdeamRkUCMQYel/3NdyBaTiSvG77mh9SFAH6P+BNv8+rmQOTcCR5278WIRt/wx0kklISHnp+Hw9zCo4o7/tXZdPW+niIh1hyqSXhgeYBzMBRWravhZrezSKeiyipLGshPb6v4cAMHJd1X6nf+rpjQJzyshXoeaoHZuAkb2uyu/n7Bpe8LNnusw0QT8BJKQVD/ZOXIqkW6tosMAPHkgnDgE9onIRiWDjRBBxA+HgQHvsbmIFzH0HM8pHP3IJECBETcN51RK7yAS3MWo9UMgMzcNau29JSC/M7mPd2dSxrJYRPwFm/Do2y1cpM9MplXU/1um0JwAxc9Ps4Guqy1CT0YItwH12v2/O2l/+SGbjwdv47OnItNYsQIWDWu9490va1PmRvCi7s/6NWp5xSFmGE2Ri9O+U/2EMxJ+Hc2nkc2p34MeMe5kGp7nt9rOQsnNu4r/Nqr/5YZinLuuaHfpiIC7OmTbXbiABYJNVaMj9051ycu/c++nBzAkvKSZ5us3AAAFZQOCCAAwAAsBIAnQEqRwAYAD5RIo1FI6IhFNquSDgFBLMAWI+Qn4vdOQL40MzoYGcA/YD0QOmO/oHWAeg1+uXpafs78Dv7U+jf/87rfIrFkFw20d+8ugh/0vMB9E+wN+pv+/6VX2IP1JF1XFcwdPOKQ31918bicACmTXOEqRYsqCnf4J7d1d4i6KAN0Sae7R22nf9qkJWuMaBnKaGgTXmSgbPm0AAA/vdTnNecy2loi0NYgC8fzyWJQKBWAyOWF5HU+XztrXsAdeb3BaRQ/hwBUaaMv2WnR9zaq1RY+8qvwKrbnFFrFSNW6NkNTX2ep/+01BIr+mRP0vgiRXYP90CCAYviIKqzUnInF33++LMO01LkXXjZK1FpJYvQadLtWafTpme0Mi/2UcrHVfor0Bm/rTeAR5xxA5/8Gu9ReHFnPBbOFPqmxU4WdvmgpxLibaSe/68Gm601r+70QzX5bfBlGbfc69tg4Q/VUH1+oDQ25YRXsTZDFnG+SQVLhKREIZgRLnYmVLaYOqq/61EYOU/UL2kJvg3ZV3sdyfChT4OqAp/Lo0WWpeAj01RWh2GA4ZZDBAVwpN4/gbg+dhwfRvL6LsaGesKphD+e3qkXxl6wFOoghKxPMd4/GtcSl/rP6/+ZDLQnhWgsbhtDrcpG2q7qjCe4Ug88UNC6EID2aUwhiPeaoIf+y9lysp2naxPnjZlv8WqUs53Yeg2Zuqn6vsEGC8iOShbcW1zD8TscNOpewC/D8lYkkf+Ax0lb43wtCAQxlj9U8qLPRLkjnSIbAyXpvU/FEWD/KpUz3RyhNg3S93jSA2jd3nzACvfFSyZDhCEEW9fIOPZE+XnmxOFtvaQ6F0eD5cIKjKUbgcz/T1uY013kLuhLy9J/ozj/1uUqCbycSQtoZPrNr1Fw17nO8n/MMaS5CmfY5u/c09dHy9k90LNpJem5VSuq/vqILzn/GmQiwXQvyCMhIzS3ukH08MfwCf+ZwFR8D0Ei8sl4GPtwkWSZPnD65ytV2Mj4GGKrezl/C5Hkzvv2Xl5sMK+1v7isCkmTcTrbwU9fGD8+GXRDnhJ8r1NEqxQIZTXyWqaMLnBfZiy2yC6ER2CiU3vGuy2PHitRjKrkDOKYt3DdCn9ZXKyKeo+oqFmu1wa+nIy8+fw3lSjMYmn9ZR5+FMC/PdnIwY2p1zR90DpietH9+TOCKua7sXbQAAA="></div>';t.appendChild(p);}
   }
   build(); document.addEventListener('DOMContentLoaded',build); setTimeout(build,800);
 }catch(e){}})();
@@ -30349,7 +30438,7 @@ html.nx-weak .nxs-rig,html.nx-weak .nxs-ly{animation:none}
   if(!btn||!h.classList.contains('nx-season'))return;   /* only exists 18 Dec - 31 Dec */
   try{var _r=document.querySelector('#screen-category .cat-header-right');if(_r&&btn.parentNode!==_r)_r.insertBefore(btn,_r.firstChild);}catch(e){}   /* switch sits inside the right group, directly left of Settings + Account */
   var loadedOn=h.classList.contains('nx-xm-on');   /* was Christmas built when this page loaded? */
-  function pref(){try{return localStorage.getItem(K)!=='0';}catch(e){return true;}}   /* default: ON (inside 18-31 Dec) */
+  function pref(){return window.__nxXmPref?window.__nxXmPref():false;}   /* default: ON (inside 18-31 Dec) */
   function nudge(){var w=document.querySelector('#screen-category .cat-wrap');if(!w)return;var d=document.createElement('i');d.hidden=true;w.appendChild(d);setTimeout(function(){try{d.remove();}catch(e){}},30);}
   function apply(on,first){
     if(on){h.classList.remove('nx-cm-off');h.classList.add('nx-xm-on');if(box)box.hidden=false;}
@@ -30461,7 +30550,7 @@ html.nx-weak .nxs-rig,html.nx-weak .nxs-ly{animation:none}
     e.stopPropagation();
     if(busy)return;
     var on=!h.classList.contains('nx-xm-on');
-    try{localStorage.setItem(K,on?'1':'0');}catch(x){}
+    try{window.__nxXmSet(on);}catch(x){}
     var rel=on&&!loadedOn;   /* page started OFF: reload once so ALL the original Christmas decorations build (lights, tree, holly, garlands) */
     busy=true;
     if(rel){try{sessionStorage.setItem('nx_xm_intro','1');}catch(x){}}
@@ -30539,7 +30628,7 @@ html.nx-weak .nxs-rig,html.nx-weak .nxs-ly{animation:none}
   var CSS=['nx-xmas-all','nesh-smooth-v2','nx-baked-css','nx-snow-scroll-pause','nx-xm-toggle-css','nx-xs-css'];
   var JS=['nx-baked-js','nesh-smooth-v2-js','nx-xmas-all-js','nx-xm-toggle-js'];
   var done=false,tid=0;
-  function over(){var n=new Date();return !(window.__nxXmWin?window.__nxXmWin(n):(n.getMonth()===11&&n.getDate()>=18));}
+  function over(){var n=new Date();return !(window.__nxXmWin?window.__nxXmWin(n):(n.getMonth()===11));}
   function gone(){
     if(done)return;done=true;window.__nxXmasOff=true;
     try{var k=window.__nxXmasKill||[],i;for(i=0;i<k.length;i++){try{k[i]();}catch(e){}}window.__nxXmasKill=[];}catch(e){}
@@ -30547,7 +30636,7 @@ html.nx-weak .nxs-rig,html.nx-weak .nxs-ly{animation:none}
     try{h.classList.remove('nx-season','nx-xm-on','nx-led-on','nx-sc','nx-xi','nx-cm-off');h.classList.add('nx-xmas-gone');}catch(e){}
     try{[].forEach.call(document.querySelectorAll(SEL),function(e){e.remove();});}catch(e){}
     try{CSS.concat(JS).forEach(function(id){var e=document.getElementById(id);if(e)e.remove();});}catch(e){}
-    try{localStorage.removeItem('nx_xm_pref');Object.keys(localStorage).forEach(function(k){if(k.indexOf('nx_xm_force_')===0)localStorage.removeItem(k);});}catch(e){}
+    try{localStorage.removeItem('nx_xm_pref');localStorage.removeItem('nx_xm_pref_t');Object.keys(localStorage).forEach(function(k){if(k.indexOf('nx_xm_force_')===0)localStorage.removeItem(k);});}catch(e){}
     try{sessionStorage.removeItem('nx_xm_intro');sessionStorage.removeItem('nx_xm_bg');}catch(e){}
     clearTimeout(tid);
   }
