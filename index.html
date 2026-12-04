@@ -616,12 +616,43 @@ html[data-theme="dark"] .ff-price-head{ color:#E7E0CD; }
   .lc-pp em{ display:block; font-style:normal; font-size:11px; font-weight:800; color:#16A34A; }
   #lc-all-ov{ position:fixed; inset:0; z-index:2600; background:#FFF8EE; display:none; flex-direction:column; }
   #lc-all-ov.on{ display:flex; }
-  #lc-all-ov .lc-ovh{ display:flex; align-items:center; gap:12px; padding:14px 16px; background:linear-gradient(135deg,#B91C1C,#EA580C); color:#fff; }
+  #lc-all-ov .lc-ovh{ display:flex; align-items:center; gap:12px; padding:calc(14px + env(safe-area-inset-top)) 16px 14px; background:linear-gradient(135deg,#B91C1C,#EA580C); color:#fff; }
   #lc-all-ov .lc-ovh b{ display:block; font-size:18px; font-weight:900; }
   #lc-all-ov .lc-ovh span{ display:block; font-size:12px; opacity:.92; }
   #lc-all-ov .lc-ovh button{ border:0; background:rgba(255,255,255,.22); color:#fff; border-radius:12px; width:38px; height:38px; font-size:20px; flex:none; }
+  #lc-all-ov .lc-ph{ width:84px; height:84px; border-radius:14px; object-fit:contain; flex:none; align-self:flex-start; background:linear-gradient(160deg,#FFF3E8,#FFD9C2); }
+  .lc-row .lc-rb{ flex:1; min-width:0; }
+  .lc-row .lc-sh{ display:flex; align-items:center; gap:6px; margin:3px 0 0; font-size:12px; color:#6b6554; }
+  .lc-row .lc-sh span:last-child{ white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .lc-logo{ width:20px; height:20px; border-radius:50%; overflow:hidden; flex:none; background:#fff; border:1px solid #F3D9C4; display:inline-flex; align-items:center; justify-content:center; font-size:11px; }
+  .lc-logo img{ width:100%; height:100%; object-fit:cover; display:block; }
+  .lc-row .lc-nm{ font-weight:800; color:#2B2410; font-size:15px; line-height:1.3; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; word-break:break-word; }
+  .lc-row .lc-bot{ display:flex; align-items:flex-end; justify-content:space-between; gap:10px; margin-top:8px; }
+  .lc-row .lc-pq{ min-width:0; }
+  .lc-row .lc-pr{ font-weight:900; color:#DC2626; font-size:17px; line-height:1.15; white-space:nowrap; }
+  .lc-row .lc-pr s{ margin-left:5px; font-size:12px; font-weight:500; color:#9A8F72; }
+  .lc-row .lc-lf{ margin-top:2px; font-size:12px; font-weight:800; color:#DC2626; }
+  .lc-row .lc-pq .lc-pill{ margin-top:4px; }
+  .lc-row .lc-slot{ flex:none; }
+  .lc-add{ border:1.5px solid #D69E00; background:linear-gradient(180deg,#FFD84D,#F2B705); color:#2B2410; font-weight:800; font-size:13px; padding:7px 18px; border-radius:10px; -webkit-tap-highlight-color:transparent; touch-action:manipulation; }
+  .lc-add:active{ transform:scale(.96); }
+  .lc-stp{ display:inline-flex; align-items:center; background:linear-gradient(180deg,#FFD84D,#F2B705); color:#2B2410; border:1.5px solid #D69E00; box-sizing:border-box; border-radius:10px; overflow:hidden; }
+  .lc-stp button{ border:0; background:transparent; color:#2B2410; font-size:18px; font-weight:800; width:30px; height:32px; padding:0; touch-action:manipulation; }
+  .lc-stp span{ min-width:20px; text-align:center; font-weight:800; font-size:14px; }
+  #lc-rep-ov{ position:fixed; inset:0; z-index:3100; background:rgba(43,36,16,.55); display:flex; align-items:center; justify-content:center; padding:16px; box-sizing:border-box; }
+  #lc-rep-ov .lc-rep{ width:100%; max-width:340px; background:#FFFBEF; border:1.5px solid #F7E3A1; border-radius:22px; padding:22px 20px 14px; text-align:center; box-shadow:0 18px 40px rgba(0,0,0,.35); box-sizing:border-box; }
+  #lc-rep-ov .lc-rep-ic{ width:56px; height:56px; margin:0 auto 12px; border-radius:50%; background:linear-gradient(180deg,#FFD84D,#F2B705); border:1.5px solid #D69E00; display:flex; align-items:center; justify-content:center; font-size:28px; box-shadow:0 4px 12px rgba(214,158,0,.45); }
+  #lc-rep-ov .lc-rep-t{ margin:0; font-size:18px; font-weight:900; color:#2B2410; }
+  #lc-rep-ov .lc-rep-m{ margin:8px 0 18px; font-size:13.5px; line-height:1.5; color:#6b6554; word-break:break-word; }
+  #lc-rep-ov .lc-rep-m b{ color:#2B2410; }
+  #lc-rep-ov .lc-rep-y{ display:block; width:100%; border:1.5px solid #D69E00; background:linear-gradient(180deg,#FFD84D,#F2B705); color:#2B2410; font-weight:900; font-size:15px; padding:13px 0; border-radius:14px; box-shadow:0 4px 12px rgba(214,158,0,.4); touch-action:manipulation; }
+  #lc-rep-ov .lc-rep-y:active{ transform:scale(.98); }
+  #lc-rep-ov .lc-rep-n{ display:block; width:100%; margin-top:6px; border:0; background:transparent; color:#6b6554; font-weight:800; font-size:14px; padding:12px 0; touch-action:manipulation; }
+  #lc-cartbar{ display:none; flex:none; margin:0 12px calc(12px + env(safe-area-inset-bottom)); padding:12px 16px; background:linear-gradient(180deg,#FFD84D,#F2B705); color:#2B2410; border:1.5px solid #D69E00; border-radius:14px; align-items:center; justify-content:space-between; font-weight:800; font-size:14px; box-shadow:0 6px 16px rgba(214,158,0,.4); cursor:pointer; }
+  #lc-cartbar.on{ display:flex; }
+  #lc-cartbar small{ display:block; font-size:11px; font-weight:600; opacity:.9; }
   #lc-all-list{ overflow-y:auto; padding:14px 16px 40px; flex:1; }
-  .lc-row{ display:flex; gap:12px; background:#fff; border-radius:18px; padding:10px; margin-bottom:12px; box-shadow:0 4px 14px rgba(220,38,38,.12); cursor:pointer; }
+  .lc-row{ display:flex; gap:12px; background:#fff; border-radius:18px; padding:10px; margin-bottom:12px; box-shadow:0 4px 14px rgba(220,38,38,.12); border:1.5px solid #FECACA; cursor:pointer; }
   .lc-row img{ width:92px; height:92px; border-radius:14px; object-fit:contain; flex:none; background:linear-gradient(160deg,#FFF3E8,#FFD9C2); }
   .lc-row p{ margin:0; }
   .lc-toast{ position:fixed; left:50%; bottom:90px; transform:translateX(-50%); background:#2B2410; color:#fff; padding:10px 16px; border-radius:12px; font-size:13px; z-index:3000; max-width:86%; text-align:center; }
@@ -743,6 +774,15 @@ html[data-theme="dark"] .ff-price-head{ color:#E7E0CD; }
   #fo-grid .fo-por{ display:inline-block; padding:1px 6px; border-radius:999px; background:#FFF1B8; color:#6B5410; font:800 10px/1.4 Inter,sans-serif; vertical-align:1px; }
   #fo-grid .fo-price{ margin:4px 0 0; font:800 14px/1.2 Poppins,Inter,sans-serif; color:#0E8A5C; }
   #fo-grid .fo-price s{ margin-left:6px; font:500 11.5px/1 Inter,sans-serif; color:#9A8F72; }
+  #fn-offers, #food-offers-wrap{ display:none !important; }   /* Offers option removed: Last Call replaces it */
+  #fo-grid .fo-sec{ grid-column:1/-1; margin:2px 0 0; }
+  #fo-grid .fo-sec b{ display:block; font:800 16px/1.2 Poppins,Inter,sans-serif; color:var(--ink,#2B2410); }
+  #fo-grid .fo-sec span{ display:block; margin-top:2px; font:500 12px/1.3 Inter,sans-serif; color:#8A7E5A; }
+  #fo-grid .fo-sec-lc b{ color:#B91C1C; }
+  #fo-grid .fo-lc{ box-shadow:0 0 0 1.5px #F4B8B8; }
+  #fo-grid .fo-lc .fo-badge{ background:#DC2626; }
+  #fo-grid .fo-left{ position:absolute; right:6px; top:6px; background:rgba(43,36,16,.78); color:#fff; font:800 10.5px/1 Inter,sans-serif; padding:4px 7px; border-radius:999px; }
+  #fo-grid .fo-lc-t{ margin:5px 0 0; font:800 11.5px/1.2 Inter,sans-serif; color:#DC2626; }
   #fo-grid .fo-shop{ margin:3px 0 0; font:500 11px/1.2 Inter,sans-serif; color:#8A7E5A; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
   /* ---- Trending tab (offer products) + bottom nav on the main screen ---- */
   #nesh-bnav{ position:fixed; left:50%; transform:translate(-50%,0); bottom:0; width:100%; max-width:420px; z-index:900; display:none; gap:10px; box-sizing:border-box; padding:8px 24px calc(10px + env(safe-area-inset-bottom)); background:#fff; border-top:1px solid rgba(43,36,16,.06); box-shadow:0 -6px 16px rgba(43,36,16,.07); transition:transform .28s ease; will-change:transform; }
@@ -9249,6 +9289,7 @@ function neshRenderLcStrip(shops) {
   const per = {}, picked = [];
   all.forEach(o => { per[o.r.id] = (per[o.r.id] || 0) + 1; if (per[o.r.id] <= 3 && picked.length < 12) picked.push(o); });
   wrap.style.display = picked.length ? 'block' : 'none';   // nothing qualifies = no gap at all
+  try { neshSyncFoodNav(); } catch (e) {}   // Offers tab dot + Offers screen follow Last Call
   const sig = picked.map(o => [o.r.id, o.it.id, o.it.price, o.it.lastCall.qty, o.it.lastCall.endsAt].join('~')).join('|');
   if (el.dataset.sig === sig) return;
   el.dataset.sig = sig; el.innerHTML = '';
@@ -9274,7 +9315,7 @@ function neshLcOpenAll() {
   let ov = document.getElementById('lc-all-ov');
   if (!ov) {
     ov = document.createElement('div'); ov.id = 'lc-all-ov';
-    ov.innerHTML = '<div class="lc-ovh"><button type="button" id="lc-all-back" aria-label="Back">←</button><div><b>🔥 ലാസ്റ്റ് കോൾ ഓഫർ</b><span>സമയം തീരുംമുമ്പ് കുറഞ്ഞ വിലയ്ക്ക് വാങ്ങൂ!</span></div></div><div id="lc-all-list"></div>';
+    ov.innerHTML = '<div class="lc-ovh"><button type="button" id="lc-all-back" aria-label="Back">←</button><div><b>🔥 ലാസ്റ്റ് കോൾ ഓഫർ</b><span>സമയം തീരുംമുമ്പ് കുറഞ്ഞ വിലയ്ക്ക് വാങ്ങൂ!</span></div></div><div id="lc-all-list"></div><div id="lc-cartbar"></div>';
     document.body.appendChild(ov);
     ov.querySelector('#lc-all-back').addEventListener('click', () => ov.classList.remove('on'));
   }
@@ -9287,18 +9328,129 @@ function neshLcRenderAll() {
   list.innerHTML = all.length ? '' : '<p style="text-align:center;color:#6b6554;margin-top:40px">ഇപ്പോൾ ലാസ്റ്റ് കോൾ ഓഫറുകൾ ഒന്നുമില്ല.</p>';
   all.forEach(o => {
     const l = o.it.lastCall, row = document.createElement('div'); row.className = 'lc-row';
-    row.innerHTML = '<img src="' + escapeHtml(o.it.image || 'icon-192.png') + '" alt="" loading="lazy" onerror="this.onerror=null;this.src=\'icon-192.png\';" />'
-      + '<div><p style="font-weight:800;color:#2B2410">' + escapeHtml(o.it.name) + '</p><p style="font-size:12px;color:#6b6554">' + escapeHtml(o.r.name) + '</p>'
-      + '<p style="font-weight:900;color:#DC2626">₹' + money(o.it.price) + '<s>₹' + money(o.it.offerMrp) + '</s></p>'
-      + '<p style="font-size:12px;margin-top:6px"><b style="color:#DC2626">ഇനി ' + l.qty + ' എണ്ണം</b> · <span class="lc-pill">⏱ <span class="lc-cd" data-end="' + l.endsAt + '">' + neshLcFmt(l.endsAt - (Date.now() + (Number(window.__neshSrvOff) || 0))) + '</span></span></p></div>';
+    const logo = o.r.image ? '<img src="' + escapeHtml(o.r.image) + '" alt="" loading="lazy" onerror="this.onerror=null;this.remove();" />' : '🍽️';
+    row.innerHTML = '<img class="lc-ph" src="' + escapeHtml(o.it.image || 'icon-192.png') + '" alt="" loading="lazy" onerror="this.onerror=null;this.src=\'icon-192.png\';" />'
+      + '<div class="lc-rb"><p class="lc-nm">' + escapeHtml(o.it.name) + '</p>'
+      + '<p class="lc-sh"><span class="lc-logo">' + logo + '</span><span>' + escapeHtml(o.r.name) + '</span></p>'
+      + '<div class="lc-bot"><div class="lc-pq"><p class="lc-pr">₹' + money(o.it.price) + '<s>₹' + money(o.it.offerMrp) + '</s></p>'
+      + '<p class="lc-lf">ഇനി ' + l.qty + ' എണ്ണം</p>'
+      + '<p><span class="lc-pill">⏱ <span class="lc-cd" data-end="' + l.endsAt + '">' + neshLcFmt(l.endsAt - (Date.now() + (Number(window.__neshSrvOff) || 0))) + '</span></span></p></div>'
+      + '<div class="lc-slot"></div></div></div>';
     row.addEventListener('click', () => neshLcOpenShop(o.r));
+    const slot = row.querySelector('.lc-slot');
+    slot.addEventListener('click', e => e.stopPropagation());
+    neshLcRowSlot(slot, o.r, o.it);
     list.appendChild(row);
   });
+  neshLcCartBar();
+}
+// ---- Last Call quick add (Add / + / - on each row, Swiggy-style "replace" question when another shop's Last Call is already in the cart) ----
+function neshLcCartQty(r, it) {
+  try { const d = (window.neshSavedCarts ? window.neshSavedCarts() : {})[r.id]; return (d && d.cart && Number(d.cart[it.id])) || 0; } catch (e) { return 0; }
+}
+function neshLcSetQty(r, it, n) {   // same per-shop saved carts as the menu: cart chip + checkout work exactly as before
+  if (!state.selectedRestaurant || state.selectedRestaurant.id !== r.id) {
+    state.selectedRestaurant = r; state.cart = {}; state.cartGrams = {}; state.cartSizes = {};
+    try { neshRestoreSavedCart(r.id); } catch (e) {}
+    state.discountReveal = null;
+  }
+  if (n <= 0) delete state.cart[it.id]; else state.cart[it.id] = n;
+  persistCart();
+}
+function neshLcOtherShop(r) {   // another shop that already has live Last Call pieces in its saved cart
+  try {
+    const m = window.neshSavedCarts ? window.neshSavedCarts() : {};
+    for (const k of Object.keys(m)) {
+      if (r && k === r.id) continue;
+      const rs = (window.RESTAURANTS || []).find(x => x.id === k), d = m[k]; if (!rs || !d || !d.cart) continue;
+      if ((rs.items || []).some(it => it && it.lastCall && neshLcLive(it) && Number(d.cart[it.id]) > 0)) return rs;
+    }
+  } catch (e) {}
+  return null;
+}
+function neshLcDropShop(rs) {   // take that shop's Last Call items out of its cart (its other items stay)
+  try {
+    state.selectedRestaurant = rs; state.cart = {}; state.cartGrams = {}; state.cartSizes = {};
+    try { neshRestoreSavedCart(rs.id); } catch (e) {}
+    (rs.items || []).forEach(it => { if (it && it.lastCall) { delete state.cart[it.id]; try { delete state.cartGrams[it.id]; delete state.cartSizes[it.id]; } catch (e) {} } });
+    state.discountReveal = null;
+    persistCart();
+  } catch (e) {}
+}
+function neshLcAskReplace(oldName, newName) {   // Swiggy-style "replace cart?" question in Nesh yellow
+  return new Promise(resolve => {
+    if (document.getElementById('lc-rep-ov')) { resolve(false); return; }
+    const ov = document.createElement('div'); ov.id = 'lc-rep-ov';
+    ov.innerHTML = '<div class="lc-rep" role="dialog" aria-modal="true"><div class="lc-rep-ic">🔥</div><p class="lc-rep-t">Replace Last Call items?</p>'
+      + '<p class="lc-rep-m">Your cart has Last Call items from <b>' + escapeHtml(oldName) + '</b>. Remove them and add items from <b>' + escapeHtml(newName) + '</b> instead?</p>'
+      + '<button type="button" class="lc-rep-y">Yes, replace</button><button type="button" class="lc-rep-n">No</button></div>';
+    document.body.appendChild(ov);
+    const done = v => { try { ov.remove(); } catch (e) {} resolve(v); };
+    ov.querySelector('.lc-rep-y').addEventListener('click', () => done(true));
+    ov.querySelector('.lc-rep-n').addEventListener('click', () => done(false));
+    ov.addEventListener('click', e => { if (e.target === ov) done(false); });
+  });
+}
+async function neshLcAdd(r, it) {   // true = added
+  const other = neshLcOtherShop(r);
+  if (other) {
+    let yes = false;
+    try { yes = await neshLcAskReplace(other.name, r.name); } catch (e) {}
+    if (!yes) return false;
+    neshLcDropShop(other);
+  }
+  neshLcSetQty(r, it, 1);
+  return true;
+}
+function neshLcRowSlot(slot, r, it) {
+  const l = it.lastCall, q = neshLcCartQty(r, it);
+  slot.innerHTML = '';
+  if (l.sz) {   // portion item: the portion has to be chosen on the shop page
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'lc-add'; b.textContent = 'Select ›';
+    b.addEventListener('click', () => neshLcOpenShop(r)); slot.appendChild(b); return;
+  }
+  if (!q) {
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'lc-add'; b.textContent = 'Add +';
+    b.addEventListener('click', () => {
+      const go = async () => { if (await neshLcAdd(r, it)) { try { neshLcRenderAll(); } catch (e) {} } };
+      if (typeof requireLocationThen === 'function') requireLocationThen(go); else go();
+    });
+    slot.appendChild(b); return;
+  }
+  const w = document.createElement('div'); w.className = 'lc-stp';
+  w.innerHTML = '<button type="button" aria-label="Remove one">\u2212</button><span>' + q + '</span><button type="button" aria-label="Add one">+</button>';
+  w.children[0].addEventListener('click', () => { neshLcSetQty(r, it, q - 1); neshLcRenderAll(); });
+  w.children[2].addEventListener('click', () => {
+    if (q >= l.qty) { neshLcToast('ഇനി ' + l.qty + ' എണ്ണം മാത്രം ബാക്കി'); return; }
+    neshLcSetQty(r, it, q + 1); neshLcRenderAll();
+  });
+  slot.appendChild(w);
+}
+function neshLcCartBar() {   // bottom bar: the shop whose Last Call items are in the cart -> straight to its cart
+  const bar = document.getElementById('lc-cartbar'); if (!bar) return;
+  const rs = neshLcOtherShop(null), d = rs && (window.neshSavedCarts ? window.neshSavedCarts() : {})[rs.id];
+  if (!rs || !d) { bar.className = ''; bar.innerHTML = ''; return; }
+  bar.className = 'on';
+  bar.innerHTML = '<span>' + (d.count || 0) + ' item' + (d.count === 1 ? '' : 's') + ' · ₹' + (Math.round((d.total || 0) * 100) / 100) + '<small>' + escapeHtml(rs.name) + '</small></span><b>View cart ›</b>';
+  bar.onclick = () => {
+    try {
+      const cur = (window.neshSavedCarts ? window.neshSavedCarts() : {})[rs.id]; if (!cur) return;
+      const ov = document.getElementById('lc-all-ov'); if (ov) ov.classList.remove('on');
+      const fe = document.querySelector('.screen.active'), fs = fe ? fe.id.replace(/^screen-/, '') : '';
+      window.neshCkOrigin = { scr: fs, cat: state.category };
+      state.category = 'hotel';
+      state.selectedRestaurant = rs; state.cart = cur.cart; state.cartGrams = cur.grams || {}; state.cartSizes = cur.sizes || {};
+      state.menuSearch = ''; try { menuSearchInput.value = ''; } catch (e) {}
+      renderMenu(); showScreen('menu'); persistScreen('menu', { restaurantId: rs.id, cart: state.cart });
+      openOrderSummary();
+    } catch (e) {}
+  };
 }
 // Something changed (an offer ended / sold out): redraw what is on screen.
 function neshLcRefreshUI() {
   try { neshStCtaRefresh(); } catch (e) {}
   try { neshRenderLcStrip(window.__lcShops || null); } catch (e) {}
+  try { neshSyncFoodNav(); } catch (e) {}
   try { const ov = document.getElementById('lc-all-ov'); if (ov && ov.classList.contains('on')) neshLcRenderAll(); } catch (e) {}
   try { const a = document.querySelector('.screen.active'); if (a && a.id === 'screen-menu' && state.selectedRestaurant) renderMenu(); } catch (e) {}
 }
@@ -9986,6 +10138,7 @@ function neshShowOfferItem(itemId) {
 function neshRenderFoodOffers(shops) {
   const wrap = document.getElementById('food-offers-wrap'), el = document.getElementById('food-offers');
   if (!wrap || !el) return;
+  wrap.style.display = 'none'; window.__foCount = 0; return;   // ordinary Offers are off: Last Call is the only offer feature (nothing is built, no extra work)
   const offers = shops ? neshFoodOffers(shops) : [];
   const sig = offers.map(o => [o.r.id, o.it.id, o.sz, o.price, o.mrp, o.it.name, (o.it.image || '').length].join('~')).join('|');
   wrap.style.display = offers.length ? 'block' : 'none';
@@ -10179,7 +10332,8 @@ function neshSyncFoodNav() {
   try { const h = nav.offsetHeight; if (h > 0) document.documentElement.style.setProperty('--fn-h', h + 'px'); } catch (e) {}
   let refOn = false; try { refOn = referralOn(); } catch (e) {}
   document.getElementById('fn-refer').style.display = '';   // always visible; the sheet itself says if Refer & Earn is off
-  const n = (window.__foCount || 0);
+  let _lcN = 0; try { _lcN = window.__lcShops ? neshLcList(window.__lcShops).length : 0; } catch (e) {}
+  const n = (window.__foCount || 0) + _lcN;
   document.getElementById('fn-offers-dot').classList.toggle('on', n > 0);
   const ov = document.getElementById('fo-ov');
   if (ov && ov.classList.contains('show')) neshFillFoodOffers();
@@ -10190,7 +10344,27 @@ function neshFillFoodOffers() {
   grid.innerHTML = '';
   const cards = Array.from(src.children);
   window.__foCount = cards.length;
-  if (!cards.length) { grid.innerHTML = '<p class="fo-ov-empty">🍽️<br>No food offers right now.<br>Check back soon!</p>'; return; }
+  let lcAll = []; try { lcAll = window.__lcShops ? neshLcList(window.__lcShops) : []; } catch (e) {}
+  if (!cards.length && !lcAll.length) { grid.innerHTML = '<p class="fo-ov-empty">🍽️<br>No food offers right now.<br>Check back soon!</p>'; return; }
+  if (lcAll.length) {   // LAST CALL first (soonest ending on top), then the ordinary offers below
+    const money = n => String(Math.round(n * 100) / 100);
+    const h1 = document.createElement('div'); h1.className = 'fo-sec fo-sec-lc';
+    h1.innerHTML = '<b>🔥 ലാസ്റ്റ് കോൾ</b><span>സമയം തീരുംമുമ്പ് കുറഞ്ഞ വിലയ്ക്ക് വാങ്ങൂ!</span>';
+    grid.appendChild(h1);
+    lcAll.forEach(o => {
+      const l = o.it.lastCall, img = o.it.image ? String(o.it.image).replace('/w_640/', '/w_300/') : 'icon-192.png';
+      const off = Math.max(1, Math.round((1 - o.it.price / (o.it.offerMrp || o.it.price)) * 100));
+      const c = document.createElement('div'); c.className = 'fo-card fo-lc';
+      c.innerHTML = '<div class="fo-img"><img src="' + escapeHtml(img) + '" alt="" loading="lazy" decoding="async" onerror="this.onerror=null;this.src=\'icon-192.png\';" /><span class="fo-badge">' + off + '% OFF</span><span class="fo-left">ഇനി ' + l.qty + '</span></div>'
+        + '<div class="fo-info"><p class="fo-name">' + escapeHtml(o.it.name) + '</p>'
+        + '<p class="fo-price">₹' + money(o.it.price) + '<s>₹' + money(o.it.offerMrp) + '</s></p>'
+        + '<p class="fo-shop">' + escapeHtml(o.r.name) + '</p>'
+        + '<p class="fo-lc-t">⏱ <span class="lc-cd" data-end="' + l.endsAt + '">' + neshLcFmt(l.endsAt - (Date.now() + (Number(window.__neshSrvOff) || 0))) + '</span></p></div>';
+      c.addEventListener('click', () => { neshCloseFoodOffers(); neshLcOpenShop(o.r); });
+      grid.appendChild(c);
+    });
+    if (cards.length) { const h2 = document.createElement('div'); h2.className = 'fo-sec'; h2.innerHTML = '<b>🏷️ ഓഫറുകൾ</b>'; grid.appendChild(h2); }
+  }
   cards.forEach(orig => {
     const c = orig.cloneNode(true);
     c.addEventListener('click', () => { neshCloseFoodOffers(); orig.click(); });
