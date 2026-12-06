@@ -570,6 +570,9 @@ html[data-theme="dark"] .ff-price-head{ color:#E7E0CD; }
   #lc-home-wrap{ margin:6px 0 10px; }
   .lc-head{ display:flex; align-items:center; gap:10px; padding:0 24px 10px; }
   .lc-head .lc-flame{ width:38px; height:38px; border-radius:12px; background:linear-gradient(135deg,#DC2626,#F2560C); display:flex; align-items:center; justify-content:center; font-size:20px; box-shadow:0 4px 10px rgba(220,38,38,.3); flex:none; }
+  .lc-head .lc-ht{ flex:1; min-width:0; }
+  .lc-top-all{ display:none; flex:none; align-self:flex-start; border:0; background:linear-gradient(135deg,#DC2626,#F2560C); color:#fff; font-weight:800; font-size:12px; line-height:1; padding:8px 12px; border-radius:999px; box-shadow:0 3px 8px rgba(220,38,38,.3); cursor:pointer; white-space:nowrap; }
+  .lc-top-all.on{ display:block; }
   .lc-head b{ display:block; font-size:17px; font-weight:900; color:#7C1D0B; line-height:1.2; }
   .lc-head span{ display:block; font-size:12px; font-weight:600; color:#8a5a3c; margin-top:1px; }
   #lc-home{ align-items:stretch; }
@@ -591,31 +594,38 @@ html[data-theme="dark"] .ff-price-head{ color:#E7E0CD; }
   #lc-home .lc-all{ flex:none; width:104px; border-radius:18px; background:linear-gradient(160deg,#DC2626,#F2560C); color:#fff; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:6px; font-weight:900; font-size:14px; text-align:center; cursor:pointer; box-shadow:0 4px 14px rgba(220,38,38,.25); }
   #lc-home .lc-all i{ font-style:normal; width:34px; height:34px; border-radius:50%; background:rgba(255,255,255,.25); display:flex; align-items:center; justify-content:center; font-size:18px; }
   #lc-home .lc-all small{ font-size:11px; font-weight:600; opacity:.9; }
-  #lc-shop-top{ margin:0 0 10px; padding:6px 10px 0; }
-  .lc-banner{ background:linear-gradient(135deg,#B91C1C,#EA580C); color:#fff; border-radius:14px; padding:8px 12px; box-shadow:0 4px 12px rgba(220,38,38,.25); }
-  .lc-banner .lc-bt{ display:flex; align-items:center; justify-content:space-between; gap:8px; }
-  .lc-banner .lc-bt b{ font-size:15px; font-weight:900; letter-spacing:.2px; }
+  /* ---- Last Call block on the shop menu: compact (photo left, details + Add right). Everything can shrink (min-width:0), nothing can overflow. ---- */
+  #lc-shop-top{ margin:0 0 8px; padding:6px 10px 0; box-sizing:border-box; max-width:100%; }
+  .lc-banner{ background:#DC2626; color:#fff; border-radius:10px; padding:6px 10px; box-sizing:border-box; }
+  .lc-banner .lc-bt{ display:flex; align-items:center; justify-content:space-between; gap:8px; min-width:0; }
+  .lc-banner .lc-bt b{ font-size:14px; font-weight:800; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; min-width:0; }
   .lc-banner .lc-sub{ display:none; }
-  .lc-banner .lc-cd{ color:#fff; font-size:16px; background:rgba(0,0,0,.22); padding:2px 9px; border-radius:9px; }
+  .lc-banner .lc-fire{ font-style:normal; }
+  .lc-banner .lc-cd{ flex:none; color:#fff; font-size:12.5px; background:rgba(0,0,0,.22); padding:2px 9px; border-radius:20px; }
   .lc-banner .lc-cd.urgent{ background:#fff; color:#DC2626; }
-  /* one compact card per Last Call item: menu-style photo (cover, rounded) on the left, details on the right, portion rows underneath */
-  .lc-card{ position:relative; margin-top:8px; padding:10px; background:#fff; border-radius:16px; overflow:hidden; box-shadow:0 3px 12px rgba(220,38,38,.12); border:1.5px solid #FECACA; }
-  .lc-card .lc-top{ display:flex; gap:10px; align-items:stretch; }
-  .lc-card .lc-photo{ position:relative; flex:none; width:88px; height:88px; border-radius:14px; overflow:hidden; background:var(--cloud,#F6F0DA); }
-  .lc-card .lc-photo img{ width:100%; height:100%; object-fit:cover; display:block; }
-  .lc-card .lc-off{ position:absolute; left:5px; top:5px; background:#16A34A; color:#fff; font-weight:800; font-size:10.5px; line-height:1; padding:3px 7px; border-radius:20px; }
-  .lc-card .lc-meta{ flex:1; min-width:0; display:flex; flex-direction:column; justify-content:center; gap:2px; }
-  .lc-card .lc-t{ margin:0; font-size:14.5px; font-weight:800; color:#2B2410; line-height:1.25; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; word-break:break-word; }
-  .lc-card .lc-only{ margin:0; font-size:11.5px; font-weight:800; color:#DC2626; }
-  .lc-card .lc-prrow{ display:flex; align-items:center; justify-content:space-between; gap:8px; margin-top:2px; }
-  .lc-card .lc-p{ margin:0; font-size:18px; font-weight:900; color:#DC2626; line-height:1.1; white-space:nowrap; }
-  .lc-card .lc-tl{ margin:2px 0 0; }
-  .lc-card .lc-tl .lc-pill{ padding:2px 8px; font-size:11.5px; }
-  .lc-card .lc-rows{ margin-top:2px; }
-  .lc-prow{ display:flex; align-items:center; justify-content:space-between; gap:8px; margin-top:8px; padding:8px 10px; background:#FFF6EE; border-radius:12px; }
-  .lc-pinfo b{ display:block; font-size:14px; font-weight:900; color:#2B2410; }
-  .lc-pinfo small{ font-size:11px; font-weight:700; color:#8a5a3c; }
-  .lc-pp{ flex:1; font-size:16px; font-weight:900; color:#DC2626; line-height:1.15; }
+  .lc-card{ position:relative; box-sizing:border-box; width:100%; margin-top:6px; padding:6px; background:#fff; border-radius:12px; overflow:hidden; border:1px solid #F7C9C9; }
+  .lc-card .lc-top{ display:flex; gap:8px; align-items:stretch; min-width:0; }
+  .lc-card .lc-photo{ position:relative; flex:none; width:68px; height:68px; border-radius:9px; overflow:hidden; background:var(--cloud,#F6F0DA); }
+  .lc-card .lc-photo img{ position:absolute; inset:0; width:100%; height:100%; object-fit:cover; display:block; }
+  .lc-card .lc-off{ position:absolute; left:3px; top:3px; z-index:1; background:#16A34A; color:#fff; font-weight:800; font-size:10px; line-height:1; padding:3px 6px; border-radius:20px; }
+  .lc-card .lc-meta{ flex:1; min-width:0; min-height:68px; display:flex; flex-direction:column; justify-content:space-between; gap:3px; }
+  .lc-card .lc-t{ margin:0; font-size:14px; font-weight:800; color:#2B2410; line-height:1.2; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; word-break:break-word; }
+  .lc-card .lc-only{ align-self:flex-start; margin:0; background:#FEE2E2; color:#991B1B; font-size:11px; font-weight:700; line-height:1.4; padding:0 7px; border-radius:9px; white-space:nowrap; }
+  .lc-card .lc-prrow{ display:flex; align-items:center; justify-content:space-between; gap:6px; min-width:0; }
+  .lc-card .lc-pq{ min-width:0; line-height:1.1; }
+  .lc-card .lc-p{ margin:0; font-size:16px; font-weight:900; color:#DC2626; line-height:1.1; white-space:nowrap; }
+  .lc-card .lc-psub{ display:block; margin:1px 0 0; font-size:10.5px; font-weight:600; color:#7a7360; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .lc-card .qty-slot{ flex:none; }
+  .lc-card .add-btn{ padding:6px 14px; font-size:12.5px; letter-spacing:0; border-radius:9px; background:#F2B705; border-color:#D69E00; color:#2B2410; }
+  .lc-card .qty-wrap{ gap:8px; padding:3px 8px; border-radius:9px; }
+  .lc-card .lc-rows{ margin-top:6px; }
+  .lc-prow{ display:flex; align-items:center; justify-content:space-between; gap:8px; margin-top:5px; padding:5px 8px; background:#FFF6EE; border-radius:10px; min-width:0; }
+  .lc-prow:first-child{ margin-top:0; }
+  .lc-pinfo{ min-width:0; }
+  .lc-pinfo b{ display:block; font-size:13px; font-weight:800; color:#2B2410; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .lc-pinfo small{ font-size:10.5px; font-weight:700; color:#8a5a3c; }
+  .lc-pp{ flex:1; min-width:0; font-size:15px; font-weight:900; color:#DC2626; line-height:1.15; white-space:nowrap; }
+  .lc-pp s{ font-size:11px; }
   .lc-pp em{ display:block; font-style:normal; font-size:11px; font-weight:800; color:#16A34A; }
   #lc-all-ov{ position:fixed; inset:0; z-index:2600; background:#FFF8EE; display:none; flex-direction:column; }
   #lc-all-ov.on{ display:flex; }
@@ -639,6 +649,7 @@ html[data-theme="dark"] .ff-price-head{ color:#E7E0CD; }
   .lc-row .lc-slot{ flex:none; }
   .lc-add{ border:1.5px solid #D69E00; background:linear-gradient(180deg,#FFD84D,#F2B705); color:#2B2410; font-weight:800; font-size:13px; padding:7px 18px; border-radius:10px; -webkit-tap-highlight-color:transparent; touch-action:manipulation; }
   .lc-add:active{ transform:scale(.96); }
+  #lc-home .lc-hc-add{ display:block; width:100%; margin-top:8px; padding:8px 0; }
   .lc-stp{ display:inline-flex; align-items:center; background:linear-gradient(180deg,#FFD84D,#F2B705); color:#2B2410; border:1.5px solid #D69E00; box-sizing:border-box; border-radius:10px; overflow:hidden; }
   .lc-stp button{ border:0; background:transparent; color:#2B2410; font-size:18px; font-weight:800; width:30px; height:32px; padding:0; touch-action:manipulation; }
   .lc-stp span{ min-width:20px; text-align:center; font-weight:800; font-size:14px; }
@@ -785,6 +796,11 @@ html[data-theme="dark"] .ff-price-head{ color:#E7E0CD; }
   #fo-grid .fo-lc{ box-shadow:0 0 0 1.5px #F4B8B8; }
   #fo-grid .fo-lc .fo-badge{ background:#DC2626; }
   #fo-grid .fo-left{ position:absolute; right:6px; top:6px; background:rgba(43,36,16,.78); color:#fff; font:800 10.5px/1 Inter,sans-serif; padding:4px 7px; border-radius:999px; }
+  #fo-grid .fo-slot{ margin-top:8px; }
+  #fo-grid .fo-slot .lc-add{ display:block; width:100%; padding:8px 0; }
+  #fo-grid .fo-slot .lc-stp{ display:flex; width:100%; }
+  #fo-grid .fo-slot .lc-stp button{ flex:none; width:38px; }
+  #fo-grid .fo-slot .lc-stp span{ flex:1; }
   #fo-grid .fo-lc-t{ margin:5px 0 0; font:800 11.5px/1.2 Inter,sans-serif; color:#DC2626; }
   #fo-grid .fo-shop{ margin:3px 0 0; font:500 11px/1.2 Inter,sans-serif; color:#8A7E5A; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
   /* ---- Trending tab (offer products) + bottom nav on the main screen ---- */
@@ -920,6 +936,8 @@ html[data-theme="dark"] .ff-price-head{ color:#E7E0CD; }
   }
   .field input::placeholder{ color:var(--muted); }
   .field svg{ flex-shrink:0; }
+  #search-clear{ flex:none; width:28px; height:28px; margin-left:6px; border:0; border-radius:50%; background:rgba(43,36,16,.12); color:#2B2410; align-items:center; justify-content:center; padding:0; cursor:pointer; -webkit-tap-highlight-color:transparent; }
+  #search-clear svg{ pointer-events:none; }
 
   .btn-primary{
     width:100%; padding:15px; border:none; border-radius:12px;
@@ -5808,6 +5826,7 @@ html:not([data-theme="dark"]) #screen-menu[data-store="1"] #menu-body.rail-mode 
       <div class="field">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#C97F00" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
         <input id="search-input" type="text" placeholder="Search restaurants or cuisine" />
+        <button type="button" id="search-clear" aria-label="Clear search" style="display:none;"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><line x1="6" y1="6" x2="18" y2="18"/><line x1="18" y1="6" x2="6" y2="18"/></svg></button>
       </div>
     </div>
     <div id="food-filters">
@@ -5856,7 +5875,7 @@ html:not([data-theme="dark"]) #screen-menu[data-store="1"] #menu-body.rail-mode 
       <div class="posters-dots" id="posters-food-dots"></div>
     </div>
     <div id="lc-home-wrap" style="display:none;">
-      <div class="lc-head"><div class="lc-flame">🔥</div><div><b>ലാസ്റ്റ് കോൾ ഓഫർ</b><span>സമയം തീരുംമുമ്പ് കുറഞ്ഞ വിലയ്ക്ക് വാങ്ങൂ!</span></div></div>
+      <div class="lc-head"><div class="lc-flame">🔥</div><div class="lc-ht"><b>ലാസ്റ്റ് കോൾ ഓഫർ</b><span>സമയം തീരുംമുമ്പ് കുറഞ്ഞ വിലയ്ക്ക് വാങ്ങൂ!</span></div><button type="button" id="lc-top-all" class="lc-top-all">എല്ലാം കാണൂ ›</button></div>
       <div class="mart-hscroll" id="lc-home"></div>
     </div>
     <div id="food-offers-wrap" style="display:none;">
@@ -9319,26 +9338,32 @@ function neshRenderLcShop(r, hide) {
   if (!its.length) { host.style.display = 'none'; host.innerHTML = ''; return 0; }
   const money = n => String(Math.round(n * 100) / 100), nowS = (Date.now() + (Number(window.__neshSrvOff) || 0));
   host.style.display = 'block';
-  host.innerHTML = '<div class="lc-banner"><div class="lc-bt"><b>🔥 ലാസ്റ്റ് കോൾ</b><span class="lc-cd" data-end="' + its[0].lastCall.endsAt + '">' + neshLcFmt(its[0].lastCall.endsAt - nowS) + '</span></div><p class="lc-sub">ഓഫർ തീരാൻ ഇനി ഇത്രയും സമയം മാത്രം</p></div>';
+  host.innerHTML = '<div class="lc-banner"><div class="lc-bt"><b><i class="lc-fire">🔥</i> ലാസ്റ്റ് കോൾ</b><span class="lc-cd" data-end="' + its[0].lastCall.endsAt + '">' + neshLcFmt(its[0].lastCall.endsAt - nowS) + '</span></div></div>';
   its.forEach(it0 => {
     const l = it0.lastCall, c = document.createElement('div'); c.className = 'lc-card'; c.dataset.itemId = it0.id;
     const unitWord = l.sz ? ' പീസ്' : ' എണ്ണം';
     const img = '<img src="' + escapeHtml(it0.image || 'icon-192.png') + '" alt="" decoding="async" onerror="this.onerror=null;this.src=\'icon-192.png\';" />';
-    const timer = '<p class="lc-tl"><span class="lc-pill">⏱ <span class="lc-cd" data-end="' + l.endsAt + '">' + neshLcFmt(l.endsAt - nowS) + '</span></span></p>';
     const only = '<p class="lc-only">ഇനി ' + l.qty + unitWord + ' മാത്രം</p>';
+    const hidCd = '<span class="lc-cd" data-end="' + l.endsAt + '" style="display:none"></span>';   // keeps the 1-second sweep able to notice this offer ending (the visible timer is in the banner)
     if (l.sz) {
       const names = (it0.sizes || []).filter(n => l.sz[n]);
-      const rows = names.map(n => {
-        const d = l.sz[n], mrp = Number((it0.sizeMrp || {})[n]) || d.normPrice, off = Math.max(1, Math.round((1 - d.price / mrp) * 100));
-        return '<div class="lc-prow"><div class="lc-pinfo"><b>' + escapeHtml(n) + '</b><small>' + d.units + ' പീസ്</small></div>'
-          + '<div class="lc-pp">₹' + money(d.price) + '<s>₹' + money(mrp) + '</s><em>' + off + '% OFF</em></div><div class="qty-slot" data-size="' + escapeHtml(n) + '"></div></div>';
-      }).join('');
-      c.innerHTML = '<div class="lc-top"><div class="lc-photo">' + img + '</div><div class="lc-meta"><p class="lc-t">' + escapeHtml(it0.name) + '</p>' + only + timer + '</div></div><div class="lc-rows">' + rows + '</div>';
+      const offOf = n => { const d = l.sz[n], mrp = Number((it0.sizeMrp || {})[n]) || d.normPrice; return { d, mrp, off: Math.max(1, Math.round((1 - d.price / mrp) * 100)) }; };
+      if (names.length === 1) {   // one portion: price + Add right beside the photo (same compact look as a normal item)
+        const n = names[0], o = offOf(n);
+        c.innerHTML = '<div class="lc-top"><div class="lc-photo">' + img + '<span class="lc-off">' + o.off + '% OFF</span></div><div class="lc-meta"><p class="lc-t">' + escapeHtml(it0.name) + '</p>' + only
+          + '<div class="lc-prrow"><div class="lc-pq"><p class="lc-p">₹' + money(o.d.price) + '<s>₹' + money(o.mrp) + '</s></p><span class="lc-psub">' + escapeHtml(n) + ' · ' + o.d.units + ' പീസ്</span></div><div class="qty-slot" data-size="' + escapeHtml(n) + '"></div></div></div></div>' + hidCd;
+      } else {
+        const rows = names.map(n => { const o = offOf(n);
+          return '<div class="lc-prow"><div class="lc-pinfo"><b>' + escapeHtml(n) + '</b><small>' + o.d.units + ' പീസ്</small></div>'
+            + '<div class="lc-pp">₹' + money(o.d.price) + '<s>₹' + money(o.mrp) + '</s><em>' + o.off + '% OFF</em></div><div class="qty-slot" data-size="' + escapeHtml(n) + '"></div></div>';
+        }).join('');
+        c.innerHTML = '<div class="lc-top"><div class="lc-photo">' + img + '</div><div class="lc-meta"><p class="lc-t">' + escapeHtml(it0.name) + '</p>' + only + '</div></div><div class="lc-rows">' + rows + '</div>' + hidCd;
+      }
       c.querySelectorAll('.qty-slot').forEach(sl => renderQtyControl(sl, it0.id, neshLcPortionQty(it0, sl.dataset.size), sl.dataset.size));
     } else {
       const it = neshLcView(it0), mrp = Number(it.offerMrp) || l.price, off = Math.max(1, Math.round((1 - it.price / mrp) * 100));
       c.innerHTML = '<div class="lc-top"><div class="lc-photo">' + img + '<span class="lc-off">' + off + '% OFF</span></div><div class="lc-meta"><p class="lc-t">' + escapeHtml(it.name) + '</p>' + only
-        + '<div class="lc-prrow"><p class="lc-p">₹' + money(it.price) + '<s>₹' + money(mrp) + '</s></p><div class="qty-slot"></div></div>' + timer + '</div></div>';
+        + '<div class="lc-prrow"><div class="lc-pq"><p class="lc-p">₹' + money(it.price) + '<s>₹' + money(mrp) + '</s></p></div><div class="qty-slot"></div></div></div></div>' + hidCd;
       renderQtyControl(c.querySelector('.qty-slot'), it0.id, neshLcUnits(it0));
     }
     host.appendChild(c);
@@ -9371,7 +9396,7 @@ function neshRenderLcStrip(shops) {
   all.forEach(o => { per[o.r.id] = (per[o.r.id] || 0) + 1; if (per[o.r.id] <= 3 && picked.length < 12) picked.push(o); });
   wrap.style.display = picked.length ? 'block' : 'none';   // nothing qualifies = no gap at all
   try { neshSyncFoodNav(); } catch (e) {}   // Offers tab dot + Offers screen follow Last Call
-  const sig = picked.map(o => [o.r.id, o.it.id, o.it.price, o.it.lastCall.qty, o.it.lastCall.endsAt].join('~')).join('|');
+  const sig = picked.map(o => [o.r.id, o.it.id, o.it.price, o.it.lastCall.qty, o.it.lastCall.endsAt, neshLcCartQty(o.r, o.it)].join('~')).join('|');
   if (el.dataset.sig === sig) return;
   el.dataset.sig = sig; el.innerHTML = '';
   const money = n => String(Math.round(n * 100) / 100);
@@ -9384,23 +9409,44 @@ function neshRenderLcStrip(shops) {
       + '<p class="lc-price">₹' + money(o.it.price) + '<s>₹' + money(o.it.offerMrp) + '</s></p>'
       + '<p class="lc-time"><span class="lc-pill">⏱ <span class="lc-cd" data-end="' + l.endsAt + '">' + neshLcFmt(l.endsAt - (Date.now() + (Number(window.__neshSrvOff) || 0))) + '</span></span></p></div>';
     c.addEventListener('click', () => neshLcOpenShop(o.r));
+    // Add button: puts the item in the cart and opens the shop (the shop's Last Call block stays at the very top of its menu).
+    { const inCart = neshLcCartQty(o.r, o.it) > 0, isSz = !!l.sz;
+      const b = document.createElement('button'); b.type = 'button'; b.className = 'lc-add lc-hc-add';
+      b.textContent = isSz ? 'Select ›' : (inCart ? 'Added ✓' : 'Add +');
+      b.addEventListener('click', ev => {
+        ev.stopPropagation();
+        if (isSz || inCart) { neshLcOpenShop(o.r); return; }   // portion item: choose the portion on the shop page; already added: just open the shop
+        if (window.__neshLcBusy) return; window.__neshLcBusy = true;   // ignore double taps / the replace-cart question being open
+        const go = async () => {
+          try { if (await neshLcAdd(o.r, o.it)) neshLcOpenShop(o.r); }
+          catch (e) { console.error(e); }
+          finally { window.__neshLcBusy = false; }
+        };
+        if (typeof requireLocationThen === 'function') requireLocationThen(() => { go(); }); else go();
+        setTimeout(() => { window.__neshLcBusy = false; }, 6000);   // safety: never stay locked
+      });
+      c.querySelector('.lc-info').appendChild(b); }
     el.appendChild(c);
   });
-  if (picked.length) {
+  // "See all" card only when there is more than one offer; the small header button shows while that card is scrolled out of view.
+  const topBtn = document.getElementById('lc-top-all');
+  try { if (window.__lcIO) { window.__lcIO.disconnect(); window.__lcIO = null; } } catch (e) {}
+  if (topBtn) { topBtn.classList.remove('on'); topBtn.onclick = neshLcOpenAll; }
+  if (all.length > 1) {
     const a = document.createElement('div'); a.className = 'lc-all'; a.innerHTML = '<i>🔥</i><span>എല്ലാം കാണൂ</span><small>' + all.length + ' ഓഫർ</small>';
     a.addEventListener('click', neshLcOpenAll);
     el.appendChild(a);
+    try {
+      if (topBtn && 'IntersectionObserver' in window) {
+        window.__lcIO = new IntersectionObserver(es => { const e = es[es.length - 1]; if (e) topBtn.classList.toggle('on', !e.isIntersecting); }, { root: el, threshold: 0.5 });
+        window.__lcIO.observe(a);
+      } else if (topBtn) topBtn.classList.add('on');
+    } catch (e) { if (topBtn) topBtn.classList.add('on'); }
   }
 }
-function neshLcOpenAll() {
-  let ov = document.getElementById('lc-all-ov');
-  if (!ov) {
-    ov = document.createElement('div'); ov.id = 'lc-all-ov';
-    ov.innerHTML = '<div class="lc-ovh"><button type="button" id="lc-all-back" aria-label="Back">←</button><div><b>🔥 ലാസ്റ്റ് കോൾ ഓഫർ</b><span>സമയം തീരുംമുമ്പ് കുറഞ്ഞ വിലയ്ക്ക് വാങ്ങൂ!</span></div></div><div id="lc-all-list"></div><div id="lc-cartbar"></div>';
-    document.body.appendChild(ov);
-    ov.querySelector('#lc-all-back').addEventListener('click', () => ov.classList.remove('on'));
-  }
-  neshLcRenderAll(); ov.classList.add('on');
+function neshLcOpenAll() {   // no separate Last Call screen any more: the Offers screen already lists every Last Call at the top
+  try { const b = document.getElementById('fn-offers'); if (b) b.click(); } catch (e) { console.error(e); }
+  try { const g = document.getElementById('fo-grid'); if (g) { g.scrollTop = 0; if (g.parentElement) g.parentElement.scrollTop = 0; } } catch (e) {}
 }
 function neshLcRenderAll() {
   const ov = document.getElementById('lc-all-ov'), list = document.getElementById('lc-all-list'); if (!ov || !list) return;
@@ -9493,17 +9539,21 @@ function neshLcRowSlot(slot, r, it) {
   if (!q) {
     const b = document.createElement('button'); b.type = 'button'; b.className = 'lc-add'; b.textContent = 'Add +';
     b.addEventListener('click', () => {
-      const go = async () => { if (await neshLcAdd(r, it)) { try { neshLcRenderAll(); } catch (e) {} } };
+      const go = async () => { if (await neshLcAdd(r, it)) {
+        try { neshLcRowSlot(slot, r, it); } catch (e) {}
+        // a "replace cart" answer can empty another shop's Last Call pieces: refresh the other Add / stepper buttons too
+        try { document.querySelectorAll('#fo-grid .fo-slot').forEach(sl => { if (sl !== slot && sl._lc) neshLcRowSlot(sl, sl._lc.r, sl._lc.it); }); } catch (e) {}
+      } };
       if (typeof requireLocationThen === 'function') requireLocationThen(go); else go();
     });
     slot.appendChild(b); return;
   }
   const w = document.createElement('div'); w.className = 'lc-stp';
   w.innerHTML = '<button type="button" aria-label="Remove one">\u2212</button><span>' + q + '</span><button type="button" aria-label="Add one">+</button>';
-  w.children[0].addEventListener('click', () => { neshLcSetQty(r, it, q - 1); neshLcRenderAll(); });
+  w.children[0].addEventListener('click', () => { neshLcSetQty(r, it, q - 1); neshLcRowSlot(slot, r, it); });
   w.children[2].addEventListener('click', () => {
     if (q >= l.qty) { neshLcToast('ഇനി ' + l.qty + ' എണ്ണം മാത്രം ബാക്കി'); return; }
-    neshLcSetQty(r, it, q + 1); neshLcRenderAll();
+    neshLcSetQty(r, it, q + 1); neshLcRowSlot(slot, r, it);
   });
   slot.appendChild(w);
 }
@@ -10410,6 +10460,7 @@ function neshCloseFoodOffers() {
   const ov = document.getElementById('fo-ov'); if (ov) ov.classList.remove('show');
   const h = document.getElementById('fn-home'), o = document.getElementById('fn-offers');
   if (h) h.classList.add('active'); if (o) o.classList.remove('active');
+  try { neshRenderLcStrip(window.__lcShops || null); } catch (e) {}   // home strip: Add / Added state follows what was added on the Offers screen
 }
 function neshSyncFoodNav() {
   const nav = document.getElementById('nesh-fnav'); if (!nav) return;
@@ -10448,8 +10499,9 @@ function neshFillFoodOffers() {
         + '<div class="fo-info"><p class="fo-name">' + escapeHtml(o.it.name) + '</p>'
         + '<p class="fo-price">₹' + money(o.it.price) + '<s>₹' + money(o.it.offerMrp) + '</s></p>'
         + '<p class="fo-shop">' + escapeHtml(o.r.name) + '</p>'
-        + '<p class="fo-lc-t">⏱ <span class="lc-cd" data-end="' + l.endsAt + '">' + neshLcFmt(l.endsAt - (Date.now() + (Number(window.__neshSrvOff) || 0))) + '</span></p></div>';
+        + '<p class="fo-lc-t">⏱ <span class="lc-cd" data-end="' + l.endsAt + '">' + neshLcFmt(l.endsAt - (Date.now() + (Number(window.__neshSrvOff) || 0))) + '</span></p><div class="fo-slot"></div></div>';
       c.addEventListener('click', () => { neshCloseFoodOffers(); neshLcOpenShop(o.r); });
+      { const slot = c.querySelector('.fo-slot'); slot.addEventListener('click', e => e.stopPropagation()); slot._lc = { r: o.r, it: o.it }; neshLcRowSlot(slot, o.r, o.it); }
       grid.appendChild(c);
     });
     if (cards.length) { const h2 = document.createElement('div'); h2.className = 'fo-sec'; h2.innerHTML = '<b>🏷️ ഓഫറുകൾ</b>'; grid.appendChild(h2); }
@@ -17045,6 +17097,7 @@ document.addEventListener('click', function (e) {
 
 function neshQMatch(text, q) { if (!q) return true; const t = String(text || '').toLowerCase(); return q.split(' ').every(w => t.includes(w)); }   // every typed word must appear (any order)
 function renderRestaurantList() {
+  try { if (window.__neshSrchSync) window.__neshSrchSync(); } catch (e) {}
   const q = searchInput.value.toLowerCase().trim().replace(/\s+/g, ' ');
   // No category picked and the shop list isn't on screen (e.g. the category picker is showing while shop data
   // updates in the background): nothing to draw — skip the work and don't touch state.category.
@@ -17097,7 +17150,7 @@ function renderRestaurantList() {
   // separately below (see renderProductResults) as photo cards the
   // customer can tap straight into.
   const searchFiltered = categoryFiltered.filter(r =>
-    neshQMatch(r.name + ' ' + r.cuisine + (state.category === 'online_shop' ? ' ' + (r.opCategory || '') : ''), q));
+    neshQMatch(r.name + ' ' + r.cuisine + ' ' + (r.opCategory || ''), q));   // shop name, cuisine and shop type (Cafe / Restaurant …)
 
   // Once the customer has picked a location, only show restaurants whose
   // delivery zone covers that point. Restaurants that haven't drawn a zone
@@ -17427,7 +17480,43 @@ function buildFoodItemStrip(rows) {
   wrap.appendChild(row);
   return wrap;
 }
-{ let _srT = 0; searchInput.addEventListener('input', () => { clearTimeout(_srT); _srT = setTimeout(renderRestaurantList, 140); }); }
+{ let _srT = 0; searchInput.addEventListener('input', () => { clearTimeout(_srT); window.__neshSrchT = _srT = setTimeout(renderRestaurantList, 140); }); }
+// ✕ in the search box: clears the search and puts the list back exactly as it was, at the same scroll spot where the person started searching.
+(function () {
+  const btn = document.getElementById('search-clear');
+  if (!btn) return;
+  let savedY = null;
+  const sync = () => { btn.style.display = searchInput.value ? 'flex' : 'none'; };
+  window.__neshSrchSync = sync;
+  const y0 = () => window.scrollY || document.documentElement.scrollTop || 0;
+  searchInput.addEventListener('focus', () => { if (!searchInput.value) savedY = y0(); });   // remember the spot BEFORE any typing changes the list
+  searchInput.addEventListener('input', () => { if (savedY == null && searchInput.value) savedY = y0(); sync(); if (!searchInput.value) savedY = null; });
+  btn.addEventListener('click', ev => {
+    ev.preventDefault();
+    const y = savedY; savedY = null;
+    clearTimeout(window.__neshSrchT);
+    searchInput.value = '';
+    sync();
+    renderRestaurantList();
+    // Instant jump back to the spot (no animation, no visible scrolling). The keyboard is closed AFTER the jump, and for the
+    // ~0.4 s the keyboard takes to close the spot is held in place frame by frame, so nothing slides.
+    const target = y > 0 ? y : 0;
+    const de = document.documentElement, prevB = de.style.scrollBehavior;
+    de.style.scrollBehavior = 'auto';
+    const jump = () => { if ((window.scrollY || de.scrollTop || 0) !== target) window.scrollTo({ top: target, left: 0, behavior: 'instant' }); };
+    jump();
+    try { searchInput.blur(); } catch (e) {}
+    jump();
+    let touched = false;
+    const stop = () => { touched = true; };
+    window.addEventListener('touchstart', stop, { once: true, passive: true });
+    window.addEventListener('wheel', stop, { once: true, passive: true });
+    const t0 = performance.now();
+    const hold = () => { if (touched) { de.style.scrollBehavior = prevB; return; } jump(); if (performance.now() - t0 < 450) requestAnimationFrame(hold); else de.style.scrollBehavior = prevB; };
+    requestAnimationFrame(hold);
+  });
+  sync();
+})();
 try { window.matchMedia('(min-width:1000px)').addEventListener('change', () => { try { if (state.category === 'online_shop') renderRestaurantList(); } catch (e) {} }); } catch (e) {}
 
 const productResultsWrap = document.getElementById('product-results-wrap');
@@ -17503,6 +17592,23 @@ function renderProductResults(q, categoryFiltered) {
       if (neshTrQuickOk(it)) neshTrRenderQty(slot, r, it);
       else slot.innerHTML = '<span class="tr-cta" style="display:block;text-align:center;font-weight:700;font-size:12.5px;">Choose options ›</span>';   // weight / size items are picked on their own page
       card.appendChild(slot);
+    }
+    // Search result "Add": adds the item to the cart AND opens that shop's menu (at the top, no scrolling to the item).
+    if (!pvItemsOnly && !it.soldOut && !it.outOfStock && it.available !== false) {
+      const addBtn = document.createElement('button');
+      addBtn.type = 'button';
+      addBtn.className = 'tr-add';
+      addBtn.style.cssText = 'display:block;width:100%;margin-top:8px;';
+      addBtn.textContent = 'Add +';
+      addBtn.addEventListener('click', ev => {
+        ev.stopPropagation();
+        if (window.__neshAddBusy) return;   // ignore double taps (would add the item twice)
+        window.__neshAddBusy = true;
+        setTimeout(() => { window.__neshAddBusy = false; }, 900);
+        const go = () => { try { openRestaurant(r.id, { addItemId: it.id }); } catch (e) { console.error(e); } };
+        if (typeof requireLocationThen === 'function') requireLocationThen(go); else go();
+      });
+      card.appendChild(addBtn);
     }
     card.addEventListener('click', () => {
       openRestaurant(r.id, { defer: true });
@@ -17750,11 +17856,13 @@ function openRestaurant(id, opts) {
   // Remember where the shop list was scrolled, so Back returns to the same spot (not the top).
   try {
     const _a = document.querySelector('.screen.active');
-    window._neshHomeScroll = (_a && _a.id === 'screen-home') ? { y: window.scrollY || document.documentElement.scrollTop || 0, cat: state.category, sig: neshHomeSig() } : null;
+    window._neshHomeScroll = (_a && _a.id === 'screen-home') ? { y: window.scrollY || document.documentElement.scrollTop || 0, cat: state.category, sig: null } : null;
+    { const _hsObj = window._neshHomeScroll; if (_hsObj) setTimeout(() => { try { if (window._neshHomeScroll === _hsObj && !_hsObj.sig) _hsObj.sig = neshHomeSig(); } catch (e) {} }, 400); }   // signature (loops over every shop) computed after the shop has opened, not during the tap
   } catch (e) { window._neshHomeScroll = null; }
+  window.__neshPin = null;
   state.selectedRestaurant = RESTAURANTS.find(r => r.id === id);
   state.pravasi = isPravasiShop(state.selectedRestaurant);
-  try { neshPrefetchDelivery(state.selectedRestaurant, state.customerPos); } catch (e) {}   // delivery distance starts calculating the moment the shop opens
+  { const _pfR = state.selectedRestaurant, _pfP = state.customerPos; setTimeout(() => { try { neshPrefetchDelivery(_pfR, _pfP); } catch (e) {} }, 350); }   // delivery distance calculated just after the shop has opened (never delays the tap)
   state.cart = {};
   state.cartGrams = {};
   state.cartSizes = {};
@@ -17764,6 +17872,16 @@ function openRestaurant(id, opts) {
   // different shop's checkout (or a completed order) and shouldn't carry over.
   state.discountReveal = null;
   menuSearchInput.value = '';
+  if (opts && opts.addItemId != null && state.selectedRestaurant) {   // "Add" from Home search: put 1 in the cart + show it first, in the one and only render below
+    const _ai = (state.selectedRestaurant.items || []).find(x => x.id === opts.addItemId);
+    if (_ai) {
+      if (isWeightUnit(_ai.unit)) setSelectedGrams(_ai.id, getSelectedGrams(_ai));
+      if (hasSizes(_ai)) setSelectedSize(_ai.id, getSelectedSize(_ai));   // default (first) portion/size
+      state.cart[_ai.id] = (Number(state.cart[_ai.id]) || 0) + 1;
+      window.__neshPin = { shopId: id, itemId: _ai.id };
+    }
+  }
+  if (opts && opts.pinItemId != null && state.selectedRestaurant) window.__neshPin = { shopId: id, itemId: opts.pinItemId };   // tapped dish: its category + the dish go first, no scrolling
   if (opts && opts.noRender) return;   // caller opens the item page straight away: the shop menu is built only if the person goes there
   if (opts && opts.defer) {   // INSTANT TAP: open the shop screen now, build its menu on the next frame
     neshPaintFirst('menu', () => { renderMenu(); persistScreen('menu', { restaurantId: id, cart: state.cart }); });
@@ -17772,22 +17890,13 @@ function openRestaurant(id, opts) {
   renderMenu();
   showScreen('menu');
   persistScreen('menu', { restaurantId: id, cart: state.cart });
+  if (opts && opts.addItemId != null) { try { persistCart(); } catch (e) {} try { updateCartBar(); } catch (e) {} }
 }
 // Home food tile -> open the shop's menu, scroll to the tapped item and flash it
 // (no single-item full view).
 function openRestaurantAtItem(restId, itemId) {
-  openRestaurant(restId, { defer: true });
-  if (!state.selectedRestaurant || state.selectedRestaurant.id !== restId) return; // shop was blocked (area/delivery)
-  let _tries = 0;
-  const _find = () => {
-    const card = document.querySelector('#screen-menu .item-card2[data-item-id="' + String(itemId).replace(/"/g, '\\"') + '"]');
-    if (!card) { if (_tries++ < 25) setTimeout(_find, 80); return; }
-    card.scrollIntoView({ behavior: 'smooth', block: 'center' });
-    card.style.transition = 'box-shadow .3s, background .3s';
-    card.style.boxShadow = '0 0 0 3px var(--marigold-dark)';
-    setTimeout(() => { card.style.boxShadow = ''; }, 1800);
-  };
-  setTimeout(_find, 120);
+  // No scroll-to-item: the shop opens with the dish's category on top and the dish first inside it (instant, nothing to scroll).
+  openRestaurant(restId, { defer: true, pinItemId: itemId });
 }
 // Used by the home posters: tap a poster -> open the shop the operator picked for it.
 window.neshOpenShop = function (id) {
@@ -18164,6 +18273,7 @@ function neshMenuVerify(gen, expected) {
 
 function renderMenu() {
   const r = state.selectedRestaurant;
+  window.__neshMenuRid = r && r.id;   // which shop the menu DOM on screen belongs to
   try { if (r && neshAbroadActive()) neshAbSetZone(r.id === 'NESH_STORE' || !isPravasiShop(r)); } catch (e) {}
   try { document.getElementById('screen-menu').dataset.store = (r && r.id === 'NESH_STORE') ? '1' : '0'; } catch (e) {}
   menuRestName.innerHTML = escapeHtml(r.name) + (r.verified && window.NESH_TICK_HTML ? window.NESH_TICK_HTML : '');
@@ -18223,11 +18333,23 @@ function renderMenu() {
   const secCats = neshVisibleCategories(r);
   const secMode = secCats.length > 0 && !activeCat && !query && !mpOn && items.length > 0;
   let entries;
+  // Item just added from the Home search results: ITS category goes to the very top (shown once, not repeated further down),
+  // with that item first inside it. Every other category keeps the normal order. Only happens right after such an Add.
+  let pinIt = null, pinCat = null;
+  try {
+    const pin = window.__neshPin;
+    if (pin && r && pin.shopId === r.id && !query && !mpOn && !activeCat) {
+      pinIt = items.find(x => x.id === pin.itemId) || null;
+      if (pinIt && secMode) pinCat = secCats.find(c => c.has(pinIt)) || null;
+    }
+  } catch (e) { pinIt = null; pinCat = null; }
+  const catsOrdered = pinCat ? [pinCat].concat(secCats.filter(c => c !== pinCat)) : secCats;
   if (secMode) {
     entries = [];
     const used = new Set();   // an item shows once, under the first category that has it
-    secCats.forEach(c => {
-      const g = items.filter(it => !used.has(it) && c.has(it));
+    catsOrdered.forEach(c => {
+      let g = items.filter(it => !used.has(it) && c.has(it));
+      if (pinIt && g.indexOf(pinIt) > 0) g = [pinIt].concat(g.filter(x => x !== pinIt));
       if (!g.length) return;
       g.forEach(it => used.add(it));
       entries.push({ head: { id: c.id, name: c.name, n: g.length } });
@@ -18239,6 +18361,7 @@ function renderMenu() {
       rest.forEach(it => entries.push({ it }));
     }
   } else entries = items.map(it => ({ it }));
+  if (pinIt && !pinCat) { entries = entries.filter(e => e.it !== pinIt); entries.unshift({ it: pinIt }); }   // no category (or flat list): item alone goes first
   window.__neshSecActive = secMode;
   window.__neshSpyCur = undefined;
   itemListLabel.textContent = (query || mpOn)
@@ -18330,7 +18453,7 @@ function renderMenu() {
     itemListEl.appendChild(frag);
     if (!noFill) neshFillOrphans(to >= entries.length);
   };
-  const FIRST_N = 14, BATCH_N = 20;
+  const FIRST_N = 20, BATCH_N = 20;   // first paint covers 2+ phone screens (opens instantly, no freeze); the rest is built in tiny slices right away, so it is all there within a moment
   let pos = Math.min(FIRST_N, entries.length);
   addBatch(0, FIRST_N);
   if (entries.length <= FIRST_N) neshMenuVerify(menuGen, entries.filter(x => x.it).length);
@@ -18347,7 +18470,7 @@ function renderMenu() {
       neshFillOrphans(pos >= entries.length);
       if (pos < entries.length) requestAnimationFrame(step); else { try { neshSecSpy(); } catch (e) {} neshMenuVerify(menuGen, entries.filter(x => x.it).length); }
     };
-    setTimeout(() => requestAnimationFrame(step), 80);   // let the open animation / first paint finish before building the rest
+    requestAnimationFrame(() => requestAnimationFrame(step));   // start on the very next frame after first paint; each slice is ~6 ms so scrolling stays smooth
   }
   try { neshSecSpy(); } catch (e) {}
   updateCartBar();
@@ -18669,8 +18792,24 @@ itemDetailWeightInput.addEventListener('input', () => {
   updateCartBar();
 });
 document.getElementById('item-detail-back-btn').addEventListener('click', () => {
-  if (!state.itemFromHome) renderMenu(); // pick up any weight/price change made on this screen (not needed when going straight back to the home list)
   const _is = window._neshItemScroll; window._neshItemScroll = null;
+  if (!state.itemFromHome) {
+    // Back to the shop menu at the exact spot. The menu list is still on screen (just hidden), so normally we only refresh this
+    // one item's Add / qty button — no rebuild, no jump. If a full rebuild is needed (weight / size item, other shop, card not
+    // built yet) we build EVERYTHING at once before restoring the scroll; the old code rebuilt only the first ~14 cards and the
+    // rest later, so the page was too short to scroll back to the spot and landed at the top.
+    let fast = false;
+    try {
+      const r0 = state.selectedRestaurant, id0 = state.selectedItem;
+      const it0 = r0 && (r0.items || []).find(i => i.id === id0);
+      const card0 = it0 && itemListEl.querySelector('.item-card2[data-item-id="' + String(id0).replace(/"/g, '\\"') + '"]');
+      if (it0 && card0 && window.__neshMenuRid === r0.id && !isWeightUnit(it0.unit) && !hasSizes(it0)) {
+        const slot0 = card0.querySelector('.qty-slot');
+        if (slot0) { renderQtyControl(slot0, it0.id, Number(state.cart[it0.id]) || 0); fast = true; }
+      }
+    } catch (e) { fast = false; }
+    if (!fast) { renderMenu(); try { if (window.__neshMenuFlush) window.__neshMenuFlush(); } catch (e) {} }
+  }
   if (state.itemFromHome) {
     state.itemFromHome = false;
     { const _k = window._neshHomeScroll; const _keep = !!(_k && _k.sig && _k.cat === state.category && _k.sig === neshHomeSig() && restListEl && restListEl.children.length); if (!_keep) renderHome(); }
