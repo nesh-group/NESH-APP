@@ -4,6 +4,18 @@
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
 <title>NESH — Order</title>
+<meta name="robots" content="noindex, nofollow" />
+<meta name="description" content="NESH shop order page." />
+<script>
+/* No shop link (?id= / ?shop=) = not a real order link: send the visitor to the NESH app site. Pages WITH a shop id are not touched. */
+try {
+  var _q = new URLSearchParams(location.search);
+  var _p = location.pathname;
+  if (!_q.get("id") && !_q.get("shop") && _p !== "/" && !/\/index\.html$/.test(_p)) {
+    location.replace("https://neshapp.in/");
+  }
+} catch (e) {}
+</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
