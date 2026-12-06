@@ -10460,7 +10460,11 @@ function neshCloseFoodOffers() {
   const ov = document.getElementById('fo-ov'); if (ov) ov.classList.remove('show');
   const h = document.getElementById('fn-home'), o = document.getElementById('fn-offers');
   if (h) h.classList.add('active'); if (o) o.classList.remove('active');
-  try { neshRenderLcStrip(window.__lcShops || null); } catch (e) {}   // home strip: Add / Added state follows what was added on the Offers screen
+}
+// Home strip: Add / Added state follows what was added on the Offers screen. Only called from the Home tab / Back, never from neshSyncFoodNav (that would loop).
+function neshLcStripRefresh() {
+  if (window.__lcStripBusy) return; window.__lcStripBusy = true;
+  try { neshRenderLcStrip(window.__lcShops || null); } catch (e) {} finally { window.__lcStripBusy = false; }
 }
 function neshSyncFoodNav() {
   const nav = document.getElementById('nesh-fnav'); if (!nav) return;
@@ -10512,7 +10516,7 @@ function neshFillFoodOffers() {
     grid.appendChild(c);
   });
 }
-document.getElementById('fn-home').addEventListener('click', () => { neshCloseFoodOffers(); window.scrollTo(0, 0); });
+document.getElementById('fn-home').addEventListener('click', () => { neshCloseFoodOffers(); neshLcStripRefresh(); window.scrollTo(0, 0); });
 document.getElementById('fn-offers').addEventListener('click', () => {
   neshFillFoodOffers();
   document.getElementById('fo-ov').classList.add('show');
@@ -14507,7 +14511,7 @@ function neshHandleBack() {
   }
   if (neshIsShown('scratch-modal-overlay')) { closeScratchModal(); return 'stay'; }
   { const rf = document.getElementById('rf-ov'); if (rf && rf.classList.contains('show')) { neshCloseReferralSheet(); return 'stay'; } }   // Refer & Earn page: back = close
-  { const fo = document.getElementById('fo-ov'); if (fo && fo.classList.contains('show')) { neshCloseFoodOffers(); return 'stay'; } }   // Offers tab: back = Home tab
+  { const fo = document.getElementById('fo-ov'); if (fo && fo.classList.contains('show')) { neshCloseFoodOffers(); neshLcStripRefresh(); return 'stay'; } }   // Offers tab: back = Home tab
   if (neshIsShown('info-modal-overlay')) {
     // Confirm popups have a Cancel button — back must press CANCEL (never
     // the destructive "Yes"). Plain info popups only have OK.
