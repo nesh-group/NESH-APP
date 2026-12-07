@@ -353,7 +353,8 @@ html[data-theme="dark"] .ff-price-head{ color:#E7E0CD; }
 <title>NESH Taxi and Delivery Services</title>
 <meta name="description" content="NESH Taxi and Delivery Services - Fastest delivery in your area. Book taxis, order groceries and food online with NESH." />
 <link rel="manifest" href="manifest.json" />
-<meta name="theme-color" content="#F2B705" />
+<meta name="theme-color" media="(prefers-color-scheme: dark)" content="#F2B705" />
+<meta name="theme-color" media="(prefers-color-scheme: light)" content="#F2B705" />
 <meta name="mobile-web-app-capable" content="yes" />
 <meta name="apple-mobile-web-app-capable" content="yes" />
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
@@ -4889,6 +4890,21 @@ html:not([data-theme="dark"]) #screen-menu[data-store="1"] #menu-body.rail-mode 
 #login-otp-wrap #login-otp:placeholder-shown{font-size:16px;font-weight:600;letter-spacing:.04em;text-indent:0;color:#A08A4A}
 #login-otp-wrap #login-otp::placeholder{color:#A08A4A;opacity:1}
 </style>
+<style id="ios-a2hs-css">
+#ios-a2hs{position:relative;width:100%;max-width:420px;margin:22px 0 4px;padding:14px 16px 12px;border-radius:18px;background:#FFF8E1;border:1.5px solid #F2B705;text-align:left;color:#2B2410;box-shadow:0 6px 18px rgba(242,183,5,.25)}
+#ios-a2hs[hidden]{display:none}
+#ios-a2hs [hidden]{display:none!important}
+#ios-a2hs-x{position:absolute;top:4px;right:10px;border:0;background:none;font-size:24px;line-height:1;color:#7A6A3A;cursor:pointer;padding:4px}
+#ios-a2hs .a2hs-head{display:flex;gap:12px;align-items:center;padding-right:18px}
+#ios-a2hs .a2hs-head img{border-radius:10px;flex:none}
+#ios-a2hs .a2hs-head b{display:block;font-size:15px}
+#ios-a2hs .a2hs-head small{display:block;font-size:12px;color:#6B5C2E;margin-top:2px;line-height:1.35}
+#ios-a2hs ol{margin:10px 0 0;padding-left:20px;font-size:13.5px;line-height:1.7}
+#ios-a2hs .a2hs-share{display:inline-flex;align-items:center;gap:3px;background:#fff;border:1px solid #E5D6A0;border-radius:8px;padding:0 6px;font-weight:600;color:#0A74FF}
+html[data-theme="dark"] #ios-a2hs{background:#2A2519;border-color:#8A6A00;color:#F3EDDA}
+html[data-theme="dark"] #ios-a2hs .a2hs-head small{color:#B9AE88}
+html[data-theme="dark"] #ios-a2hs .a2hs-share{background:#16130C;border-color:#443C28}
+</style>
 </head>
 <body>
 <div id="nesh-splash" class="show" aria-live="polite">
@@ -6053,6 +6069,28 @@ html:not([data-theme="dark"]) #screen-menu[data-store="1"] #menu-body.rail-mode 
       <div class="chit ticket">
         <p class="ticket-label">KITCHEN ORDER TICKET</p>
         <p class="ticket-num" id="confirm-order-num"></p>
+      </div>
+      <div id="ios-a2hs" hidden>
+        <button type="button" id="ios-a2hs-x" aria-label="Close">&times;</button>
+        <div class="a2hs-head">
+          <img src="icon-192.png" alt="" width="44" height="44">
+          <div>
+            <b data-l="en">Add NESH to your Home Screen</b>
+            <b data-l="ml" hidden>NESH ഹോം സ്ക്രീനിൽ ചേർക്കൂ</b>
+            <small data-l="en">Open it like an app &mdash; one tap, track orders &amp; get updates.</small>
+            <small data-l="ml" hidden>ഒരു ആപ്പ് പോലെ ഒറ്റ ടാപ്പിൽ തുറക്കാം &mdash; ഓർഡർ ട്രാക്ക് ചെയ്യാം, അറിയിപ്പുകൾ ലഭിക്കും.</small>
+          </div>
+        </div>
+        <ol data-l="en">
+          <li>Tap the <span class="a2hs-share"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="M8 7l4-4 4 4"/><path d="M5 11v8a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-8"/></svg> Share</span> button in Safari</li>
+          <li>Scroll and tap <b>Add to Home Screen</b></li>
+          <li>Tap <b>Add</b></li>
+        </ol>
+        <ol data-l="ml" hidden>
+          <li>Safari-യിലെ <span class="a2hs-share"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="M8 7l4-4 4 4"/><path d="M5 11v8a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-8"/></svg> Share</span> ബട്ടൺ ടാപ്പ് ചെയ്യൂ</li>
+          <li>താഴേക്ക് സ്ക്രോൾ ചെയ്ത് <b>Add to Home Screen</b> ടാപ്പ് ചെയ്യൂ</li>
+          <li>വലതുവശത്തെ <b>Add</b> ടാപ്പ് ചെയ്യൂ</li>
+        </ol>
       </div>
       <div class="confirm-btn-wrap stack">
         <button class="btn-primary" id="confirm-track-btn" style="background:var(--leaf); color:var(--cloud);">🛵 Track your Order</button>
@@ -9481,7 +9519,9 @@ function neshLcSetQty(r, it, n) {   // same per-shop saved carts as the menu: ca
     try { neshRestoreSavedCart(r.id); } catch (e) {}
     state.discountReveal = null;
   }
+  const _old = Number(state.cart[it.id]) || 0;
   if (n <= 0) delete state.cart[it.id]; else state.cart[it.id] = n;
+  if (n > _old) { try { neshHaptic(); } catch (e) {} }   // buzz only on add
   persistCart();
 }
 function neshLcOtherShop(r) {   // another shop that already has live Last Call pieces in its saved cart
@@ -10341,7 +10381,9 @@ function neshTrSetQty(r, it, n) {
     try { neshRestoreSavedCart(r.id); } catch (e) {}
     state.discountReveal = null;
   }
+  const _old = Number(state.cart[it.id]) || 0;
   if (n <= 0) delete state.cart[it.id]; else state.cart[it.id] = n;
+  if (n > _old) { try { neshHaptic(); } catch (e) {} }   // buzz only on add
   persistCart();   // saves this shop's cart + refreshes the cart chip
 }
 function neshTrRenderQty(slot, r, it) {
@@ -17882,6 +17924,7 @@ function openRestaurant(id, opts) {
       if (isWeightUnit(_ai.unit)) setSelectedGrams(_ai.id, getSelectedGrams(_ai));
       if (hasSizes(_ai)) setSelectedSize(_ai.id, getSelectedSize(_ai));   // default (first) portion/size
       state.cart[_ai.id] = (Number(state.cart[_ai.id]) || 0) + 1;
+      try { neshHaptic(); } catch (e) {}   // buzz: item added from Home search
       window.__neshPin = { shopId: id, itemId: _ai.id };
     }
   }
@@ -18750,6 +18793,7 @@ function changeQty(itemId, delta, size) {
     if (_it && hasSizes(_it) && !isWeightUnit(_it.unit)) next = neshAdjustPortion(_it, delta, size); }
   if (next === 0) delete state.cart[itemId];
   else state.cart[itemId] = next;
+  if (delta > 0 && next > current) { try { neshHaptic(); } catch (e) {} }   // buzz only when an item is really added to the cart
   // Instant: only swap this item's Add / − qty + control and refresh the cart bar. Re-rendering the whole
   // menu on every tap (all cards + photos rebuilt) was what made Add feel slow.
   const card = itemListEl.querySelector('.item-card2[data-item-id="' + (window.CSS && CSS.escape ? CSS.escape(String(itemId)) : String(itemId)) + '"]')
@@ -28939,7 +28983,7 @@ body.has-fnav.fn-kb #screen-home{ padding-bottom:20px !important; }
   try {
     var C = window.Capacitor, NB = C && C.Plugins && C.Plugins.NeshBars;
     var native = !!(C && C.isNativePlatform && C.isNativePlatform() && NB);
-    var meta = document.querySelector('meta[name="theme-color"]');
+    var metas = document.querySelectorAll('meta[name="theme-color"]'), meta = metas[0];
     var last = '', busy = false;
     function parse(c) {
       var m = /rgba?\(\s*(\d+)[,\s]+(\d+)[,\s]+(\d+)(?:[,\s\/]+([\d.]+))?\s*\)/.exec(c || '');
@@ -29009,12 +29053,12 @@ body.has-fnav.fn-kb #screen-home{ padding-bottom:20px !important; }
       try {
         if (document.hidden) return;
         var sp = window.neshSplash, c = null;
-        if (sp && sp.isActive && sp.isActive()) c = splashColor();   // splash showing: match the top of the splash gradient
+        if (sp && sp.isActive && sp.isActive()) c = native ? splashColor() : { r: 242, g: 183, b: 5, a: 1 };   // browser: never the dark-gold splash colour, always brand yellow   // splash showing: match the top of the splash gradient
         else c = menuColor() || homeColor() || topColor();
         if (!c) return;
         var hex = '#' + [c.r, c.g, c.b].map(function (v) { return ('0' + v.toString(16)).slice(-2); }).join('');
         if (hex === last) return; last = hex;
-        if (meta) meta.setAttribute('content', hex);
+        for (var mi = 0; mi < metas.length; mi++) metas[mi].setAttribute('content', hex);
         if (native) { try { NB.setColor({ color: hex }); } catch (e) {} }
       } catch (e) {}
     }
@@ -30911,5 +30955,32 @@ html.nx-weak .nxs-rig,html.nx-weak .nxs-ly{animation:none}
   window.addEventListener('pageshow',check);window.addEventListener('focus',check);
   check();
 }catch(e){}})();</script>
+<script id="ios-a2hs-js">
+/* iPhone/iPad Safari: after an order is placed, suggest "Add to Home Screen" (iOS has no automatic install prompt,
+   so we show the 3 steps). Hidden when already installed / inside the app / closed (comes back after 14 days). */
+(function () {
+  try {
+    var ua = navigator.userAgent || '';
+    var ios = /iphone|ipad|ipod/i.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+    var standalone = navigator.standalone === true || (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches);
+    var box = document.getElementById('ios-a2hs'), scr = document.getElementById('screen-placed');
+    if (!ios || standalone || window.Capacitor || !box || !scr) return;
+    function snoozed() { try { return Date.now() < (parseInt(localStorage.getItem('nesh_a2hs_until') || '0', 10) || 0); } catch (e) { return false; } }
+    function lang() { try { return localStorage.getItem('nesh_lang') === 'ml' ? 'ml' : 'en'; } catch (e) { return 'en'; } }
+    function refresh() {
+      if (!scr.classList.contains('active') || snoozed()) { box.hidden = true; return; }
+      var l = lang();
+      box.querySelectorAll('[data-l]').forEach(function (n) { n.hidden = n.getAttribute('data-l') !== l; });
+      box.hidden = false;
+    }
+    document.getElementById('ios-a2hs-x').addEventListener('click', function () {
+      box.hidden = true;
+      try { localStorage.setItem('nesh_a2hs_until', String(Date.now() + 14 * 864e5)); } catch (e) {}
+    });
+    new MutationObserver(refresh).observe(scr, { attributes: true, attributeFilter: ['class'] });
+    refresh();
+  } catch (e) {}
+})();
+</script>
 </body>
 </html>
