@@ -242,15 +242,7 @@ jobs:
             }, { passive: true, capture: true });
             ['pointercancel', 'scroll'].forEach(function (n) { document.addEventListener(n, function () { if (t0) clear(); }, { passive: true, capture: true }); });
           })();
-          // Light tap vibration (native feel) on Add / primary buttons. Does nothing if the plugin is missing.
-          document.addEventListener('click', function (e) {
-            try {
-              var t = e.target && e.target.closest && e.target.closest('.add-btn,.btn-primary,#pay-confirm-btn');
-              if (!t || t.disabled) return;
-              var H = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.Haptics;
-              if (H && H.impact) H.impact({ style: 'LIGHT' });
-            } catch (x) {}
-          }, true);
+          // (tap vibration now comes from index.html neshHaptic(), only when an item is really added to the cart)
           </script>
           """.replace("\n          ", "\n")
           assert "</head>" in h, "no </head> found"
