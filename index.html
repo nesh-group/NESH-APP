@@ -31400,7 +31400,26 @@ body:has(#order-summary-overlay.show) #nv-fab,body:has(#order-summary-overlay.ac
     var STT_URL = 'https://nesh-stt.neshgroup1.workers.dev';   // Cloudflare worker: see stt-worker.js
     var isNat = false; try { isNat = !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform()); } catch (e) {}
     var CANREC = !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia && window.MediaRecorder);
-    var REC_MODE = CANREC && (!SR || isNat);
+    // Android app: the phone's own speech recogniser (free, no server). Needs the SpeechRecognition plugin in the native build;
+    // older app builds do not have it and keep using the recording + server path below.
+    var NS = null; try { NS = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.SpeechRecognition; } catch (e) {}
+    var NATSR = !!(isNat && NS && NS.start);
+    var natBase = '', natId = -1, natFails = 0, natLis = false;
+    var REC_MODE = !NATSR && CANREC && (!SR || isNat);
+    // Old app build (no speech plugin inside): voice cannot open the microphone there, so send the customer to Play Store to update.
+    var OLDNAT = isNat && !NATSR, updTimer = 0;
+    function openUpdate() {
+      var u = 'https://play.google.com/store/apps/details?id=com.neshgroup.nesh';
+      try { window.open(u, '_blank'); } catch (e) { try { location.href = u; } catch (x) {} }
+    }
+    var UPD_MSG = 'ഹായ്, ഞാൻ NESH ആണ്. എനിക്കൊരു ചെറിയ അപ്ഡേറ്റ് ഉണ്ട്. Play Store-ൽ പോയി അപ്ഡേറ്റ് ചെയ്താൽ മാത്രമേ എനിക്ക് സജീവമാകാൻ പറ്റൂ. ഞാൻ ഇപ്പോൾ നിങ്ങളെ അങ്ങോട്ട് കൊണ്ടുപോകാം.';
+    function needUpdate(now) {
+      clearTimeout(updTimer);
+      say.textContent = ''; hint.textContent = 'അപ്ഡേറ്റ് ചെയ്യാൻ NESH അമർത്തൂ';
+      if (now) { ttsSeq++; stopClip(); rep.textContent = UPD_MSG; openUpdate(); return; }   // tapped: go straight to Play Store
+      // straight on opening (no hello): the assistant says it in one server voice, then Play Store opens (also if the voice cannot be made)
+      speakReply(UPD_MSG, function () { updTimer = setTimeout(function () { if (ov.classList.contains('on')) openUpdate(); }, 400); });
+    }
     var R = { stream: null, mr: null, chunks: [], ctx: null, iv: 0, spoke: false, id: 0 };
     var SILENCE_MS = 1000, MAX_TALK_MS = 20000, NOSPEECH_MS = 60000;
     function rMime() { var c = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4', 'audio/ogg;codecs=opus']; for (var i = 0; i < c.length; i++) { try { if (MediaRecorder.isTypeSupported(c[i])) return c[i]; } catch (e) {} } return ''; }
@@ -31476,13 +31495,14 @@ body:has(#order-summary-overlay.show) #nv-fab,body:has(#order-summary-overlay.ac
       }).catch(function (e) {
         if (id !== turn) return;
         stopRec();
-        hint.textContent = 'DBG[rec] ' + (e && e.name) + ' | ' + (e && e.message) + ' | native=' + isNat;
+        hint.textContent = (e && /denied|notallowed|permission/i.test((e.name || '') + (e.message || ''))) ? 'മൈക്ക് അനുമതി നൽകൂ' : 'മൈക്ക് തുറക്കാൻ പറ്റിയില്ല, ഒന്നുകൂടി ശ്രമിക്കൂ';
       });
     }
     function stopRec() {
       listening = false; turn++; clearTimeout(quiet); mic.classList.remove('rec');
       try { if (rec) rec.abort(); } catch (e) {}
       try { rAbort(); } catch (e) {}
+      try { if (NATSR) { var sp = NS.stop(); if (sp && sp.catch) sp.catch(function () {}); } } catch (e) {}
     }
     function finish() {
       if (REC_MODE && R.mr) { rFinish(); return; }
@@ -31541,17 +31561,59 @@ body:has(#order-summary-overlay.show) #nv-fab,body:has(#order-summary-overlay.ac
       r.onerror = function (e) {
         if (id !== turn || (e.error !== 'not-allowed' && e.error !== 'service-not-allowed')) return;   // anything else: just keep listening
         stopRec();
-        hint.textContent = 'DBG[SR] ' + e.error + ' | native=' + isNat;
+        hint.textContent = e.error === 'not-allowed' ? 'മൈക്ക് അനുമതി നൽകൂ' : 'കേൾക്കാൻ പറ്റിയില്ല, ഒന്നുകൂടി ശ്രമിക്കൂ';
       };
       r.onend = function () { setTimeout(function () { if (id === turn && listening) run(id); }, 150); };
       try { r.start(); } catch (e) { stopRec(); }
     }
+    // Phone's own recogniser (Android app). It ends at every pause, so it is restarted until our own timer says "done".
+    function natAddListeners() {
+      if (natLis) return; natLis = true;
+      try {
+        NS.addListener('partialResults', function (d) {
+          if (natId !== turn || !listening) return;
+          var s = ((d && d.matches && d.matches[0]) || '').trim();
+          if (!s) return;
+          natFails = 0;
+          var next = (natBase + ' ' + s).trim();
+          if (next && next !== heard) { heard = next; say.textContent = next; arm(PAUSE_MS); }
+        });
+        NS.addListener('listeningState', function (d) {
+          if (d && d.status === 'stopped' && natId === turn && listening) { var id = natId; setTimeout(function () { if (id === turn && listening) natStart(id); }, 200); }
+        });
+      } catch (e) {}
+    }
+    function natStart(id) {
+      natId = id; natBase = heard;
+      var p;
+      try { p = NS.start({ language: 'ml-IN', maxResults: 1, partialResults: true, popup: false }); } catch (e) { p = Promise.reject(e); }
+      if (p && p.catch) p.catch(function (e) {
+        if (id !== turn || !listening) return;
+        var m = String((e && (e.message || e.errorMessage)) || e || '');
+        if (/permission|denied|not.?allowed|insufficient/i.test(m)) { stopRec(); hint.textContent = 'മൈക്ക് അനുമതി നൽകൂ'; return; }
+        if (++natFails > 5) { stopRec(); hint.textContent = 'കേൾക്കാൻ പറ്റിയില്ല, ഒന്നുകൂടി ശ്രമിക്കൂ'; return; }
+        setTimeout(function () { if (id === turn && listening) natStart(id); }, 400);   // no match / timeout: keep listening
+      });
+    }
+    function natRun(id) {
+      natAddListeners(); natFails = 0;
+      var chk = NS.checkPermissions ? NS.checkPermissions() : Promise.resolve({ speechRecognition: 'granted' });
+      chk.then(function (p) { return (p && p.speechRecognition === 'granted') ? p : NS.requestPermissions(); })
+        .then(function (p) {
+          if (id !== turn || !listening) return;
+          if (p && p.speechRecognition && p.speechRecognition !== 'granted') { stopRec(); hint.textContent = 'മൈക്ക് അനുമതി നൽകൂ'; return; }
+          natStart(id);
+        })
+        .catch(function () { if (id === turn && listening) { stopRec(); hint.textContent = 'കേൾക്കാൻ പറ്റിയില്ല, ഒന്നുകൂടി ശ്രമിക്കൂ'; } });
+    }
     function startRec(keep) {
-      if (!SR && !CANREC) { hint.textContent = 'ഈ ഫോണിൽ വോയിസ് ലഭ്യമല്ല, ടൈപ്പ് ചെയ്യൂ'; return; }
+      if (OLDNAT) { needUpdate(false); return; }
+      if (!SR && !CANREC && !NATSR) { hint.textContent = 'ഈ ഫോണിൽ വോയിസ് ലഭ്യമല്ല, ടൈപ്പ് ചെയ്യൂ'; return; }
       try { window.speechSynthesis && window.speechSynthesis.cancel(); } catch (e) {}
       stopRec(); ttsSeq++; stopClip();
       heard = ''; listening = true; mic.classList.add('rec');
       hint.textContent = 'കേൾക്കുന്നു… സംസാരിക്കൂ'; if (keep !== true) { say.textContent = ''; rep.textContent = ''; listBox().textContent = ''; }
+      if (NATSR) { arm(NOTHING_MS); natRun(turn); return; }
       if (REC_MODE) { recRun(turn); return; }
       arm(NOTHING_MS);
       run(turn);
@@ -31568,11 +31630,11 @@ body:has(#order-summary-overlay.show) #nv-fab,body:has(#order-summary-overlay.ac
     sheet.appendChild(bar);
     sheet.insertBefore($('nv-row'), bar);
     kb.onclick = function () { if (sheet.classList.toggle('typing')) { stopRec(); inp.focus(); } };
-    pill.onclick = function () { if (!listening) startRec(); else if (heard || R.mr) finish(); };
+    pill.onclick = function () { if (OLDNAT) { needUpdate(true); return; } if (!listening) startRec(); else if (heard || R.mr) finish(); };
     document.addEventListener('visibilitychange', function () { if (document.hidden && ov.classList.contains('on')) close(); });
-    mic.addEventListener('click', function () { if (listening) { if (heard || R.mr) finish(); else { stopRec(); stopClip(); } } else { startRec(); } });
-    fab.addEventListener('click', function () { ov.classList.add('on'); $('nv-sheet').classList.remove('typing'); say.textContent = ''; greet(); });
-    function close() { ttsSeq++; stopRec(); stopClip(); try { window.speechSynthesis && window.speechSynthesis.cancel(); } catch (e) {} ov.classList.remove('on'); }
+    mic.addEventListener('click', function () { if (OLDNAT) { needUpdate(true); return; } if (listening) { if (heard || R.mr) finish(); else { stopRec(); stopClip(); } } else { startRec(); } });
+    fab.addEventListener('click', function () { ov.classList.add('on'); $('nv-sheet').classList.remove('typing'); say.textContent = ''; if (OLDNAT) needUpdate(false); else greet(); });
+    function close() { clearTimeout(updTimer); ttsSeq++; stopRec(); stopClip(); try { window.speechSynthesis && window.speechSynthesis.cancel(); } catch (e) {} ov.classList.remove('on'); }
     $('nv-x').addEventListener('click', close);
     $('nv-x').addEventListener('touchstart', function () { stopClip(); }, { passive: true });   // silent the moment it is touched
     window.addEventListener('popstate', function () { if (ov.classList.contains('on')) close(); });   // phone back button
