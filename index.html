@@ -329,20 +329,33 @@ html[data-theme="dark"] .ff-price-head{ color:#E7E0CD; }
 // wired up natively later in the page, independent of page-load timing.
 (function () {
   if (window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.App) return;
-  try {
-    history.replaceState({ nesh: 'base' }, '', location.href);
-    history.pushState({ nesh: 'guard' }, '', location.href);
-  } catch (e) { return; }
-  let neshLettingGo = false;
-  window.addEventListener('popstate', () => {
-    if (neshLettingGo) { neshLettingGo = false; return; }
+  // Mobile Chrome SKIPS history entries a page adds before the person has touched it (and the entry
+  // it leaves behind too), so a guard pushed at page load - or re-pushed from inside popstate - makes
+  // the 2nd back press jump straight out of the site. So: the guard entry is pushed on the FIRST real
+  // tap, and after that it is never pushed again - back lands on the page's own entry, we handle it
+  // (same neshHandleBack as the native app) and then history.forward() puts the person back on the
+  // guard entry. Moving along the existing history never creates new entries, so nothing gets skipped.
+  var armed = false, ignoreNext = false, letGo = false;
+  var EVS = ['touchend', 'pointerup', 'mousedown', 'click', 'keydown'];
+  function arm() {
+    if (armed) return;
+    try { history.pushState({ nesh: 'guard' }, '', location.href); armed = true; } catch (e) { return; }
+    EVS.forEach(function (ev) { document.removeEventListener(ev, arm, true); });
+  }
+  EVS.forEach(function (ev) { document.addEventListener(ev, arm, true); });
+  window.addEventListener('popstate', function () {
+    if (ignoreNext) { ignoreNext = false; return; }
+    if (letGo) { letGo = false; return; }
+    if (!armed) return;
     // If the rest of the app hasn't finished loading yet, neshHandleBack
-    // won't exist — default to 'stay' so we never exit before it's ready.
-    const result = (typeof window.neshHandleBack === 'function') ? window.neshHandleBack() : 'stay';
+    // won't exist - default to 'stay' so we never exit before it's ready.
+    var result = (typeof window.neshHandleBack === 'function') ? window.neshHandleBack() : 'stay';
     if (result === 'stay') {
-      try { history.pushState({ nesh: 'guard' }, '', location.href); } catch (e) {}
+      ignoreNext = true;
+      setTimeout(function () { ignoreNext = false; }, 1000);
+      try { history.forward(); } catch (e) { ignoreNext = false; }
     } else {
-      neshLettingGo = true;
+      letGo = true;
       history.back();
     }
   });
@@ -30982,5 +30995,205 @@ html.nx-weak .nxs-rig,html.nx-weak .nxs-ly{animation:none}
   } catch (e) {}
 })();
 </script>
+<!-- NESH Voice Assistant (Malayalam) -->
+<style id="nv-style">
+#nv-fab{position:fixed;right:14px;bottom:calc(env(safe-area-inset-bottom,0px) + 92px);z-index:99990;width:54px;height:54px;border-radius:50%;border:0;background:var(--marigold,#F2B705);color:#2B2410;box-shadow:0 4px 14px rgba(0,0,0,.28);display:flex;align-items:center;justify-content:center;cursor:pointer;-webkit-tap-highlight-color:transparent}
+#nv-fab svg{width:26px;height:26px}
+#nv-ov{position:fixed;inset:0;z-index:99991;background:rgba(0,0,0,.45);display:none;align-items:flex-end;justify-content:center}
+#nv-ov.on{display:flex}
+#nv-sheet{width:100%;max-width:480px;background:var(--bg,#fff);color:var(--ink,#2B2410);border-radius:20px 20px 0 0;padding:18px 18px calc(env(safe-area-inset-bottom,0px) + 18px);box-shadow:0 -6px 24px rgba(0,0,0,.25);font-family:inherit}
+#nv-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px}
+#nv-head b{font-size:17px}
+#nv-x{border:0;background:transparent;color:inherit;font-size:24px;line-height:1;padding:4px 8px;cursor:pointer}
+#nv-say,#nv-reply{min-height:44px;border-radius:12px;padding:10px 12px;margin:8px 0;font-size:15px;line-height:1.45}
+#nv-say{background:var(--field-bg,#FFF8DF);border:1px solid var(--field-border,#F2E2A6)}
+#nv-reply{background:var(--marigold,#F2B705);color:#2B2410;font-weight:600}
+#nv-reply:empty{display:none}
+#nv-mic{display:block;margin:12px auto 6px;width:68px;height:68px;border-radius:50%;border:0;background:var(--marigold,#F2B705);color:#2B2410;cursor:pointer;display:flex;align-items:center;justify-content:center}
+#nv-mic.rec{animation:nvp 1s infinite;background:#e5484d;color:#fff}
+#nv-mic svg{width:30px;height:30px}
+@keyframes nvp{0%{box-shadow:0 0 0 0 rgba(229,72,77,.5)}100%{box-shadow:0 0 0 18px rgba(229,72,77,0)}}
+#nv-hint{text-align:center;font-size:12px;opacity:.7;margin-bottom:8px}
+#nv-row{display:flex;gap:8px;margin-top:6px}
+#nv-in{flex:1;border-radius:10px;border:1px solid var(--field-border,#F2E2A6);background:var(--field-bg,#FFF8DF);color:inherit;padding:10px;font-size:15px}
+#nv-go{border:0;border-radius:10px;background:var(--marigold,#F2B705);color:#2B2410;font-weight:700;padding:0 16px;cursor:pointer}
+</style>
+<button id="nv-fab" type="button" aria-label="Voice assistant">
+<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 14a3 3 0 0 0 3-3V6a3 3 0 0 0-6 0v5a3 3 0 0 0 3 3zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.92V21h2v-3.08A7 7 0 0 0 19 11h-2z"/></svg>
+</button>
+<div id="nv-ov"><div id="nv-sheet">
+<div id="nv-head"><b>NESH സഹായി</b><button id="nv-x" type="button" aria-label="Close">×</button></div>
+<div id="nv-say"></div>
+<div id="nv-reply"></div>
+<button id="nv-mic" type="button" aria-label="Speak"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 14a3 3 0 0 0 3-3V6a3 3 0 0 0-6 0v5a3 3 0 0 0 3 3zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.92V21h2v-3.08A7 7 0 0 0 19 11h-2z"/></svg></button>
+<div id="nv-hint">മൈക്ക് അമർത്തി മലയാളത്തിൽ സംസാരിക്കൂ</div>
+<div id="nv-row"><input id="nv-in" type="text" placeholder="അല്ലെങ്കിൽ ഇവിടെ ടൈപ്പ് ചെയ്യൂ"><button id="nv-go" type="button">അയക്കൂ</button></div>
+</div></div>
+<script id="nv-script">
+(function () {
+  try {
+    if (window.__nvLoaded) return; window.__nvLoaded = true;
+    var WORKER = 'https://nesh-ai.neshgroup1.workers.dev';
+    var DAILY_LIMIT = 15;
+    var TTS_URL = 'https://api.neshapp.in/tts';   // Oracle server: Malayalam neural voice (edge-tts)
+    var $ = function (i) { return document.getElementById(i); };
+    var fab = $('nv-fab'), ov = $('nv-ov'), say = $('nv-say'), rep = $('nv-reply'), mic = $('nv-mic'), hint = $('nv-hint'), inp = $('nv-in');
+    if (!fab || !ov) return;
+
+    // Replies are pre-written in correct Malayalam (the AI only classifies the request).
+    var REPLY = {
+      book_taxi: 'ശരി, ടാക്സി ബുക്ക് ചെയ്യാം. പിക്കപ്പ് സ്ഥലം തിരഞ്ഞെടുക്കൂ.',
+      order_status: 'നിങ്ങളുടെ ഓർഡറിൻ്റെ സ്ഥിതി ഓർഡേഴ്സ് പേജിൽ കാണാം.',
+      cancel: 'ഓർഡർ റദ്ദാക്കാൻ ഓർഡേഴ്സ് പേജിൽ പോയി റദ്ദാക്കൽ അമർത്തുക.',
+      find_shop: 'ഏത് കടയോ സാധനമോ ആണ് വേണ്ടത്? തിരയൽ ബോക്സിൽ പറയൂ.',
+      other: 'ക്ഷമിക്കണം, എനിക്ക് മനസ്സിലായില്ല. ഒന്നുകൂടി പറയാമോ?',
+      limit: 'ഇന്നത്തെ വോയിസ് പരിധി കഴിഞ്ഞു. നാളെ വീണ്ടും ശ്രമിക്കൂ.',
+      slow: 'ക്ഷമിക്കണം, കണക്ഷൻ മന്ദഗതിയിലാണ്. ഒന്നുകൂടി ശ്രമിക്കൂ.'
+    };
+
+    // Step 1: understand common words inside the app (fast, free, no AI call).
+    function localIntent(t) {
+      t = (t || '').toLowerCase();
+      if (/റദ്ദ|ക്യാൻസൽ|കാൻസൽ|cancel/.test(t)) return 'cancel';
+      if (/എവിടെ|എത്തി|സ്റ്റാറ്റസ്|ട്രാക്ക്|status|track|where/.test(t) && /ഓർഡർ|order|ഡ്രൈവർ|driver|വണ്ടി|സാധനം|parcel|delivery|ഡെലിവറി/.test(t)) return 'order_status';
+      if (/ടാക്സി|ഓട്ടോ|ക്യാബ്|കാബ്|ബുക്ക്|വണ്ടി|taxi|cab|ride|auto|book/.test(t)) return 'book_taxi';
+      if (/കട|ഷോപ്പ്|സ്റ്റോർ|shop|store/.test(t)) return 'find_shop';
+      return null;
+    }
+
+    function usedToday() {
+      try {
+        var d = new Date().toISOString().slice(0, 10), o = JSON.parse(localStorage.getItem('nv_usage') || '{}');
+        return o.d === d ? (o.n || 0) : 0;
+      } catch (e) { return 0; }
+    }
+    function bump() {
+      try { var d = new Date().toISOString().slice(0, 10); localStorage.setItem('nv_usage', JSON.stringify({ d: d, n: usedToday() + 1 })); } catch (e) {}
+    }
+
+    // Text to speech (phone's built-in voice; Malayalam if the phone has it).
+    var voices = [];
+    function loadVoices() { try { voices = window.speechSynthesis.getVoices() || []; } catch (e) {} }
+    if ('speechSynthesis' in window) { loadVoices(); window.speechSynthesis.onvoiceschanged = loadVoices; }
+    function speak(text) {
+      try {
+        if (!('speechSynthesis' in window)) return;
+        window.speechSynthesis.cancel();
+        var u = new SpeechSynthesisUtterance(text);
+        u.lang = 'ml-IN';
+        var v = voices.find(function (x) { return /^ml/i.test(x.lang); });
+        if (v) u.voice = v;
+        u.rate = 0.95;
+        window.speechSynthesis.speak(u);
+      } catch (e) {}
+    }
+
+    // Better voice: pre-recorded clips (voice/<intent>.wav). If a clip is missing, the phone's own voice is used.
+    var clip = null;
+    function stopClip() { try { if (clip) { clip.pause(); clip = null; } } catch (e) {} }
+    function playClip(key, text) {
+      var fell = false;
+      function fb() { if (fell) return; fell = true; speak(text); }
+      try {
+        stopClip();
+        clip = new Audio('voice/' + key + '.wav');
+        clip.onerror = fb;
+        var pr = clip.play();
+        if (pr && pr.catch) pr.catch(fb);
+      } catch (e) { fb(); }
+    }
+    function show(intent) {
+      var text = REPLY[intent] || REPLY.other;
+      rep.textContent = text;   // text only: no pre-recorded clips, no phone voice
+    }
+
+    // The AI's own free-text reply -> server voice (Sobhana). Never the phone's own voice:
+    // if the server cannot make the voice, the Sobhana "slow" clip is played and the reply text stays on screen.
+    var ttsSeq = 0;
+    function speakReply(text) {
+      rep.textContent = text;
+      stopClip();
+      var my = ++ttsSeq, over = false;
+      function giveUp() {
+        if (over) return;
+        over = true; if (my !== ttsSeq) return;
+        // voice not available: the reply text stays on screen
+      }
+      var ctl = window.AbortController ? new AbortController() : null;
+      var tm = setTimeout(function () { try { if (ctl) ctl.abort(); } catch (e) {} giveUp(); }, 8000);
+      fetch(TTS_URL, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text: text }), signal: ctl ? ctl.signal : undefined })
+        .then(function (r) { if (!r.ok) throw new Error('tts'); return r.blob(); })
+        .then(function (b) {
+          clearTimeout(tm);
+          if (over || my !== ttsSeq) return;
+          over = true;
+          stopClip();
+          clip = new Audio(URL.createObjectURL(b));
+          var pr = clip.play();
+          if (pr && pr.catch) pr.catch(function () {});
+        })
+        .catch(function () { clearTimeout(tm); giveUp(); });
+    }
+
+    function classify(text) {
+      rep.textContent = '…';
+      var done = false;
+      var timer = setTimeout(function () { if (!done) { done = true; show('slow'); } }, 8000);
+      fetch(WORKER, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text: text }) })
+        .then(function (r) { return r.json(); })
+        .then(function (j) {
+          if (done) return; done = true; clearTimeout(timer);
+          if (j && typeof j.reply === 'string' && j.reply.trim()) { speakReply(j.reply.trim()); return; }
+          show(j && REPLY[j.intent] ? j.intent : 'other');
+        })
+        .catch(function () { if (done) return; done = true; clearTimeout(timer); show('slow'); });
+    }
+
+    function handle(text) {
+      text = (text || '').trim();
+      if (!text) return;
+      say.textContent = text;
+      rep.textContent = '';
+      classify(text);
+    }
+
+    // Speech recognition (Malayalam)
+    var SR = window.SpeechRecognition || window.webkitSpeechRecognition, rec = null, listening = false;
+    function stopRec() { listening = false; mic.classList.remove('rec'); try { if (rec) rec.stop(); } catch (e) {} }
+    function startRec() {
+      if (!SR) { hint.textContent = 'ഈ ഫോണിൽ വോയിസ് ലഭ്യമല്ല, ടൈപ്പ് ചെയ്യൂ'; return; }
+      try { window.speechSynthesis && window.speechSynthesis.cancel(); } catch (e) {}
+      ttsSeq++; stopClip();
+      rec = new SR();
+      rec.lang = 'ml-IN';
+      rec.interimResults = true;
+      rec.continuous = false;
+      var finalText = '';
+      rec.onresult = function (e) {
+        var s = '';
+        for (var i = 0; i < e.results.length; i++) { s += e.results[i][0].transcript; if (e.results[i].isFinal) finalText = s; }
+        say.textContent = s;
+        if (finalText) { stopRec(); handle(finalText); }
+      };
+      rec.onerror = function (e) {
+        stopRec();
+        hint.textContent = (e && e.error === 'not-allowed') ? 'മൈക്ക് അനുമതി നൽകൂ' : 'കേൾക്കാൻ പറ്റിയില്ല, ഒന്നുകൂടി ശ്രമിക്കൂ';
+      };
+      rec.onend = function () { if (listening) { stopRec(); if (!finalText && say.textContent) handle(say.textContent); } };
+      try { rec.start(); listening = true; mic.classList.add('rec'); hint.textContent = 'കേൾക്കുന്നു… സംസാരിക്കൂ'; say.textContent = ''; rep.textContent = ''; }
+      catch (e) { stopRec(); }
+    }
+
+    mic.addEventListener('click', function () { listening ? stopRec() : startRec(); });
+    fab.addEventListener('click', function () { ov.classList.add('on'); hint.textContent = 'മൈക്ക് അമർത്തി മലയാളത്തിൽ സംസാരിക്കൂ'; });
+    function close() { ttsSeq++; stopRec(); stopClip(); try { window.speechSynthesis && window.speechSynthesis.cancel(); } catch (e) {} ov.classList.remove('on'); }
+    $('nv-x').addEventListener('click', close);
+    ov.addEventListener('click', function (e) { if (e.target === ov) close(); });
+    $('nv-go').addEventListener('click', function () { var v = inp.value; inp.value = ''; handle(v); });
+    inp.addEventListener('keydown', function (e) { if (e.key === 'Enter') { var v = inp.value; inp.value = ''; handle(v); } });
+  } catch (e) {}
+})();
+</script>
+
 </body>
 </html>
