@@ -31018,9 +31018,59 @@ html.nx-weak .nxs-rig,html.nx-weak .nxs-ly{animation:none}
 #nv-in{flex:1;border-radius:10px;border:1px solid var(--field-border,#F2E2A6);background:var(--field-bg,#FFF8DF);color:inherit;padding:10px;font-size:15px}
 #nv-go{border:0;border-radius:10px;background:var(--marigold,#F2B705);color:#2B2410;font-weight:700;padding:0 16px;cursor:pointer}
 </style>
-<button id="nv-fab" type="button" aria-label="Voice assistant">
-<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 14a3 3 0 0 0 3-3V6a3 3 0 0 0-6 0v5a3 3 0 0 0 3 3zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.92V21h2v-3.08A7 7 0 0 0 19 11h-2z"/></svg>
-</button>
+<style id="nv-ai-style">
+#nv-fab,.nv-orb{background:conic-gradient(from 210deg,#4f7cff,#a855f7,#ff4d8d,#ffb020,#4f7cff);color:#fff;border:0;border-radius:50%;cursor:pointer}
+#nv-fab{box-shadow:0 4px 18px rgba(168,85,247,.55)}
+.nv-tab{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;border:0;background:transparent;padding:0;cursor:pointer;font:700 11px/1.1 Poppins,Inter,sans-serif;color:#8b5cf6;-webkit-tap-highlight-color:transparent}
+.nv-orb{width:42px;height:42px;display:flex;align-items:center;justify-content:center;box-shadow:0 0 14px rgba(168,85,247,.6);animation:nvglow 2.4s ease-in-out infinite}
+.nv-orb svg{width:24px;height:24px}
+#nv-fab{right:14px;bottom:calc(env(safe-area-inset-bottom,0px) + 88px);animation:nvglow 2.4s ease-in-out infinite}
+body:has(.cart-bar.visible) #nv-fab,body:has(.home-cart-stack.on) #nv-fab,body:has(.order-progress-bar.show) #nv-fab{bottom:calc(env(safe-area-inset-bottom,0px) + 160px)}
+#nv-ov{background:rgba(8,6,20,.6);backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px)}
+#nv-sheet{--field-bg:rgba(255,255,255,.08);--field-border:rgba(255,255,255,.16);position:relative;overflow:hidden;color:#fff;border-radius:28px 28px 0 0;background:radial-gradient(120% 70% at 50% 108%,rgba(168,85,247,.45),transparent 70%),#12101f;animation:nvup .35s cubic-bezier(.2,.9,.3,1.2)}
+#nv-sheet::before{content:"";position:absolute;left:0;right:0;top:0;height:4px;background:linear-gradient(90deg,#4f7cff,#a855f7,#ff4d8d,#ffb020,#4f7cff);background-size:200% 100%;animation:nvflow 2.5s linear infinite}
+#nv-reply{background:linear-gradient(135deg,#4f46e5,#9333ea,#db2777);color:#fff}
+#nv-mic{position:relative;background:conic-gradient(from 210deg,#4f7cff,#a855f7,#ff4d8d,#ffb020,#4f7cff);color:#fff;width:76px;height:76px;margin:20px auto 12px;box-shadow:0 0 28px rgba(168,85,247,.7)}
+#nv-mic svg{position:relative;z-index:1}
+#nv-mic.rec{background:conic-gradient(from 210deg,#4f7cff,#a855f7,#ff4d8d,#ffb020,#4f7cff);animation:nvglow 1s ease-in-out infinite}
+#nv-mic.rec::before,#nv-mic.rec::after{content:"";position:absolute;inset:-4px;border-radius:50%;border:2px solid #a78bfa;animation:nvring 1.6s ease-out infinite}
+#nv-mic.rec::after{border-color:#f472b6;animation-delay:.8s}
+#nv-go{background:linear-gradient(135deg,#4f7cff,#a855f7);color:#fff}
+@keyframes nvup{from{transform:translateY(60%);opacity:0}}
+@keyframes nvflow{to{background-position:-200% 0}}
+@keyframes nvglow{50%{transform:scale(1.07);filter:brightness(1.2)}}
+@keyframes nvring{to{transform:scale(1.7);opacity:0}}
+#nv-fab svg{width:34px;height:34px}
+/* main home page only: never on shop lists, shop menus, groceries, cart or checkout */
+#nv-fab{display:none !important}
+body:has(#screen-category.active) #nv-fab{display:flex !important}
+body:has(#order-summary-overlay.show) #nv-fab,body:has(#order-summary-overlay.active) #nv-fab,body:has(#order-summary-overlay.open) #nv-fab{display:none !important}
+#nv-fab{background:#F2B705;color:#2B2410;width:56px;height:56px;box-shadow:0 4px 14px rgba(0,0,0,.28);animation:none}
+#nv-fab svg{width:32px;height:32px}
+</style>
+<style id="nv-bar-style">
+#nv-ov{background:linear-gradient(to top,rgba(20,15,0,.92),rgba(20,15,0,.55) 40%,rgba(20,15,0,.12));backdrop-filter:none;-webkit-backdrop-filter:none}
+#nv-sheet{background:transparent;box-shadow:none;border-radius:0;overflow:visible;animation:nvup .3s ease-out;padding:0 12px calc(env(safe-area-inset-bottom,0px) + 14px)}
+#nv-sheet::before,#nv-head{display:none}
+#nv-say:empty{display:none}
+#nv-say{background:rgba(255,255,255,.14);border:0}
+#nv-reply{background:#FFF3C4;color:#2B2410}
+#nv-list button{background:#fff !important;color:#2B2410 !important;border:0 !important}
+#nv-hint{margin:6px 0 10px;opacity:.85}
+#nv-row{display:none;margin:0 0 10px}
+#nv-sheet.typing #nv-row{display:flex}
+#nv-bar{display:flex;align-items:center;gap:10px}
+#nv-bar button{flex:none;width:54px;height:54px;margin:0;padding:0;border:0;border-radius:50%;background:#33290A;color:#FFD84D;display:flex;align-items:center;justify-content:center;font-size:28px;cursor:pointer;box-shadow:none;-webkit-tap-highlight-color:transparent}
+#nv-bar svg{width:26px;height:26px}
+#nv-bar #nv-mic.rec{background:#F2B705;color:#2B2410;animation:none}
+#nv-bar #nv-mic::before,#nv-bar #nv-mic::after{display:none}
+#nv-bar #nv-pill{flex:1;width:auto;border-radius:999px;overflow:hidden;position:relative;background:#1d1703;color:#fff;font:800 15px/1 Poppins,Inter,sans-serif;letter-spacing:3px;border:1px solid rgba(255,216,77,.35)}
+#nv-pill::before{content:"";position:absolute;left:-20%;right:-20%;bottom:-70%;height:130%;background:radial-gradient(closest-side,#FFE066,#F2B705 45%,rgba(242,120,5,.55) 70%,transparent);opacity:.7}
+#nv-pill span{position:relative}
+#nv-sheet:has(#nv-mic.rec) #nv-pill::before{animation:nvwave 1.1s ease-in-out infinite alternate}
+@keyframes nvwave{from{transform:translateX(-14%) scaleY(.8);opacity:.65}to{transform:translateX(14%) scaleY(1.25);opacity:1}}
+</style>
+<button id="nv-fab" type="button" aria-label="NESH AI"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="#2B2410" stroke-width="2" stroke-linecap="round"><rect x="6.5" y="4" width="6" height="11" rx="3" fill="#2B2410" stroke="none"/><path d="M3.5 11.5a6 6 0 0 0 12 0M9.5 17.5V21"/><path d="M18 2.5q.5 3 3.5 3.5-3 .5-3.5 3.5-.5-3-3.5-3.5 3-.5 3.5-3.5z" fill="#2B2410" stroke="none"/><path d="M20.5 10.5v3M19 12h3" stroke-width="1.3"/></svg></button>
 <div id="nv-ov"><div id="nv-sheet">
 <div id="nv-head"><b>NESH സഹായി</b><button id="nv-x" type="button" aria-label="Close">×</button></div>
 <div id="nv-say"></div>
@@ -31110,14 +31160,19 @@ html.nx-weak .nxs-rig,html.nx-weak .nxs-ly{animation:none}
     // The AI's own free-text reply -> server voice (Sobhana). Never the phone's own voice:
     // if the server cannot make the voice, the Sobhana "slow" clip is played and the reply text stays on screen.
     var ttsSeq = 0;
-    function speakReply(text) {
-      rep.textContent = text;
+    function speakReply(text, done) {
+      function end() { var f = done; done = null; if (f && my === ttsSeq) f(); }
       stopClip();
       var my = ++ttsSeq, over = false;
+      rep.textContent = '…'; listBox().style.display = 'none';
+      function reveal() { clearTimeout(late); if (my !== ttsSeq) return; rep.textContent = text; listBox().style.display = ''; }
+      var late = setTimeout(reveal, 5000);   // slow network: do not keep the customer waiting
       function giveUp() {
         if (over) return;
         over = true; if (my !== ttsSeq) return;
         // voice not available: the reply text stays on screen
+        reveal();
+        end();
       }
       var ctl = window.AbortController ? new AbortController() : null;
       var tm = setTimeout(function () { try { if (ctl) ctl.abort(); } catch (e) {} giveUp(); }, 8000);
@@ -31129,8 +31184,10 @@ html.nx-weak .nxs-rig,html.nx-weak .nxs-ly{animation:none}
           over = true;
           stopClip();
           clip = new Audio(URL.createObjectURL(b));
+          clip.onended = end;
+          clip.onplaying = reveal;
           var pr = clip.play();
-          if (pr && pr.catch) pr.catch(function () {});
+          if (pr && pr.catch) pr.catch(function () { reveal(); end(); });
         })
         .catch(function () { clearTimeout(tm); giveUp(); });
     }
@@ -31149,47 +31206,205 @@ html.nx-weak .nxs-rig,html.nx-weak .nxs-ly{animation:none}
         .catch(function () { if (done) return; done = true; clearTimeout(timer); show('slow'); });
     }
 
+    // ---- In-app brain: commands + search over the menus already loaded in the app (no AI needed) ----
+    var FOODS = [
+      ['ബിരിയാണി|ബിരിയാനി', 'bir[iy]+a?ni'], ['അൽ ?ഫ|al ?fa', 'al ?fah?a?m'], ['മന്തി', 'man(dh?|th)(i|y)'],
+      ['ചിക്കൻ|കോഴി', 'chick|chiken'], ['ബീഫ്', 'beef'], ['മട്ടൻ', 'mutton'], ['മീൻ|ഫിഷ്', 'fish|meen'], ['മുട്ട|എഗ്', 'egg|mutta'],
+      ['പൊറോട്ട|പൊറാട്ട|പറോട്ട', 'p[ao]r+[ao]t+a'], ['ചപ്പാത്തി', 'chapp?ath?i'], ['ദോശ', 'dosa'], ['അപ്പം', 'appam'], ['ഊണ്|മീൽസ്', 'meals|oonu'],
+      ['ഷവർമ|ഷവർമ്മ', 'sh[aw]+[ar]*ma'], ['ഫ്രൈഡ് ?റൈസ്', 'fried ?rice'], ['നൂഡിൽ', 'noodle'], ['ബർഗർ', 'burger'], ['പിസ', 'pizza'],
+      ['സാൻഡ്', 'sandwich'], ['ബ്രോസ്റ്റ്', 'broast'], ['ഫ്രൈസ്', 'fries'], ['മോമോ', 'momo'], ['ജ്യൂസ്', 'juice'], ['ഷേക്ക്', 'shake'],
+      ['ഐസ് ?ക്രീം', 'ice ?cream'], ['കേക്ക്', 'cake'], ['ചായ', '\\btea\\b|chaya'], ['കോഫി|കാപ്പി', 'coffee'], ['പനീർ', 'paneer|panner']
+    ];
+    function clean(s) { return String(s || '').toLowerCase().replace(/[\u200c\u200d]/g, '').replace(/[^a-z0-9\u0d00-\u0d7f]+/g, ' ').trim(); }
+    function shops() {
+      try { return RESTAURANTS.filter(function (r) { return r && shopAllowedAtPoint(r.id, state.customerPos); }); } catch (e) { return []; }
+    }
+    function allItems() {
+      var out = [];
+      shops().forEach(function (r) {
+        var closed = false; try { closed = !!(getShopClosedInfo(r) || {}).closed; } catch (e) {}
+        (r.items || []).forEach(function (it) {
+          if (it && it.name && !it.soldOut && !it.outOfStock && it.available !== false) out.push({ r: r, it: it, closed: closed });
+        });
+      });
+      return out.sort(function (a, b) { return a.closed - b.closed; });
+    }
+    function search(t) {
+      var all = allItems();
+      var terms = FOODS.filter(function (f) { return new RegExp(f[0]).test(t); }).map(function (f) { return new RegExp(f[1] + '|' + f[0]); });
+      if (!terms.length) {   // typed English names, or menus written in Malayalam
+        terms = t.split(' ').filter(function (w) { return w.length > 2 && !/^(add|cart|the|have|shop|food|ഉണ്ടോ|വേണം)$/.test(w); })
+          .filter(function (w) { return all.some(function (x) { return (' ' + clean(x.it.name) + ' ').indexOf(' ' + w + ' ') >= 0; }); })
+          .map(function (w) { return new RegExp(w); });
+      }
+      if (!terms.length) return null;
+      var has = function (x) { return function (re) { return re.test(clean(x.it.name)); }; };
+      var exact = all.filter(function (x) { return terms.every(has(x)); });
+      return { exact: exact.length > 0, list: exact.length ? exact : all.filter(function (x) { return terms.some(has(x)); }) };
+    }
+    function popular() {
+      var all = allItems().filter(function (x) { return !x.closed && x.r.businessType !== 'groceries'; }), out = [], seen = {};
+      all.forEach(function (x) {
+        if (!seen[x.r.id] && (x.r.popularItems || []).indexOf(x.it.id) >= 0) { seen[x.r.id] = 1; out.push(x); }
+      });
+      return out;
+    }
+    function pickItem(x, add) {
+      close();
+      var go = function () {
+        state.category = x.r.businessType || 'hotel';
+        openRestaurant(x.r.id, add && !x.closed ? { addItemId: x.it.id } : { pinItemId: x.it.id });
+      };
+      if (typeof requireLocationThen === 'function') requireLocationThen(go); else go();
+    }
+    function listBox() {
+      var b = $('nv-list');
+      if (!b) { b = document.createElement('div'); b.id = 'nv-list'; b.style.cssText = 'max-height:32vh;overflow-y:auto'; rep.parentNode.insertBefore(b, rep.nextSibling); }
+      return b;
+    }
+    function showList(list, add) {
+      var b = listBox();
+      list.slice(0, 8).forEach(function (x) {
+        var btn = document.createElement('button');
+        btn.type = 'button';
+        btn.style.cssText = 'display:block;width:100%;text-align:left;margin:6px 0;padding:10px 12px;border-radius:10px;border:1px solid var(--field-border,#F2E2A6);background:var(--field-bg,#FFF8DF);color:inherit;font:inherit';
+        btn.textContent = x.it.name + ' · ' + x.r.name + (x.closed ? ' (അടച്ചിരിക്കുന്നു)' : '') + (add && !x.closed ? '  ＋' : '');
+        btn.onclick = function () { pickItem(x, add); };
+        b.appendChild(btn);
+      });
+    }
+    function nav(msg, fn) { speakReply(msg, function () { ov.classList.remove('on'); fn(); }); }
+    function localAnswer(raw) {
+      var t = clean(raw), found = search(t);
+      if (found && !allItems().length) { speakReply('മെനു ലോഡ് ആകുന്നു, ഒന്നുകൂടി ചോദിക്കൂ.'); return true; }
+      var addW = /ആഡ്|ചേർക്ക|ചേർത്ത|\badd\b/.test(t), cartW = /കാർട്ട|കാർട്|കാർഡ|\bcart\b/.test(t);
+      if (!found) {
+        if (/ഹോം|\bhome\b|ആദ്യ പേജ്/.test(t)) { nav('ശരി, ഹോം പേജിലേക്ക് പോകാം.', goToCategoryScreen); return true; }
+        if (cartW) { nav('ശരി, കാർട്ട് തുറക്കാം.', function () { $('nd-cart') && $('nd-cart').click(); }); return true; }
+        if (/ടാക്സി|ഓട്ടോ|taxi/.test(t)) { nav('ശരി, ടാക്സി ബുക്ക് ചെയ്യാം.', goToTaxiBooking); return true; }
+        if (/ഓർഡർ|ഓർഡേഴ്സ്|\borders?\b/.test(t)) { nav('ശരി, ഓർഡേഴ്സ് പേജ് തുറക്കാം.', openOrdersScreen); return true; }
+      }
+      if (!found && /നല്ല|പോപ്പുലർ|സജസ്റ്റ്|സ്പെഷ്യൽ|എന്താ കഴിക്ക|popular|best|suggest/.test(t)) {
+        var p = popular();
+        if (!p.length) { speakReply('ഇപ്പോൾ പോപ്പുലർ ഐറ്റം കാണുന്നില്ല.'); return true; }
+        speakReply('ഇതാ പോപ്പുലർ ഐറ്റങ്ങൾ.'); showList(p, false); return true;
+      }
+      if (found) {
+        if (!found.list.length) { speakReply('ക്ഷമിക്കണം, അത് ഇപ്പോൾ കാണുന്നില്ല.'); return true; }
+        var add = addW || cartW;
+        if (add && found.exact && found.list.length === 1 && !found.list[0].closed) { pickItem(found.list[0], true); return true; }
+        speakReply(!found.exact ? 'അതേ ഐറ്റം ഇല്ല, സമാനമായവ ഇതാ.' : add ? 'ഏത് കടയിൽ നിന്ന് വേണം?' : 'ഉണ്ട്, താഴെ നിന്ന് തിരഞ്ഞെടുക്കൂ.');
+        showList(found.list, add); return true;
+      }
+      return false;
+    }
+
     function handle(text) {
       text = (text || '').trim();
       if (!text) return;
       say.textContent = text;
       rep.textContent = '';
+      listBox().textContent = '';
+      ttsSeq++; stopClip();
+      try { if (localAnswer(text)) return; } catch (e) {}
       classify(text);
     }
 
     // Speech recognition (Malayalam)
     var SR = window.SpeechRecognition || window.webkitSpeechRecognition, rec = null, listening = false;
-    function stopRec() { listening = false; mic.classList.remove('rec'); try { if (rec) rec.stop(); } catch (e) {} }
+    var NOTHING_MS = 30000, PAUSE_MS = 3000;   // no speech at all / silence after speaking
+    var turn = 0, quiet = null, heard = '';
+    function stopRec() {
+      listening = false; greeting = false; turn++; clearTimeout(quiet); mic.classList.remove('rec');
+      try { if (rec) rec.abort(); } catch (e) {}
+    }
+    function finish() {
+      var text = heard.trim();
+      stopRec();
+      if (text) { handle(text); return; }
+      hint.textContent = 'മൈക്ക് അമർത്തി മലയാളത്തിൽ സംസാരിക്കൂ';
+    }
+    // Greeting plays while the mic is already open; the customer can talk over it.
+    var HELLO = 'ഹായ്, ഞാൻ നിങ്ങളെ എങ്ങനെ സഹായിക്കണം?', helloUrl = null, helloLoad = null, greeting = false, greetEnd = 0;
+    function loadHello() {
+      return helloLoad || (helloLoad = fetch(TTS_URL, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text: HELLO }) })
+        .then(function (r) { if (!r.ok) throw new Error('tts'); return r.blob(); })
+        .then(function (b) { return (helloUrl = URL.createObjectURL(b)); })
+        .catch(function () { helloLoad = null; }));
+    }
+    setTimeout(loadHello, 3000);   // ready before the first tap, so it speaks at once
+    function greet() {
+      var id = turn;
+      rep.textContent = HELLO; greeting = true; arm(NOTHING_MS);
+      function over() { if (id !== turn || !greeting) return; greeting = false; greetEnd = Date.now(); if (!heard) arm(NOTHING_MS); }
+      function play() {
+        if (id !== turn || heard || !helloUrl) { over(); return; }
+        clip = new Audio(helloUrl); clip.onended = over;
+        var pr = clip.play(); if (pr && pr.catch) pr.catch(over);
+      }
+      if (helloUrl) play(); else loadHello().then(play);
+    }
+    // The mic can hear our own greeting: drop those words.
+    function noEcho(t) {
+      if (!greeting && Date.now() - greetEnd > 1500) return t;
+      var own = clean(HELLO).split(' ');
+      return t.split(/\s+/).filter(function (w) {
+        w = clean(w);
+        return w && !own.some(function (o) { return o === w || (w.length > 2 && o.indexOf(w.slice(0, 3)) === 0); });
+      }).join(' ');
+    }
+    function arm(ms) { clearTimeout(quiet); quiet = setTimeout(finish, ms); }
+    // The phone ends recognition at every small pause, so it is restarted until our own timer says "done".
+    function run(id) {
+      var base = heard, r = rec = new SR();
+      r.lang = 'ml-IN'; r.interimResults = true; r.continuous = false;
+      r.onresult = function (e) {
+        if (id !== turn) return;
+        var s = '';
+        for (var i = 0; i < e.results.length; i++) s += e.results[i][0].transcript;
+        s = noEcho(s.trim());
+        if (!s) return;
+        if (greeting) { greeting = false; stopClip(); rep.textContent = ''; }   // customer is talking: stop the greeting
+        var next = (base + ' ' + s).trim();
+        if (next && next !== heard) { heard = next; say.textContent = next; arm(PAUSE_MS); }
+      };
+      r.onerror = function (e) {
+        if (id !== turn || e.error === 'no-speech' || e.error === 'aborted') return;
+        stopRec();
+        hint.textContent = e.error === 'not-allowed' ? 'മൈക്ക് അനുമതി നൽകൂ' : 'കേൾക്കാൻ പറ്റിയില്ല, ഒന്നുകൂടി ശ്രമിക്കൂ';
+      };
+      r.onend = function () { setTimeout(function () { if (id === turn && listening) run(id); }, 150); };
+      try { r.start(); } catch (e) { stopRec(); }
+    }
     function startRec() {
       if (!SR) { hint.textContent = 'ഈ ഫോണിൽ വോയിസ് ലഭ്യമല്ല, ടൈപ്പ് ചെയ്യൂ'; return; }
       try { window.speechSynthesis && window.speechSynthesis.cancel(); } catch (e) {}
-      ttsSeq++; stopClip();
-      rec = new SR();
-      rec.lang = 'ml-IN';
-      rec.interimResults = true;
-      rec.continuous = false;
-      var finalText = '';
-      rec.onresult = function (e) {
-        var s = '';
-        for (var i = 0; i < e.results.length; i++) { s += e.results[i][0].transcript; if (e.results[i].isFinal) finalText = s; }
-        say.textContent = s;
-        if (finalText) { stopRec(); handle(finalText); }
-      };
-      rec.onerror = function (e) {
-        stopRec();
-        hint.textContent = (e && e.error === 'not-allowed') ? 'മൈക്ക് അനുമതി നൽകൂ' : 'കേൾക്കാൻ പറ്റിയില്ല, ഒന്നുകൂടി ശ്രമിക്കൂ';
-      };
-      rec.onend = function () { if (listening) { stopRec(); if (!finalText && say.textContent) handle(say.textContent); } };
-      try { rec.start(); listening = true; mic.classList.add('rec'); hint.textContent = 'കേൾക്കുന്നു… സംസാരിക്കൂ'; say.textContent = ''; rep.textContent = ''; }
-      catch (e) { stopRec(); }
+      stopRec(); ttsSeq++; stopClip();
+      heard = ''; listening = true; mic.classList.add('rec');
+      hint.textContent = 'കേൾക്കുന്നു… സംസാരിക്കൂ'; say.textContent = ''; rep.textContent = ''; listBox().textContent = '';
+      arm(NOTHING_MS);
+      run(turn);
     }
 
-    mic.addEventListener('click', function () { listening ? stopRec() : startRec(); });
-    fab.addEventListener('click', function () { ov.classList.add('on'); hint.textContent = 'മൈക്ക് അമർത്തി മലയാളത്തിൽ സംസാരിക്കൂ'; });
+    // Bottom bar: type · NESH glow · mic · close
+    var sheet = $('nv-sheet'), bar = document.createElement('div'), kb = document.createElement('button'), pill = document.createElement('button');
+    bar.id = 'nv-bar';
+    kb.type = pill.type = 'button';
+    kb.setAttribute('aria-label', 'Type'); pill.id = 'nv-pill'; pill.setAttribute('aria-label', 'Speak');
+    kb.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="2.5" y="6" width="19" height="12" rx="3"/><path d="M6.5 10h.1M10 10h.1M14 10h.1M17.5 10h.1M8 14h8"/></svg>';
+    pill.innerHTML = '<span>NESH</span>';
+    bar.appendChild(kb); bar.appendChild(pill); bar.appendChild(mic); bar.appendChild($('nv-x'));
+    sheet.appendChild(bar);
+    sheet.insertBefore($('nv-row'), bar);
+    kb.onclick = function () { if (sheet.classList.toggle('typing')) { stopRec(); inp.focus(); } };
+    pill.onclick = function () { mic.click(); };
+    mic.addEventListener('click', function () { if (listening) { if (heard) finish(); else { stopRec(); stopClip(); } } else { startRec(); greet(); } });
+    fab.addEventListener('click', function () { ov.classList.add('on'); $('nv-sheet').classList.remove('typing'); say.textContent = ''; startRec(); greet(); });
     function close() { ttsSeq++; stopRec(); stopClip(); try { window.speechSynthesis && window.speechSynthesis.cancel(); } catch (e) {} ov.classList.remove('on'); }
     $('nv-x').addEventListener('click', close);
     ov.addEventListener('click', function (e) { if (e.target === ov) close(); });
     $('nv-go').addEventListener('click', function () { var v = inp.value; inp.value = ''; handle(v); });
+    inp.addEventListener('focus', stopRec);
     inp.addEventListener('keydown', function (e) { if (e.key === 'Enter') { var v = inp.value; inp.value = ''; handle(v); } });
   } catch (e) {}
 })();
