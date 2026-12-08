@@ -31229,8 +31229,9 @@ body:has(#order-summary-overlay.show) #nv-fab,body:has(#order-summary-overlay.ac
       ['ഐസ് ?ക്രീം', 'ice ?cream'], ['കേക്ക്', 'cake'], ['ചായ', '\\btea\\b|chaya'], ['കോഫി|കാപ്പി', 'coffee'], ['പനീർ', 'paneer|panner']
     ];
     function clean(s) { return String(s || '').toLowerCase().replace(/[\u200c\u200d]/g, '').replace(/[^a-z0-9\u0d00-\u0d7f]+/g, ' ').trim(); }
+    var scopeShop = null;   // set while answering "<shop>-ൽ നിന്ന് ..." so that only that shop is searched
     function shops() {
-      try { return RESTAURANTS.filter(function (r) { return r && shopAllowedAtPoint(r.id, state.customerPos); }); } catch (e) { return []; }
+      try { return RESTAURANTS.filter(function (r) { return r && (!scopeShop || r.id === scopeShop.id) && shopAllowedAtPoint(r.id, state.customerPos); }); } catch (e) { return []; }
     }
     function allItems() {
       var out = [];
@@ -31242,6 +31243,53 @@ body:has(#order-summary-overlay.show) #nv-fab,body:has(#order-summary-overlay.ac
       });
       return out.sort(function (a, b) { return a.closed - b.closed; });
     }
+    // ---- Phonetic matching: Malayalam-script speech <-> English menu names (free, on the phone, no server) ----
+    // The phone writes "Peri Peri Mandi" as "പെരി പെരി പന്തി" (Malayalam letters, and often a wrong sound).
+    // So BOTH the spoken words and every menu word are turned into the same rough sound-key
+    // (vowels dropped; p/b/m/v/f alike; t/d/th alike; k/g alike; s/ch/j alike; n; r/l), then compared.
+    var P_ML = {'ക':'K','ഖ':'K','ഗ':'K','ഘ':'K','ങ':'N','ച':'S','ഛ':'S','ജ':'S','ഝ':'S','ഞ':'N','ട':'T','ഠ':'T','ഡ':'T','ഢ':'T','ണ':'N','ത':'T','ഥ':'T','ദ':'T','ധ':'T','ന':'N','പ':'P','ഫ':'P','ബ':'P','ഭ':'P','മ':'P','യ':'Y','ര':'R','റ':'R','ല':'R','ള':'R','ഴ':'R','വ':'P','ശ':'S','ഷ':'S','സ':'S','ൻ':'N','ർ':'R','ൽ':'R','ൾ':'R','ൺ':'N','ം':'P'};
+    var P_LAT = {b:'P',f:'P',m:'P',p:'P',v:'P',w:'P',c:'K',g:'K',k:'K',q:'K',x:'K',d:'T',t:'T',j:'S',s:'S',z:'S',n:'N',l:'R',r:'R',y:'Y'};
+    function pkey(w) {
+      w = String(w || '').toLowerCase().replace(/[\u200c\u200d]/g, '').replace(/ch|sh|zh|jh/g, 's').replace(/kh|gh/g, 'k').replace(/th|dh/g, 't').replace(/bh|ph/g, 'p');
+      var out = '', last = '';
+      for (var i = 0; i < w.length; i++) {
+        var c = P_ML[w[i]] || P_LAT[w[i]] || '';
+        if (c && c !== last) out += c;
+        if (c) last = c;
+      }
+      return out;
+    }
+    function pclose(a, b) {   // same sound-key, or one letter different (long keys only)
+      if (a === b) return true;
+      if (a.length < 4 || b.length < 4 || Math.abs(a.length - b.length) > 1) return false;
+      var i = 0; while (i < a.length && i < b.length && a[i] === b[i]) i++;
+      return a.slice(i + 1) === b.slice(i + 1) || a.slice(i) === b.slice(i + 1) || a.slice(i + 1) === b.slice(i);
+    }
+    function phonetic(t, all) {
+      var u = t.replace(/[യ]?[ുഉ]ണ്ടോ|ഇല്ലേ|വേണോ|വേണം|കിട്ടുമോ|തരാമോ|എനിക്ക്|ഉണ്ടോ|ആഡ്|ഓർഡർ|ചെയ്യണം|ചെയ്യൂ|ചെയ്യുക|ചെയ്യ|കൊണ്ടുവരൂ|തരൂ|ചേർക്കൂ|\b(add|cart|the|have|shop|food|please|order)\b/g, ' ');
+      var toks = u.split(' ').map(function (w) { return { w: w, k: pkey(w) }; }).filter(function (x) { return x.k.length >= 2; });
+      if (!toks.length) return null;
+      var scored = [];
+      all.forEach(function (x) {
+        var words = (clean(x.it.name) + ' ' + clean(x.r.name)).split(' ').filter(function (w) { return w.length > 1; });
+        var keys = words.map(function (w) { return { w: w, k: pkey(w) }; }).filter(function (y) { return y.k.length >= 2; });
+        var hit = 0, hw = [];
+        toks.forEach(function (tk) {
+          var m = keys.filter(function (y) { return pclose(tk.k, y.k); })[0];
+          if (m) { hit++; hw.push(m.w); }
+        });
+        if (hit) scored.push({ x: x, hit: hit, hw: hw });
+      });
+      if (!scored.length) return null;
+      var exact = scored.filter(function (s) { return s.hit === toks.length; });
+      var pool = exact.length ? exact : scored.filter(function (s) { return toks.length < 2 || s.hit >= Math.ceil(toks.length / 2); });
+      if (!pool.length) return null;
+      pool.sort(function (a, b) { return b.hit - a.hit; });
+      var seen = {}, words = [];
+      pool.slice(0, 8).forEach(function (s) { s.hw.forEach(function (w) { if (!seen[w]) { seen[w] = 1; words.push(w); } }); });
+      return { exact: exact.length > 0, ntok: toks.length, terms: words.map(function (w) { return new RegExp(w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')); }),
+               list: pool.map(function (s) { return s.x; }) };
+    }
     function search(t) {
       var all = allItems();
       var terms = FOODS.filter(function (f) { return new RegExp(f[0]).test(t); }).map(function (f) { return new RegExp(f[1] + '|' + f[0]); });
@@ -31250,10 +31298,15 @@ body:has(#order-summary-overlay.show) #nv-fab,body:has(#order-summary-overlay.ac
           .filter(function (w) { return all.some(function (x) { return (' ' + clean(x.it.name) + ' ').indexOf(' ' + w + ' ') >= 0; }); })
           .map(function (w) { return new RegExp(w); });
       }
-      if (!terms.length) return null;
+      var ph = null; try { ph = phonetic(t, all); } catch (e) {}
+      if (!terms.length) return ph;   // nothing known by name: use the sound match
       var has = function (x) { return function (re) { return re.test(clean(x.it.name)); }; };
       var exact = all.filter(function (x) { return terms.every(has(x)); });
-      return { exact: exact.length > 0, terms: terms, list: exact.length ? exact : all.filter(function (x) { return terms.some(has(x)); }) };
+      var old = { exact: exact.length > 0, terms: terms, list: exact.length ? exact : all.filter(function (x) { return terms.some(has(x)); }) };
+      // a dish name of 2+ words ("peri peri mandi") that matches by sound is more precise than just "mandi"
+      if (ph && ph.exact && ph.ntok >= 2 && ph.list.length && (ph.list.length < old.list.length || !old.list.length)) return ph;
+      if (!old.list.length && ph) return ph;
+      return old;
     }
     function popular() {
       var all = allItems().filter(function (x) { return !x.closed && x.r.businessType !== 'groceries'; }), out = [], seen = {};
@@ -31272,12 +31325,15 @@ body:has(#order-summary-overlay.show) #nv-fab,body:has(#order-summary-overlay.ac
         setTimeout(function () { try { el.classList.remove('nv-found'); } catch (e) {} }, 7000);
       })();
     }
-    function pickItem(x, add) {
+    function pickItem(x, add, checkout) {
       close();
       var go = function () {
         state.category = x.r.businessType || 'hotel';
         openRestaurant(x.r.id, add && !x.closed ? { addItemId: x.it.id } : { pinItemId: x.it.id });
         markItem(x.it.id);
+        if (checkout && add && !x.closed) {   // same as tapping the cart bar of that shop: order summary -> checkout
+          setTimeout(function () { try { var cb = document.getElementById('cart-btn'); if (cb) cb.click(); } catch (e) {} }, 150);
+        }
       };
       if (typeof requireLocationThen === 'function') requireLocationThen(go); else go();
     }
@@ -31288,26 +31344,44 @@ body:has(#order-summary-overlay.show) #nv-fab,body:has(#order-summary-overlay.ac
     }
     function showList(list, add) {
       var b = listBox();
-      list.slice(0, 8).forEach(function (x) {
+      if (list.length && !b.querySelector('.nv-lh')) { var lh = document.createElement('div'); lh.className = 'nv-lh'; lh.textContent = '\u2728 നെഷ് AI നിർദ്ദേശിക്കുന്നു'; b.appendChild(lh); }
+      list.slice(0, 8).forEach(function (x, idx) {
         var btn = document.createElement('button');
         btn.type = 'button';
-        btn.style.cssText = 'display:flex;align-items:center;gap:12px;width:100%;text-align:left;margin:6px 0;padding:8px 10px;border-radius:12px;border:1px solid var(--field-border,#F2E2A6);background:var(--field-bg,#FFF8DF);color:inherit;font:inherit';
+        btn.className = 'nv-card';
+        btn.style.setProperty('--i', idx);
         var src = x.it.image || '';
         if (src) {   // item photo on the side
           var im = document.createElement('img');
           im.src = src; im.alt = ''; im.loading = 'lazy'; im.decoding = 'async';
-          im.style.cssText = 'width:58px;height:58px;border-radius:10px;object-fit:cover;flex:none;background:#F4EDD6';
+          im.className = 'nv-img';
           im.onerror = function () { im.style.display = 'none'; };
           btn.appendChild(im);
         }
-        var tx = document.createElement('span'); tx.style.cssText = 'flex:1;min-width:0;display:block';
-        var a = document.createElement('b'); a.style.cssText = 'display:block;font-weight:700'; a.textContent = x.it.name;
-        var s = document.createElement('small');
-        s.style.cssText = 'display:block;opacity:.7;margin-top:2px';
+        var tx = document.createElement('span'); tx.className = 'nv-tx';
+        if (idx === 0 && list.length > 1 && !x.note && !x.closed) { var bd = document.createElement('i'); bd.className = 'nv-best'; bd.textContent = '\u2605 മികച്ച മാച്ച്'; tx.appendChild(bd); }
+        var a = document.createElement('b'); a.className = 'nv-nm'; a.textContent = x.it.name;
+        var s = document.createElement('small'); s.className = 'nv-meta';
         var pr = Number(x.it.price);
-        s.textContent = x.r.name + (pr > 0 ? ' \u00B7 \u20B9' + pr : '') + (x.closed ? ' (അടച്ചിരിക്കുന്നു)' : '');
+        var sh = document.createElement('span'); sh.className = 'nv-shop';
+        sh.textContent = x.r.name + (x.note ? ' \u00B7 ' + x.note : '') + (x.closed ? ' (അടച്ചിരിക്കുന്നു)' : '');
+        s.appendChild(sh);
+        if (pr > 0) { var pp = document.createElement('em'); pp.className = 'nv-price'; pp.textContent = '\u20B9' + pr; s.appendChild(pp); }
         tx.appendChild(a); tx.appendChild(s); btn.appendChild(tx);
-        if (add && !x.closed) { var pl = document.createElement('span'); pl.textContent = '\uFF0B'; pl.style.cssText = 'flex:none;font-weight:800'; btn.appendChild(pl); }
+        // Same "Add +" as the Home search results: adds 1 to the cart (with the buzz) and opens that shop's menu.
+        if (!x.closed) {
+          var ab = document.createElement('span');
+          ab.setAttribute('role', 'button'); ab.className = 'tr-add'; ab.textContent = 'Add +';
+          ab.style.cssText = 'flex:none;width:auto;min-width:74px;padding:11px 16px;border-radius:999px;font-size:13.5px;box-shadow:0 3px 0 rgba(43,36,16,.25),0 6px 14px rgba(242,183,5,.35)';
+          ab.classList.add('nv-addbtn');
+          ab.onclick = function (ev) {
+            ev.stopPropagation();
+            if (window.__neshAddBusy) return;   // double tap would add twice
+            window.__neshAddBusy = true; setTimeout(function () { window.__neshAddBusy = false; }, 900);
+            pickItem(x, true);
+          };
+          btn.appendChild(ab);
+        }
         btn.onclick = function () { pickItem(x, add); };
         b.appendChild(btn);
       });
@@ -31335,8 +31409,139 @@ body:has(#order-summary-overlay.show) #nv-fab,body:has(#order-summary-overlay.ac
         if (cs && cs.classList.contains('active') && card) { card.click(); setTimeout(apply, 700); setTimeout(apply, 1500); }
       } catch (e) {}
     }
-    function localAnswer(raw) {
-      var t = clean(raw), found = search(t);
+    // "Last Call ഉണ്ടോ?": answered from the live Last Call offers already in the app (same list as the Home strip: open shops only,
+    // pieces left, not ended). Instant, no network. A dish word ("last call biriyani") narrows the list.
+    function lastCallAnswer(t) {
+      if (!/ലാസ്റ്റ്|ലാസ്ററ്|last/.test(t) || !/കോൾ|കാൾ|കോള്|call|കോളു|ഓഫർ|offer/.test(t)) return false;
+      if (typeof neshLcList !== 'function') return false;
+      var list = [], off = Number(window.__neshSrvOff) || 0;
+      try { list = neshLcList(shops()); } catch (e) {}
+      var dish = FOODS.filter(function (f) { return new RegExp(f[0]).test(t); }).map(function (f) { return new RegExp(f[1] + '|' + f[0]); });
+      if (dish.length) list = list.filter(function (o) { var n = clean(o.it.name); return dish.every(function (re) { return re.test(n); }); });
+      if (!list.length) { speakReply(dish.length ? 'ആ ഐറ്റത്തിന് ഇപ്പോൾ ലാസ്റ്റ് കോൾ ഇല്ല.' : 'ഇപ്പോൾ ലാസ്റ്റ് കോൾ ഓഫറുകൾ ഒന്നുമില്ല.'); return true; }
+      var first = list[0];
+      speakReply('ലാസ്റ്റ് കോൾ ഉണ്ട്. ' + list.length + ' ഐറ്റം. ഏറ്റവും ആദ്യം തീരുന്നത് ' + first.r.name + '-ലെ ' + first.it.name + '. താഴെ നിന്ന് തിരഞ്ഞെടുക്കൂ.');
+      var show = list.slice(0, 8).map(function (o) {
+        var ms = (o.it.lastCall && o.it.lastCall.endsAt) ? o.it.lastCall.endsAt - (Date.now() + off) : 0;
+        return { r: o.r, it: o.it, closed: false, note: '\uD83D\uDD25 ' + (ms > 0 ? neshLcFmt(ms) + ' ബാക്കി' : 'ലാസ്റ്റ് കോൾ') };
+      });
+      showList(show, false);
+      return true;
+    }
+    // "ഡ്രൈവർ എവിടെ എത്തി?" / "ഓർഡർ എപ്പോൾ എത്തും?": no lookups, no server calls. A big button opens the live tracking of the
+    // customer's active order (the same screen as the order bar on Home).
+    function trackAnswer(t) {
+      if (/ടാക്സി|ഓട്ടോ|\b(taxi|auto)\b/.test(t)) return false;
+      var drv = /ഡ്രൈവർ|ഡ്രൈവറ്|റൈഡർ|റൈഡര്|ഡെലിവറി ?(ബോയ്|പാർട്ണർ|ചേട്ടൻ)|\b(driver|rider|delivery (boy|partner))\b/.test(t);
+      var where = /എവിടെ|എത്തി|എത്താ|എത്ര സമയം|എപ്പോൾ എത്തും|എപ്പോൾ വരും|വരാറായി|ട്രാക്ക്|ട്രാക്ക|\btrack|\bwhere\b|how long|\beta\b/.test(t);
+      var ord = /ഓർഡർ|ഭക്ഷണം|\border\b/.test(t);
+      if (!(drv || (ord && where))) return false;
+      var ob = null; try { ob = (typeof activeOrderBarData !== 'undefined') ? activeOrderBarData : null; } catch (e) {}
+      if (!ob) { speakReply('ഇപ്പോൾ ട്രാക്ക് ചെയ്യാൻ ആക്ടീവ് ഓർഡർ ഒന്നുമില്ല.'); return true; }
+      speakReply('നിങ്ങളുടെ ഓർഡർ താഴെ ട്രാക്ക് ചെയ്യാം.');
+      var b = listBox(), btn = document.createElement('button'); btn.type = 'button';
+      btn.style.cssText = 'display:flex;align-items:center;gap:12px;width:100%;text-align:left;margin:8px 0;padding:14px 16px;border-radius:16px;border:0;background:var(--marigold,#F2B705);color:#2B2410;font:inherit;font-weight:800;box-shadow:0 3px 0 rgba(43,36,16,.25),0 8px 18px rgba(242,183,5,.35)';
+      var ic = document.createElement('span'); ic.textContent = '\uD83D\uDEF5'; ic.style.cssText = 'font-size:26px;flex:none';
+      var tx = document.createElement('span'); tx.style.cssText = 'flex:1;min-width:0;display:block';
+      var a = document.createElement('b'); a.style.cssText = 'display:block'; a.textContent = 'ഓർഡർ ട്രാക്ക് ചെയ്യൂ';
+      var sm = document.createElement('small'); sm.style.cssText = 'display:block;font-weight:600;opacity:.75;margin-top:2px'; sm.textContent = (ob.restName || '') + (ob.orderNumber ? ' \u00B7 ' + ob.orderNumber : '');
+      var ar = document.createElement('span'); ar.textContent = '\u203A'; ar.style.cssText = 'font-size:26px;flex:none';
+      tx.appendChild(a); tx.appendChild(sm); btn.appendChild(ic); btn.appendChild(tx); btn.appendChild(ar);
+      btn.onclick = function () {
+        var from = 'home'; try { var sc = document.querySelector('.screen.active'); if (sc) from = sc.id.replace('screen-', ''); } catch (e) {}
+        close();
+        try { openTrackOrder(ob, from); } catch (e) {}
+      };
+      b.appendChild(btn);
+      return true;
+    }
+    // ---- Customer support: the number is the one the operator sets (window.SUPPORT_PHONE, already live in the app, no request).
+    // Cancel questions get the app's real rule; everything else that needs a person goes to the support call button. ----
+    function bigBtn(tag, icon, title, sub) {
+      var el = document.createElement(tag); if (tag === 'button') el.type = 'button';
+      el.style.cssText = 'display:flex;align-items:center;gap:12px;width:100%;box-sizing:border-box;text-align:left;text-decoration:none;margin:8px 0;padding:14px 16px;border-radius:16px;border:0;background:var(--marigold,#F2B705);color:#2B2410;font:inherit;font-weight:800;box-shadow:0 3px 0 rgba(43,36,16,.25),0 8px 18px rgba(242,183,5,.35)';
+      var ic = document.createElement('span'); ic.textContent = icon; ic.style.cssText = 'font-size:26px;flex:none';
+      var tx = document.createElement('span'); tx.style.cssText = 'flex:1;min-width:0;display:block';
+      var a = document.createElement('b'); a.style.cssText = 'display:block'; a.textContent = title; tx.appendChild(a);
+      if (sub) { var sm = document.createElement('small'); sm.style.cssText = 'display:block;font-weight:600;opacity:.75;margin-top:2px'; sm.textContent = sub; tx.appendChild(sm); }
+      var ar = document.createElement('span'); ar.textContent = '\u203A'; ar.style.cssText = 'font-size:26px;flex:none';
+      el.appendChild(ic); el.appendChild(tx); el.appendChild(ar);
+      return el;
+    }
+    function activeOrder() { try { return (typeof activeOrderBarData !== 'undefined') ? activeOrderBarData : null; } catch (e) { return null; } }
+    // Track button (opens that order's live tracking, where the Cancel button is) and/or the support call button.
+    function supportButtons(ob, track, call) {
+      var b = listBox(), ph = String(window.SUPPORT_PHONE || '').trim();
+      function addTrack() {
+        if (!ob) return;
+        var tb = bigBtn('button', '\uD83D\uDEF5', 'ഓർഡർ ട്രാക്ക് ചെയ്യൂ', (ob.restName || '') + (ob.orderNumber ? ' \u00B7 ' + ob.orderNumber : ''));
+        tb.onclick = function () {
+          var from = 'home'; try { var sc = document.querySelector('.screen.active'); if (sc) from = sc.id.replace('screen-', ''); } catch (e) {}
+          close(); try { openTrackOrder(ob, from); } catch (e) {}
+        };
+        b.appendChild(tb);
+      }
+      function addCall() {
+        if (!ph) return;
+        var cb = bigBtn('a', '\uD83D\uDCDE', 'കസ്റ്റമർ സപ്പോർട്ടിനെ വിളിക്കൂ', ph);
+        cb.href = 'tel:' + ph.replace(/[^\d+]/g, '');
+        b.appendChild(cb);
+      }
+      if (call === 'first') { addCall(); if (track) addTrack(); } else { if (track) addTrack(); if (call) addCall(); }
+    }
+    // Cancel: first ask WHY, then act on the reason (the next sentence the customer says is taken as the reason).
+    var cancelAsk = 0;
+    function reasonAnswer(t) {
+      if (!cancelAsk || Date.now() - cancelAsk > 120000) { cancelAsk = 0; return false; }
+      cancelAsk = 0;
+      if (/വേണ്ട|വേണ്ടാ|\bno\b|\bnever ?mind\b|ക്യാൻസൽ ചെയ്യുന്നില്ല/.test(t) && t.split(' ').length <= 4) { speakReply('ശരി, ഓർഡർ ക്യാൻസൽ ചെയ്യുന്നില്ല.'); return true; }
+      var ob = activeOrder();
+      if (!ob) { speakReply('ഇപ്പോൾ ക്യാൻസൽ ചെയ്യാൻ ആക്ടീവ് ഓർഡർ ഒന്നുമില്ല.'); return true; }
+      if (/അത്യാവശ്യ|അർജന്റ്|അർജൻറ്|\burgent|emergency|എമർജൻസി|പെട്ടെന്ന്/.test(t)) {
+        speakReply('മനസ്സിലായി, അത്യാവശ്യമാണല്ലേ. ഷോപ്പ് ഓർഡർ സ്വീകരിച്ചിട്ടുണ്ടെങ്കിൽ ഇവിടെ നിന്ന് ക്യാൻസൽ പറ്റില്ല. ഉടനെ സപ്പോർട്ടിനെ വിളിക്കൂ.');
+        supportButtons(ob, true, 'first');
+      } else if (/ലേറ്റ്|താമസ|\blate\b|വൈകി|വൈകുന്ന|ഒരുപാട് സമയ|ഇതുവരെ വന്നില്ല/.test(t)) {
+        speakReply('ഓർഡർ വൈകിയതിൽ ക്ഷമിക്കണം. ആദ്യം ട്രാക്ക് ചെയ്ത് ഡ്രൈവർ എവിടെ എത്തി എന്ന് നോക്കൂ. എന്നിട്ടും വേണ്ടെങ്കിൽ അവിടെ നിന്ന് ക്യാൻസൽ ചെയ്യാം.');
+        supportButtons(ob, true, true);
+      } else if (/പേയ്മെന്റ്|പേയ്മന്റ്|പണം|പൈസ|കാശ്|\bpayment|\bmoney/.test(t)) {
+        speakReply('പേയ്മെന്റ് കാര്യമാണെങ്കിൽ കസ്റ്റമർ സപ്പോർട്ടിനെ വിളിക്കൂ, അവർ നോക്കിത്തരും.');
+        supportButtons(ob, false, 'first');
+      } else {
+        speakReply('ശരി, മനസ്സിലായി. ഷോപ്പ് ഓർഡർ സ്വീകരിക്കുന്നതിന് മുൻപാണെങ്കിൽ ട്രാക്ക് പേജിലെ ക്യാൻസൽ ബട്ടൺ അമർത്തിയാൽ മതി. സ്വീകരിച്ചെങ്കിൽ സപ്പോർട്ടിനെ വിളിക്കൂ.');
+        supportButtons(ob, true, true);
+      }
+      return true;
+    }
+    function supportAnswer(t) {
+      if (/ടാക്സി|ഓട്ടോ|\b(taxi|auto)\b/.test(t)) return false;
+      var cancel = /ക്യാൻസൽ|കാൻസൽ|റദ്ദ്|\bcancel/.test(t);
+      var help = /സപ്പോർട്ട്|സപ്പോർട്|\bsupport\b|customer care|കസ്റ്റമർ കെയർ|ഹെൽപ്പ്|ഹെൽപ്|\bhelp\b|പരാതി|കംപ്ലൈന്റ്|കമ്പ്ലൈന്റ്|complain|റീഫണ്ട്|\brefund|പണം തിരിച്ച്|പൈസ തിരിച്ച്|കാശ് തിരിച്ച്|ഫോൺ നമ്പർ|phone number|\bcontact\b/.test(t);
+      var issue = /(ഓർഡർ|ഭക്ഷണം|ഐറ്റം).*(തെറ്റ്|കിട്ടിയില്ല|വന്നില്ല|ലേറ്റ്|താമസ|ചീത്ത|കേടായ|കുറവ്)|(തെറ്റ്|കിട്ടിയില്ല|വന്നില്ല|ലേറ്റ്|താമസ|ചീത്ത|കേടായ|കുറവ്).*(ഓർഡർ|ഭക്ഷണം|ഐറ്റം)|\b(wrong|missing|late|cold|stale)\b/.test(t);
+      if (!(cancel || help || issue)) return false;
+      var ob = activeOrder(), ph = String(window.SUPPORT_PHONE || '').trim();
+      if (cancel) {
+        if (!ob) { speakReply('ഇപ്പോൾ ക്യാൻസൽ ചെയ്യാൻ ആക്ടീവ് ഓർഡർ ഒന്നുമില്ല.'); return true; }
+        cancelAsk = Date.now();   // the next sentence = the reason
+        speakReply('ഓർഡർ ക്യാൻസൽ ചെയ്യുന്നതിന്റെ കാരണം എന്താണ്? പറയൂ.');
+        return true;
+      }
+      if (issue) { speakReply('ക്ഷമിക്കണം. കസ്റ്റമർ സപ്പോർട്ടിനെ വിളിച്ചാൽ ഉടനെ ശരിയാക്കാം.'); supportButtons(ob, !!ob, true); return true; }
+      speakReply(ph ? 'കസ്റ്റമർ സപ്പോർട്ടിലേക്ക് ഇവിടെ നിന്ന് വിളിക്കാം.' : 'ക്ഷമിക്കണം, ഇപ്പോൾ സപ്പോർട്ട് നമ്പർ ലഭ്യമല്ല.');
+      supportButtons(ob, false, true);
+      return true;
+    }
+    // Questions about how the app is built (code, servers, AI, prompts...) are never answered, and never sent to the AI.
+    function techBlocked(t) {
+      return /കോഡ്|\bcode\b|സോഴ്സ്|\bsource\b|\bhtml\b|\bjavascript\b|\bfirebase\b|\bapi\b|ഡാറ്റാബേസ്|\bdatabase\b|\bserver\b|സെർവർ|\bprompt\b|പ്രോംപ്റ്റ്|ഇൻസ്ട്രക്ഷൻ|\binstructions?\b|ഹാക്ക്|\bhack|\bapk\b|\bworker\b|\bgemini\b|\bgpt\b|\bchatgpt\b|\bclaude\b|\bopenai\b|ഏത് എഐ|ഏത് ai|ആര് ഉണ്ടാക്കി|\bdeveloper\b|ഡെവലപ്പർ/.test(t);
+    }
+    function localAnswer0(raw) {
+      var t = clean(raw);
+      if (techBlocked(t)) { cancelAsk = 0; speakReply('ക്ഷമിക്കണം, ആപ്പിന്റെ ടെക്നിക്കൽ കാര്യങ്ങൾ പറഞ്ഞുതരാൻ എനിക്ക് പറ്റില്ല. ഭക്ഷണം, ഓർഡർ, ഡെലിവറി, സപ്പോർട്ട് എന്നിവയിൽ സഹായിക്കാം.'); return true; }
+      try { if (reasonAnswer(t)) return true; } catch (e) {}
+      try { if (lastCallAnswer(t)) return true; } catch (e) {}
+      try { if (supportAnswer(t)) return true; } catch (e) {}
+      try { if (trackAnswer(t)) return true; } catch (e) {}
+      var found = search(t);
       if (found && !allItems().length) { speakReply('മെനു ലോഡ് ആകുന്നു, ഒന്നുകൂടി ചോദിക്കൂ.'); return true; }
       var addW = /ആഡ്|ചേർക്ക|ചേർത്ത|\badd\b/.test(t), cartW = /കാർട്ട|കാർട്|കാർഡ|\bcart\b/.test(t);
       if (!found && !/നല്ല|പോപ്പുലർ|സജസ്റ്റ്|popular|best|suggest/.test(t) && !/ഓർഡർ|\border/.test(t)) {
@@ -31367,7 +31572,18 @@ body:has(#order-summary-overlay.show) #nv-fab,body:has(#order-summary-overlay.ac
       }
       if (found) {
         if (!found.list.length) { speakReply('ക്ഷമിക്കണം, അത് ഇപ്പോൾ കാണുന്നില്ല.'); return true; }
-        var add = addW || cartW;
+        var add = addW || cartW || /ഓർഡർ|\border\b/.test(t);
+        // "add / order <dish>": the NEAREST open shop that has it -> put it in the cart -> straight to checkout.
+        if (add && found.exact && found.list.length) {
+          var openL = found.list.filter(function (x) { return !x.closed; });
+          if (openL.length) {
+            var kmOf = function (x) { var k = null; try { k = neshShopKm(x.r); } catch (e) {} return k == null ? 1e9 : k; };
+            openL.sort(function (a, b) { return kmOf(a) - kmOf(b); });
+            var near = openL[0].r, same = openL.filter(function (x) { return x.r.id === near.id; });
+            if (same.length === 1) { pickItem(same[0], true, true); return true; }
+            speakReply('ഏറ്റവും അടുത്ത കട ' + near.name + '. ഏത് ഐറ്റം വേണം?'); showList(same, true); return true;
+          }
+        }
         if (add && found.exact && found.list.length === 1 && !found.list[0].closed) { pickItem(found.list[0], true); return true; }
         var said = t.split(' ').filter(function (w) { return found.terms.some(function (re) { return re.test(w); }); }).join(' ');
         speakReply(!found.exact ? 'അതേ ഐറ്റം ഇല്ല, സമാനമായവ ഇതാ.' : add ? 'ഏത് കടയിൽ നിന്ന് വേണം?' : (said ? said + ' ഉണ്ട്. ' : 'ഉണ്ട്. ') + 'താഴെ നിന്ന് തിരഞ്ഞെടുക്കൂ.');
@@ -31376,6 +31592,56 @@ body:has(#order-summary-overlay.show) #nv-fab,body:has(#order-summary-overlay.ac
         return true;
       }
       return false;
+    }
+
+    // ---- A shop named in the sentence ("Koyas Mandi-ൽ നിന്ന് ഓർഡർ ചെയ്യൂ"): only THAT shop is used; closed -> say so. ----
+    // Shop words that are also dish words (mandi, alfaham...) never identify a shop, so a dish is not mistaken for a shop.
+    var SHOP_GENERIC = /^(restaurant|restaurants|hotel|hotels|catering|service|services|kitchen|food|foods|cafe|bakery|house|family|fast|arabian|the|and|store|stores|shop|mart)$/;
+    function findShops(t) {
+      var toks = t.split(' ').map(pkey).filter(function (k) { return k.length >= 3; });
+      if (!toks.length) return null;
+      var itemK = {}; allItems().forEach(function (x) { clean(x.it.name).split(' ').forEach(function (w) { var k = pkey(w); if (k) itemK[k] = 1; }); });
+      var best = [], bs = 0;
+      shops().forEach(function (r) {
+        var ws = clean(r.name).split(' ').filter(function (w) { return w.length > 2 && !SHOP_GENERIC.test(w); })
+          .map(function (w) { return { w: w, k: pkey(w) }; }).filter(function (y) { return y.k.length >= 3 && !itemK[y.k]; });
+        var hit = ws.filter(function (y) { return toks.some(function (k) { return pclose(k, y.k); }); });
+        if (!hit.length) return;
+        if (hit.length > bs) { bs = hit.length; best = [{ r: r, hit: hit }]; } else if (hit.length === bs) best.push({ r: r, hit: hit });
+      });
+      return best.length ? best : null;
+    }
+    function shopIsClosed(r) { var c = false; try { c = !!(r.shopUnavailable || (getShopClosedInfo(r) || {}).closed); } catch (e) {} return c; }
+    function openShopOnly(r) {
+      close();
+      var go = function () { state.category = r.businessType || 'hotel'; openRestaurant(r.id); };
+      if (typeof requireLocationThen === 'function') requireLocationThen(go); else go();
+    }
+    function showShopButtons(arr) {
+      var b = listBox();
+      arr.forEach(function (o) {
+        var btn = document.createElement('button'); btn.type = 'button';
+        btn.style.cssText = 'display:block;width:100%;text-align:left;margin:6px 0;padding:12px 14px;border-radius:12px;border:1px solid var(--field-border,#F2E2A6);background:var(--field-bg,#FFF8DF);color:inherit;font:inherit;font-weight:700';
+        var km = null; try { km = neshShopKm(o.r); } catch (e) {}
+        btn.textContent = o.r.name + (km != null ? ' \u00B7 ' + (km < 10 ? km.toFixed(1) : Math.round(km)) + ' km' : '') + (shopIsClosed(o.r) ? ' (അടച്ചിരിക്കുന്നു)' : '');
+        btn.onclick = function () { if (!shopIsClosed(o.r)) openShopOnly(o.r); };
+        b.appendChild(btn);
+      });
+    }
+    function localAnswer(raw) {
+      var t = clean(raw), hit = null;
+      try { hit = findShops(t); } catch (e) {}
+      if (!hit) return localAnswer0(raw);
+      if (hit.length > 1) {   // two shops fit the name: ask, never guess
+        speakReply('ഏത് കടയാണ്?'); showShopButtons(hit); return true;
+      }
+      var r = hit[0].r;
+      if (shopIsClosed(r)) { speakReply(r.name + ' ഇപ്പോൾ അടച്ചിരിക്കുകയാണ്.'); return true; }
+      var keys = hit[0].hit.map(function (y) { return y.k; });
+      var rest = t.split(' ').filter(function (w) { var k = pkey(w); return !(k.length >= 3 && keys.some(function (q) { return pclose(k, q); })); }).join(' ');
+      scopeShop = r;
+      try { if (localAnswer0(rest)) return true; } finally { scopeShop = null; }
+      speakReply('ശരി, ' + r.name + ' തുറക്കാം.'); openShopOnly(r); return true;   // only the shop was named
     }
 
     function handle(text) {
@@ -31397,7 +31663,7 @@ body:has(#order-summary-overlay.show) #nv-fab,body:has(#order-summary-overlay.ac
     // ---- In-app (Android WebView) voice: WebView has no Web Speech API, so the voice is recorded with MediaRecorder
     // (works with the microphone permission the app already has), cut automatically when the customer stops talking,
     // and sent as one small clip to the speech-to-text server. Browsers that have webkitSpeechRecognition keep the old path.
-    var STT_URL = 'https://nesh-stt.neshgroup1.workers.dev';   // Cloudflare worker: see stt-worker.js
+    // No speech server: voice is recognised only by the phone's own free recogniser (app plugin / browser).
     var isNat = false; try { isNat = !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform()); } catch (e) {}
     var CANREC = !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia && window.MediaRecorder);
     // Android app: the phone's own speech recogniser (free, no server). Needs the SpeechRecognition plugin in the native build;
@@ -31405,17 +31671,17 @@ body:has(#order-summary-overlay.show) #nv-fab,body:has(#order-summary-overlay.ac
     var NS = null; try { NS = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.SpeechRecognition; } catch (e) {}
     var NATSR = !!(isNat && NS && NS.start);
     var natBase = '', natId = -1, natFails = 0, natLis = false;
-    var REC_MODE = !NATSR && CANREC && (!SR || isNat);
+    var REC_MODE = false;   // recording + server speech-to-text is switched off for good
     // Old app build (no speech plugin inside): voice cannot open the microphone there, so send the customer to Play Store to update.
     var OLDNAT = isNat && !NATSR, updTimer = 0;
     function openUpdate() {
       var u = 'https://play.google.com/store/apps/details?id=com.neshgroup.nesh';
       try { window.open(u, '_blank'); } catch (e) { try { location.href = u; } catch (x) {} }
     }
-    var UPD_MSG = 'ഹായ്, ഞാൻ NESH ആണ്. എനിക്കൊരു ചെറിയ അപ്ഡേറ്റ് ഉണ്ട്. Play Store-ൽ പോയി അപ്ഡേറ്റ് ചെയ്താൽ മാത്രമേ എനിക്ക് സജീവമാകാൻ പറ്റൂ. ഞാൻ ഇപ്പോൾ നിങ്ങളെ അങ്ങോട്ട് കൊണ്ടുപോകാം.';
+    var UPD_MSG = 'ഹായ്, ഞാൻ നെഷ് ആണ്. എനിക്കൊരു ചെറിയ അപ്ഡേറ്റ് ഉണ്ട്. പ്ലേ സ്റ്റോറിൽ പോയി അപ്ഡേറ്റ് ചെയ്താൽ മാത്രമേ എനിക്ക് സജീവമാകാൻ പറ്റൂ. ഞാൻ ഇപ്പോൾ നിങ്ങളെ അങ്ങോട്ട് കൊണ്ടുപോകാം.';
     function needUpdate(now) {
       clearTimeout(updTimer);
-      say.textContent = ''; hint.textContent = 'അപ്ഡേറ്റ് ചെയ്യാൻ NESH അമർത്തൂ';
+      say.textContent = ''; hint.textContent = 'അപ്ഡേറ്റ് ചെയ്യാൻ നെഷ് അമർത്തൂ';
       if (now) { ttsSeq++; stopClip(); rep.textContent = UPD_MSG; openUpdate(); return; }   // tapped: go straight to Play Store
       // straight on opening (no hello): the assistant says it in one server voice, then Play Store opens (also if the voice cannot be made)
       speakReply(UPD_MSG, function () { updTimer = setTimeout(function () { if (ov.classList.contains('on')) openUpdate(); }, 400); });
@@ -31447,7 +31713,7 @@ body:has(#order-summary-overlay.show) #nv-fab,body:has(#order-summary-overlay.ac
         var blob = new Blob(R.chunks, { type: (mr.mimeType || 'audio/webm').split(';')[0] });
         R.chunks = [];
         var ctl = window.AbortController ? new AbortController() : null, tm = setTimeout(function () { try { ctl && ctl.abort(); } catch (e) {} }, 12000);
-        fetch(STT_URL, { method: 'POST', headers: { 'Content-Type': blob.type || 'audio/webm' }, body: blob, signal: ctl ? ctl.signal : undefined })
+        fetch('about:blank', { method: 'POST', headers: { 'Content-Type': blob.type || 'audio/webm' }, body: blob, signal: ctl ? ctl.signal : undefined })
           .then(function (r) { if (!r.ok) throw new Error('stt'); return r.json(); })
           .then(function (j) {
             clearTimeout(tm);
@@ -31490,7 +31756,7 @@ body:has(#order-summary-overlay.show) #nv-fab,body:has(#order-summary-overlay.ac
           var thr = Math.max(0.025, floor * 2.2);
           if (rms > thr) { if (!R.spoke) { R.spoke = true; speechAt = now; hint.textContent = 'കേൾക്കുന്നു…'; } lastVoice = now; }
           if (R.spoke && (now - lastVoice > SILENCE_MS || now - speechAt > MAX_TALK_MS)) rFinish();
-          else if (!R.spoke && now - t0 > NOSPEECH_MS) { rAbort(); listening = false; mic.classList.remove('rec'); hint.textContent = 'സംസാരിക്കാൻ NESH അമർത്താം'; }
+          else if (!R.spoke && now - t0 > NOSPEECH_MS) { rAbort(); listening = false; mic.classList.remove('rec'); hint.textContent = 'സംസാരിക്കാൻ നെഷ് അമർത്താം'; }
         }, 60);
       }).catch(function (e) {
         if (id !== turn) return;
@@ -31526,11 +31792,16 @@ body:has(#order-summary-overlay.show) #nv-fab,body:has(#order-summary-overlay.ac
     if (document.readyState === 'complete') later(); else window.addEventListener('load', later);
     // Greeting first, mic after it: the phone cannot tell our speaker voice from the customer's.
     // Tapping the mic / NESH during the greeting stops it and listens at once.
+    // The hello is said once per hour; every other time the assistant opens, it goes straight to listening.
+    var GREET_KEY = 'nesh_voice_greet_at', GREET_GAP = 1 * 3600 * 1000;
+    function greetedRecently() { try { var a = Number(localStorage.getItem(GREET_KEY)) || 0; return a > 0 && Date.now() - a >= 0 && Date.now() - a < GREET_GAP; } catch (e) { return false; } }
     function greet() {
       stopRec(); ttsSeq++; stopClip();
+      if (greetedRecently()) { say.textContent = ''; listBox().textContent = ''; rep.textContent = 'വേറെ എന്ത് സഹായമാണ് വേണ്ടത്?'; startRec(true); return; }   // already greeted: just ask what else, text only, mic opens at once
+      try { localStorage.setItem(GREET_KEY, String(Date.now())); } catch (e) {}
       var id = turn, done = false;
       say.textContent = ''; listBox().textContent = ''; rep.textContent = HELLO;
-      hint.textContent = 'സംസാരിക്കാൻ NESH അമർത്താം';
+      hint.textContent = 'സംസാരിക്കാൻ നെഷ് അമർത്താം';
       function over() { if (done) return; done = true; clearTimeout(max); if (id === turn && ov.classList.contains('on')) { stopClip(); startRec(); } }
       var max = setTimeout(over, 7000);
       function play() {
@@ -31608,7 +31879,7 @@ body:has(#order-summary-overlay.show) #nv-fab,body:has(#order-summary-overlay.ac
     }
     function startRec(keep) {
       if (OLDNAT) { needUpdate(false); return; }
-      if (!SR && !CANREC && !NATSR) { hint.textContent = 'ഈ ഫോണിൽ വോയിസ് ലഭ്യമല്ല, ടൈപ്പ് ചെയ്യൂ'; return; }
+      if (!SR && !NATSR) { hint.textContent = 'ഈ ഫോണിൽ വോയിസ് ലഭ്യമല്ല, ടൈപ്പ് ചെയ്യൂ'; return; }
       try { window.speechSynthesis && window.speechSynthesis.cancel(); } catch (e) {}
       stopRec(); ttsSeq++; stopClip();
       heard = ''; listening = true; mic.classList.add('rec');
@@ -31646,6 +31917,37 @@ body:has(#order-summary-overlay.show) #nv-fab,body:has(#order-summary-overlay.ac
   } catch (e) {}
 })();
 </script>
+<style id="nv-list-pro">
+/* AI result cards: richer, animated, feels like the assistant's own answer */
+#nv-sheet #nv-list{max-height:38vh !important;padding:2px 2px 6px;scrollbar-width:none}
+#nv-sheet #nv-list::-webkit-scrollbar{display:none}
+#nv-list .nv-lh{display:flex;align-items:center;gap:6px;margin:4px 4px 8px;font:800 12px/1 Poppins,Inter,sans-serif;letter-spacing:.4px;color:#FFE066;text-shadow:0 0 12px rgba(255,200,40,.55);animation:nvLhIn .45s ease-out both}
+@keyframes nvLhIn{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+#nv-sheet #nv-list button.nv-card{position:relative;display:flex !important;align-items:center;gap:12px;width:100%;text-align:left;margin:0 0 10px !important;padding:10px 12px 10px 10px !important;border-radius:20px !important;border:0 !important;color:#2B2410 !important;font:inherit;overflow:hidden;
+  background:linear-gradient(135deg,#FFFFFF 0%,#FFF9E3 60%,#FFF0B8 100%) !important;
+  box-shadow:0 1px 0 rgba(255,255,255,.9) inset,0 8px 22px rgba(0,0,0,.28),0 0 0 1px rgba(255,216,77,.35);
+  opacity:0;transform:translateY(16px) scale(.97);animation:nvCardIn .5s cubic-bezier(.2,.9,.3,1.15) forwards;animation-delay:calc(var(--i,0)*85ms + 120ms);-webkit-tap-highlight-color:transparent}
+#nv-sheet #nv-list button.nv-card::after{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;background:linear-gradient(110deg,transparent 35%,rgba(255,255,255,.75) 50%,transparent 65%);transform:translateX(-120%);animation:nvShine 1.1s ease-out forwards;animation-delay:calc(var(--i,0)*85ms + 420ms)}
+#nv-sheet #nv-list button.nv-card:active{transform:scale(.98);transition:transform .12s}
+@keyframes nvCardIn{to{opacity:1;transform:none}}
+@keyframes nvShine{to{transform:translateX(120%)}}
+.nv-card .nv-img{width:76px;height:76px;border-radius:16px;object-fit:cover;flex:none;background:#F4EDD6;box-shadow:0 0 0 3px #fff,0 6px 14px rgba(43,36,16,.22)}
+.nv-card .nv-tx{flex:1;min-width:0;display:block}
+.nv-card .nv-best{display:inline-block;font:800 10.5px/1 Poppins,Inter,sans-serif;font-style:normal;letter-spacing:.3px;color:#fff;padding:4px 8px;border-radius:999px;margin-bottom:5px;background:linear-gradient(135deg,#4f46e5,#9333ea,#db2777);box-shadow:0 2px 8px rgba(147,51,234,.45)}
+.nv-card .nv-nm{display:block;font:800 16.5px/1.25 Poppins,Inter,sans-serif;color:#2B2410;letter-spacing:-.1px}
+.nv-card .nv-meta{display:flex;align-items:center;flex-wrap:wrap;gap:6px 8px;margin-top:6px}
+.nv-card .nv-shop{font:600 12.5px/1.3 Inter,sans-serif;color:#6b5d2e;min-width:0}
+.nv-card .nv-shop::before{content:"\1F3EA ";font-size:12px}
+.nv-card .nv-price{font-style:normal;font:800 13px/1 Poppins,Inter,sans-serif;color:#FFD84D;background:#2B2410;padding:5px 10px;border-radius:999px;box-shadow:0 2px 6px rgba(43,36,16,.3)}
+#nv-sheet #nv-list button.nv-card .nv-addbtn{align-self:center}
+/* assistant answer bubble: glowing, with a typing-style reveal */
+#nv-sheet #nv-reply:not(:empty){position:relative;border-radius:18px 18px 18px 6px;padding:12px 14px 12px 40px;font-weight:700;font-size:15.5px;line-height:1.5;color:#2B2410;
+  background:linear-gradient(135deg,#FFF6CF,#FFE58A);box-shadow:0 0 0 1px rgba(255,216,77,.6),0 8px 24px rgba(242,183,5,.35);animation:nvBub .4s cubic-bezier(.2,.9,.3,1.2) both}
+#nv-sheet #nv-reply:not(:empty)::before{content:"\2728";position:absolute;left:12px;top:10px;font-size:18px;filter:drop-shadow(0 0 6px rgba(168,85,247,.6));animation:nvSpark 2.2s ease-in-out infinite}
+@keyframes nvBub{from{opacity:0;transform:translateY(8px) scale(.97)}to{opacity:1;transform:none}}
+@keyframes nvSpark{50%{transform:scale(1.18) rotate(12deg)}}
+@media (prefers-reduced-motion:reduce){#nv-sheet #nv-list button.nv-card{animation:none;opacity:1;transform:none}#nv-sheet #nv-list button.nv-card::after,#nv-sheet #nv-reply::before,#nv-list .nv-lh,#nv-sheet #nv-reply{animation:none}}
+</style>
 <style id="nv-found-css">
 .item-card2.nv-found{position:relative;outline:3px solid #F2B705;outline-offset:-1px;animation:nvFound 1.1s ease-in-out 4}
 .item-card2.nv-found::before{content:"നിങ്ങൾ തിരഞ്ഞത്";position:absolute;top:6px;left:6px;z-index:3;background:#F2B705;color:#2B2410;font:800 11px/1 Inter,sans-serif;padding:5px 8px;border-radius:8px;box-shadow:0 2px 6px rgba(0,0,0,.25);pointer-events:none}
