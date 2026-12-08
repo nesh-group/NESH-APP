@@ -31062,6 +31062,7 @@ body:has(#order-summary-overlay.show) #nv-fab,body:has(#order-summary-overlay.ac
 #nv-bar{display:flex;align-items:center;gap:10px}
 #nv-bar button{flex:none;width:54px;height:54px;margin:0;padding:0;border:0;border-radius:50%;background:#33290A;color:#FFD84D;display:flex;align-items:center;justify-content:center;font-size:28px;cursor:pointer;box-shadow:none;-webkit-tap-highlight-color:transparent}
 #nv-bar svg{width:26px;height:26px}
+#nv-bar #nv-mic{display:none}
 #nv-bar #nv-mic.rec{background:#F2B705;color:#2B2410;animation:none}
 #nv-bar #nv-mic::before,#nv-bar #nv-mic::after{display:none}
 #nv-bar #nv-pill{flex:1;width:auto;border-radius:999px;overflow:hidden;position:relative;background:#1d1703;color:#fff;font:800 15px/1 Poppins,Inter,sans-serif;letter-spacing:3px;border:1px solid rgba(255,216,77,.35)}
@@ -31140,7 +31141,12 @@ body:has(#order-summary-overlay.show) #nv-fab,body:has(#order-summary-overlay.ac
 
     // Better voice: pre-recorded clips (voice/<intent>.wav). If a clip is missing, the phone's own voice is used.
     var clip = null;
-    function stopClip() { try { if (clip) { clip.pause(); clip = null; } } catch (e) {} }
+    var sounds = [];   // every voice started, so that none can keep talking after close
+    function newSound(url) { var a = new Audio(url); sounds.push(a); return a; }
+    function stopClip() {
+      sounds.concat(clip || []).forEach(function (a) { try { a.onended = a.onplaying = null; a.pause(); a.muted = true; } catch (e) {} });
+      sounds = []; clip = null;
+    }
     function playClip(key, text) {
       var fell = false;
       function fb() { if (fell) return; fell = true; speak(text); }
@@ -31155,13 +31161,15 @@ body:has(#order-summary-overlay.show) #nv-fab,body:has(#order-summary-overlay.ac
     function show(intent) {
       var text = REPLY[intent] || REPLY.other;
       rep.textContent = text;   // text only: no pre-recorded clips, no phone voice
+      resume();
     }
 
     // The AI's own free-text reply -> server voice (Sobhana). Never the phone's own voice:
     // if the server cannot make the voice, the Sobhana "slow" clip is played and the reply text stays on screen.
     var ttsSeq = 0;
     function speakReply(text, done) {
-      function end() { var f = done; done = null; if (f && my === ttsSeq) f(); }
+      var ended = false;
+      function end() { if (ended || my !== ttsSeq) return; ended = true; if (done) done(); else resume(); }
       stopClip();
       var my = ++ttsSeq, over = false;
       rep.textContent = '…'; listBox().style.display = 'none';
@@ -31183,7 +31191,7 @@ body:has(#order-summary-overlay.show) #nv-fab,body:has(#order-summary-overlay.ac
           if (over || my !== ttsSeq) return;
           over = true;
           stopClip();
-          clip = new Audio(URL.createObjectURL(b));
+          clip = newSound(URL.createObjectURL(b));
           clip.onended = end;
           clip.onplaying = reveal;
           var pr = clip.play();
@@ -31192,6 +31200,10 @@ body:has(#order-summary-overlay.show) #nv-fab,body:has(#order-summary-overlay.ac
         .catch(function () { clearTimeout(tm); giveUp(); });
     }
 
+    function resume() {
+      var my = ttsSeq;
+      setTimeout(function () { if (my === ttsSeq && !listening && ov.classList.contains('on') && document.activeElement !== inp) startRec(true); }, 400);
+    }
     function classify(text) {
       rep.textContent = '…';
       var done = false;
@@ -31273,11 +31285,31 @@ body:has(#order-summary-overlay.show) #nv-fab,body:has(#order-summary-overlay.ac
         b.appendChild(btn);
       });
     }
-    function nav(msg, fn) { speakReply(msg, function () { ov.classList.remove('on'); fn(); }); }
+    function nav(msg, fn) {
+      var done = false, t = null;
+      function go() { if (done) return; done = true; clearTimeout(t); ov.classList.remove('on'); stopRec(); fn(); }
+      speakReply(msg, go);
+      var my = ttsSeq; t = setTimeout(function () { if (my === ttsSeq) go(); }, 6000);
+    }
     function localAnswer(raw) {
       var t = clean(raw), found = search(t);
       if (found && !allItems().length) { speakReply('മെനു ലോഡ് ആകുന്നു, ഒന്നുകൂടി ചോദിക്കൂ.'); return true; }
       var addW = /ആഡ്|ചേർക്ക|ചേർത്ത|\badd\b/.test(t), cartW = /കാർട്ട|കാർട്|കാർഡ|\bcart\b/.test(t);
+      if (!found && !/നല്ല|പോപ്പുലർ|സജസ്റ്റ്|popular|best|suggest/.test(t) && !/ഓർഡർ|\border/.test(t)) {
+        var cards = [
+          [/മാർട്ട|മാർട്|\bmart\b|ഓൺലൈൻ ഷോപ്പ്/, 'cat-card-online-shop', 'ശരി, നെഷ് മാർട്ട് തുറക്കാം.'],
+          [/ഗ്രോസറി|പലചരക്ക്|grocer/, 'cat-card-groceries', 'ശരി, പലചരക്ക് തുറക്കാം.'],
+          [/പ്രവാസി|ഹാംപ|pravasi|hamper/, 'cat-card-pravasi', 'ശരി, പ്രവാസി ഹാംപേഴ്സ് തുറക്കാം.'],
+          [/ബസ്|\bbus\b/, 'cat-card-bus', 'ശരി, ബസ് തുറക്കാം.'],
+          [/ഫുഡ്|ഫൂഡ്|ഭക്ഷണം|\bfood\b/, 'cat-card-food', 'ശരി, ഫുഡ് തുറക്കാം.']
+        ];
+        for (var c = 0; c < cards.length; c++) {
+          if (cards[c][0].test(t) && $(cards[c][1])) {
+            (function (id) { nav(cards[c][2], function () { $(id).click(); }); })(cards[c][1]);
+            return true;
+          }
+        }
+      }
       if (!found) {
         if (/ഹോം|\bhome\b|ആദ്യ പേജ്/.test(t)) { nav('ശരി, ഹോം പേജിലേക്ക് പോകാം.', goToCategoryScreen); return true; }
         if (cartW) { nav('ശരി, കാർട്ട് തുറക്കാം.', function () { $('nd-cart') && $('nd-cart').click(); }); return true; }
@@ -31312,76 +31344,79 @@ body:has(#order-summary-overlay.show) #nv-fab,body:has(#order-summary-overlay.ac
 
     // Speech recognition (Malayalam)
     var SR = window.SpeechRecognition || window.webkitSpeechRecognition, rec = null, listening = false;
-    var NOTHING_MS = 30000, PAUSE_MS = 3000;   // no speech at all / silence after speaking
+    var NOTHING_MS = 30 * 60 * 1000, PAUSE_MS = 3000;   // no speech at all / silence after speaking
     var turn = 0, quiet = null, heard = '';
     function stopRec() {
-      listening = false; greeting = false; turn++; clearTimeout(quiet); mic.classList.remove('rec');
+      listening = false; turn++; clearTimeout(quiet); mic.classList.remove('rec');
       try { if (rec) rec.abort(); } catch (e) {}
     }
     function finish() {
       var text = heard.trim();
       stopRec();
       if (text) { handle(text); return; }
-      hint.textContent = 'മൈക്ക് അമർത്തി മലയാളത്തിൽ സംസാരിക്കൂ';
+      close();
     }
     // Greeting plays while the mic is already open; the customer can talk over it.
-    var HELLO = 'ഹായ്, ഞാൻ നിങ്ങളെ എങ്ങനെ സഹായിക്കണം?', helloUrl = null, helloLoad = null, greeting = false, greetEnd = 0;
+    var HELLO = 'ഹായ്, നെഷ് തിരഞ്ഞെടുത്തതിന് നന്ദി. ഞങ്ങൾ നിങ്ങളെ എങ്ങനെ സഹായിക്കണം?', helloUrl = null, helloLoad = null;
     function loadHello() {
-      return helloLoad || (helloLoad = fetch(TTS_URL, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text: HELLO }) })
-        .then(function (r) { if (!r.ok) throw new Error('tts'); return r.blob(); })
+      var ok = function (r) { if (!r.ok) throw new Error('hello'); return r.blob(); };
+      // Own recorded file first (voice/hello.mp3); the voice server only if the file is missing.
+      return helloLoad || (helloLoad = fetch('voice/hello.mp3').then(ok)
+        .catch(function () { return fetch(TTS_URL, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text: HELLO }) }).then(ok); })
         .then(function (b) { return (helloUrl = URL.createObjectURL(b)); })
         .catch(function () { helloLoad = null; }));
     }
-    setTimeout(loadHello, 3000);   // ready before the first tap, so it speaks at once
+    // small file, fetched only after the app has finished opening
+    function later() { setTimeout(loadHello, 3000); }
+    if (document.readyState === 'complete') later(); else window.addEventListener('load', later);
+    // Greeting first, mic after it: the phone cannot tell our speaker voice from the customer's.
+    // Tapping the mic / NESH during the greeting stops it and listens at once.
     function greet() {
-      var id = turn;
-      rep.textContent = HELLO; greeting = true; arm(NOTHING_MS);
-      function over() { if (id !== turn || !greeting) return; greeting = false; greetEnd = Date.now(); if (!heard) arm(NOTHING_MS); }
+      stopRec(); ttsSeq++; stopClip();
+      var id = turn, done = false;
+      say.textContent = ''; listBox().textContent = ''; rep.textContent = HELLO;
+      hint.textContent = 'സംസാരിക്കാൻ NESH അമർത്താം';
+      function over() { if (done) return; done = true; clearTimeout(max); if (id === turn && ov.classList.contains('on')) { stopClip(); startRec(); } }
+      var max = setTimeout(over, 7000);
       function play() {
-        if (id !== turn || heard || !helloUrl) { over(); return; }
-        clip = new Audio(helloUrl); clip.onended = over;
+        if (done || id !== turn) return;
+        if (!helloUrl) { over(); return; }
+        clip = newSound(helloUrl); clip.onended = over;
         var pr = clip.play(); if (pr && pr.catch) pr.catch(over);
       }
       if (helloUrl) play(); else loadHello().then(play);
-    }
-    // The mic can hear our own greeting: drop those words.
-    function noEcho(t) {
-      if (!greeting && Date.now() - greetEnd > 1500) return t;
-      var own = clean(HELLO).split(' ');
-      return t.split(/\s+/).filter(function (w) {
-        w = clean(w);
-        return w && !own.some(function (o) { return o === w || (w.length > 2 && o.indexOf(w.slice(0, 3)) === 0); });
-      }).join(' ');
     }
     function arm(ms) { clearTimeout(quiet); quiet = setTimeout(finish, ms); }
     // The phone ends recognition at every small pause, so it is restarted until our own timer says "done".
     function run(id) {
       var base = heard, r = rec = new SR();
-      r.lang = 'ml-IN'; r.interimResults = true; r.continuous = false;
+      r.lang = 'ml-IN'; r.interimResults = true; r.continuous = true;
       r.onresult = function (e) {
         if (id !== turn) return;
         var s = '';
-        for (var i = 0; i < e.results.length; i++) s += e.results[i][0].transcript;
-        s = noEcho(s.trim());
+        for (var i = 0; i < e.results.length; i++) {   // some Android phones repeat the whole sentence in each result
+          var p = e.results[i][0].transcript.trim();
+          s = p.indexOf(s) === 0 ? p : s + ' ' + p;
+        }
+        s = s.trim();
         if (!s) return;
-        if (greeting) { greeting = false; stopClip(); rep.textContent = ''; }   // customer is talking: stop the greeting
         var next = (base + ' ' + s).trim();
         if (next && next !== heard) { heard = next; say.textContent = next; arm(PAUSE_MS); }
       };
       r.onerror = function (e) {
-        if (id !== turn || e.error === 'no-speech' || e.error === 'aborted') return;
+        if (id !== turn || (e.error !== 'not-allowed' && e.error !== 'service-not-allowed')) return;   // anything else: just keep listening
         stopRec();
         hint.textContent = e.error === 'not-allowed' ? 'മൈക്ക് അനുമതി നൽകൂ' : 'കേൾക്കാൻ പറ്റിയില്ല, ഒന്നുകൂടി ശ്രമിക്കൂ';
       };
       r.onend = function () { setTimeout(function () { if (id === turn && listening) run(id); }, 150); };
       try { r.start(); } catch (e) { stopRec(); }
     }
-    function startRec() {
+    function startRec(keep) {
       if (!SR) { hint.textContent = 'ഈ ഫോണിൽ വോയിസ് ലഭ്യമല്ല, ടൈപ്പ് ചെയ്യൂ'; return; }
       try { window.speechSynthesis && window.speechSynthesis.cancel(); } catch (e) {}
       stopRec(); ttsSeq++; stopClip();
       heard = ''; listening = true; mic.classList.add('rec');
-      hint.textContent = 'കേൾക്കുന്നു… സംസാരിക്കൂ'; say.textContent = ''; rep.textContent = ''; listBox().textContent = '';
+      hint.textContent = 'കേൾക്കുന്നു… സംസാരിക്കൂ'; if (keep !== true) { say.textContent = ''; rep.textContent = ''; listBox().textContent = ''; }
       arm(NOTHING_MS);
       run(turn);
     }
@@ -31397,11 +31432,15 @@ body:has(#order-summary-overlay.show) #nv-fab,body:has(#order-summary-overlay.ac
     sheet.appendChild(bar);
     sheet.insertBefore($('nv-row'), bar);
     kb.onclick = function () { if (sheet.classList.toggle('typing')) { stopRec(); inp.focus(); } };
-    pill.onclick = function () { mic.click(); };
-    mic.addEventListener('click', function () { if (listening) { if (heard) finish(); else { stopRec(); stopClip(); } } else { startRec(); greet(); } });
-    fab.addEventListener('click', function () { ov.classList.add('on'); $('nv-sheet').classList.remove('typing'); say.textContent = ''; startRec(); greet(); });
+    pill.onclick = function () { if (!listening) startRec(); else if (heard) finish(); };
+    document.addEventListener('visibilitychange', function () { if (document.hidden && ov.classList.contains('on')) close(); });
+    mic.addEventListener('click', function () { if (listening) { if (heard) finish(); else { stopRec(); stopClip(); } } else { startRec(); } });
+    fab.addEventListener('click', function () { ov.classList.add('on'); $('nv-sheet').classList.remove('typing'); say.textContent = ''; greet(); });
     function close() { ttsSeq++; stopRec(); stopClip(); try { window.speechSynthesis && window.speechSynthesis.cancel(); } catch (e) {} ov.classList.remove('on'); }
     $('nv-x').addEventListener('click', close);
+    $('nv-x').addEventListener('touchstart', function () { stopClip(); }, { passive: true });   // silent the moment it is touched
+    window.addEventListener('popstate', function () { if (ov.classList.contains('on')) close(); });   // phone back button
+    window.addEventListener('pagehide', close);
     ov.addEventListener('click', function (e) { if (e.target === ov) close(); });
     $('nv-go').addEventListener('click', function () { var v = inp.value; inp.value = ''; handle(v); });
     inp.addEventListener('focus', stopRec);

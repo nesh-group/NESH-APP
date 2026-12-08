@@ -1,0 +1,17 @@
+<!DOCTYPE html>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<body style="font:18px sans-serif;padding:24px;text-align:center">
+<button id="b" style="font:inherit;padding:14px 20px">hello.mp3 ഉണ്ടാക്കുക</button><p id="m"></p><div id="o"></div>
+<script>
+b.onclick = function () {
+  m.textContent = 'ഉണ്ടാക്കുന്നു…';
+  fetch('https://api.neshapp.in/tts', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text: 'ഹായ്, നെഷ് തിരഞ്ഞെടുത്തതിന് നന്ദി. ഞങ്ങൾ നിങ്ങളെ എങ്ങനെ സഹായിക്കണം?' }) })
+    .then(function (r) { if (!r.ok) throw new Error(r.status); return r.blob(); })
+    .then(function (x) {
+      var u = URL.createObjectURL(x);
+      o.innerHTML = '<audio controls src="' + u + '"></audio><p><a download="hello.mp3" href="' + u + '">⬇ Download hello.mp3</a></p>';
+      m.textContent = 'റെഡി';
+    })
+    .catch(function (e) { m.textContent = 'പറ്റിയില്ല: ' + e.message; });
+};
+</script>
