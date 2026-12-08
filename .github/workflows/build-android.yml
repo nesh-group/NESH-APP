@@ -724,6 +724,8 @@ jobs:
           npm install @capacitor/haptics@$CAP
           npm install @capacitor-firebase/authentication@$CAP firebase
           npm install @capacitor/camera@$CAP @capacitor/browser@$CAP @capacitor/network@$CAP @capacitor/device@$CAP @capacitor/clipboard@$CAP
+          # Phone's own (free) speech recognition for the NESH voice assistant: no server needed inside the app
+          npm install @capacitor-community/speech-recognition@$CAP
           # needed by the updater's instant-apply modes (autoSplashscreen)
           npm install @capacitor/splash-screen@$CAP
           # Live Update plugin: its major version must match Capacitor's major version
@@ -1392,7 +1394,7 @@ jobs:
           s = open(p).read()
           a = '<uses-permission android:name="android.permission.INTERNET" />'
           assert a in s, "INTERNET permission line not found"
-          s = s.replace(a, a + '\n    <uses-permission android:name="android.permission.RECORD_AUDIO" />\n    <uses-feature android:name="android.hardware.microphone" android:required="false" />', 1)
+          s = s.replace(a, a + '\n    <uses-permission android:name="android.permission.RECORD_AUDIO" />\n    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />\n    <uses-feature android:name="android.hardware.microphone" android:required="false" />', 1)
           open(p, "w").write(s)
           PYEOF
 
@@ -1975,6 +1977,22 @@ jobs:
           PYEOF
           grep -n -A3 "<queries>" android/app/src/main/AndroidManifest.xml
 
+      # Android 11+ hides other apps unless declared: lets the app find the phone's speech recognition service
+      # (Google) used by the NESH voice assistant.
+      - name: Allow the app to see the speech recognition service (queries)
+        run: |
+          python3 - << 'PYEOF'
+          p = "android/app/src/main/AndroidManifest.xml"
+          s = open(p).read()
+          q = '<intent><action android:name="android.speech.RecognitionService" /></intent>'
+          if "<queries>" in s:
+              s = s.replace("<queries>", "<queries>\n        " + q, 1)
+          else:
+              s = s.replace("<application", "<queries>\n        " + q + "\n    </queries>\n\n    <application", 1)
+          open(p, "w").write(s)
+          PYEOF
+          grep -n -A4 "<queries>" android/app/src/main/AndroidManifest.xml
+
       # Android App Links: tapping a shared product/shop link
       # (https://nesh-group.github.io/NESH-APP/?shop=..&item=..) opens THIS app
       # straight on that product when it is installed. Needs
@@ -2025,8 +2043,8 @@ jobs:
       # This build: versionCode 16 / 1.0.15 (previous upload used 15). Raise both again for every Play upload.
       - name: Set version code and name
         run: |
-          sed -i "s/versionCode 1/versionCode 16/" android/app/build.gradle
-          sed -i 's/versionName "1.0"/versionName "1.0.15"/' android/app/build.gradle
+          sed -i "s/versionCode 1/versionCode 17/" android/app/build.gradle
+          sed -i 's/versionName "1.0"/versionName "1.0.16"/' android/app/build.gradle
           grep -E "versionCode|versionName" android/app/build.gradle
 
       - name: Fix Kotlin stdlib duplicate class conflict
