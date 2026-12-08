@@ -17931,9 +17931,13 @@ function openRestaurant(id, opts) {
   // different shop's checkout (or a completed order) and shouldn't carry over.
   state.discountReveal = null;
   menuSearchInput.value = '';
+  let _askPortion = null;
   if (opts && opts.addItemId != null && state.selectedRestaurant) {   // "Add" from Home search: put 1 in the cart + show it first, in the one and only render below
     const _ai = (state.selectedRestaurant.items || []).find(x => x.id === opts.addItemId);
-    if (_ai) {
+    if (_ai && hasSizes(_ai) && !isWeightUnit(_ai.unit)) {   // item with portions: do NOT add blindly - open the shop, then ask the portion (same sheet as the normal + button)
+      window.__neshPin = { shopId: id, itemId: _ai.id };
+      _askPortion = _ai;
+    } else if (_ai) {
       if (isWeightUnit(_ai.unit)) setSelectedGrams(_ai.id, getSelectedGrams(_ai));
       if (hasSizes(_ai)) setSelectedSize(_ai.id, getSelectedSize(_ai));   // default (first) portion/size
       state.cart[_ai.id] = (Number(state.cart[_ai.id]) || 0) + 1;
@@ -17951,6 +17955,7 @@ function openRestaurant(id, opts) {
   showScreen('menu');
   persistScreen('menu', { restaurantId: id, cart: state.cart });
   if (opts && opts.addItemId != null) { try { persistCart(); } catch (e) {} try { updateCartBar(); } catch (e) {} }
+  if (_askPortion) { const _pi = _askPortion; setTimeout(() => { try { neshOpenSizeSheet(_pi); } catch (e) { console.error(e); } }, 120); }   // shop is open: ask the portion straight away
 }
 // Home food tile -> open the shop's menu, scroll to the tapped item and flash it
 // (no single-item full view).
@@ -31290,23 +31295,213 @@ body:has(#order-summary-overlay.show) #nv-fab,body:has(#order-summary-overlay.ac
       return { exact: exact.length > 0, ntok: toks.length, terms: words.map(function (w) { return new RegExp(w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')); }),
                list: pool.map(function (s) { return s.x; }) };
     }
-    function search(t) {
-      var all = allItems();
+    // ===== NESH smart match v2: Malayalam <-> English names, grocery/food aware, no random matches =====
+    // Malayalam speech is turned into roman letters (real transliteration, vowels kept), compared with the menu words
+    // by a weighted edit distance, and common Malayalam food/grocery words are mapped to their English menu names.
+    var ML_C = {'ക':'k','ഖ':'k','ഗ':'g','ഘ':'g','ങ':'ng','ച':'ch','ഛ':'ch','ജ':'j','ഝ':'j','ഞ':'nj','ട':'t','ഠ':'t','ഡ':'d','ഢ':'d','ണ':'n','ത':'t','ഥ':'t','ദ':'d','ധ':'d','ന':'n','പ':'p','ഫ':'f','ബ':'b','ഭ':'b','മ':'m','യ':'y','ര':'r','റ':'r','ല':'l','ള':'l','ഴ':'zh','വ':'v','ശ':'sh','ഷ':'sh','സ':'s','ഹ':'h'};
+    var ML_CH = {'ൻ':'n','ർ':'r','ൽ':'l','ൾ':'l','ൺ':'n','ൿ':'k'};
+    var ML_V = {'അ':'a','ആ':'a','ഇ':'i','ഈ':'i','ഉ':'u','ഊ':'u','എ':'e','ഏ':'e','ഐ':'ai','ഒ':'o','ഓ':'o','ഔ':'au','ഋ':'ru'};
+    var ML_S = {'ാ':'a','ി':'i','ീ':'i','ു':'u','ൂ':'u','െ':'e','േ':'e','ൈ':'ai','ൊ':'o','ോ':'o','ൗ':'au','ൃ':'ru'};
+    function mlRoman(w) {
+      w = String(w || '').replace(/[\u200c\u200d]/g, '');
+      var out = '', i = 0, n = w.length;
+      while (i < n) {
+        var c = w[i], r = ML_C[c];
+        if (r) {
+          if (w[i + 1] === '\u0D4D' && w[i + 2] === 'റ' && (c === 'റ' || c === 'ന')) { r = (c === 'റ') ? 'tt' : 'nt'; i += 2; }   // റ്റ = tt, ന്റ = nt
+          var nx = w[i + 1];
+          if (nx === '\u0D4D') { out += r; i += 2; continue; }
+          if (ML_S[nx]) { out += r + ML_S[nx]; i += 2; continue; }
+          out += r + 'a'; i++; continue;
+        }
+        if (ML_CH[c]) { out += ML_CH[c]; i++; continue; }
+        if (ML_V[c]) { out += ML_V[c]; i++; continue; }
+        if (c === 'ം') { out += 'm'; i++; continue; }
+        if (/[a-z0-9]/i.test(c)) out += c;
+        i++;
+      }
+      return out;
+    }
+    // roman -> one comparable form (p/b/f/v/m alike, t/d alike, k/g/c alike, s/ch/j alike; vowels kept but cheap)
+    var RN = { b: 'p', f: 'p', v: 'p', w: 'p', m: 'p', c: 'k', g: 'k', q: 'k', d: 't', j: 's', z: 's', x: 's', y: 'i', h: '' };
+    function rnorm(s) {
+      s = String(s || '').toLowerCase().replace(/[^a-z]/g, '');
+      s = s.replace(/ph/g, 'f').replace(/sh|ch|zh|jh/g, 's').replace(/th|dh/g, 't').replace(/bh/g, 'b').replace(/kh|gh/g, 'k').replace(/c(?=[eiy])/g, 's');
+      s = s.replace(/[a-z]/g, function (c) { var m = RN[c]; return m === undefined ? c : m; });
+      if (s.length > 3) s = s.replace(/e$/, '');
+      return s.replace(/(.)\1+/g, '$1');
+    }
+    var VOWRE = /[aeiou]/;
+    function wlev(a, b) {
+      var n = a.length, m = b.length, prev = [0], cur, i, j;
+      for (j = 1; j <= m; j++) prev[j] = prev[j - 1] + (VOWRE.test(b[j - 1]) ? 0.4 : 1);
+      for (i = 1; i <= n; i++) {
+        cur = [prev[0] + (VOWRE.test(a[i - 1]) ? 0.4 : 1)];
+        for (j = 1; j <= m; j++) {
+          var x = a[i - 1], y = b[j - 1];
+          var sub = x === y ? 0 : (VOWRE.test(x) && VOWRE.test(y) ? 0.3 : 1);
+          cur[j] = Math.min(prev[j - 1] + sub, prev[j] + (VOWRE.test(x) ? 0.4 : 1), cur[j - 1] + (VOWRE.test(y) ? 0.4 : 1));
+        }
+        prev = cur;
+      }
+      return prev[m];
+    }
+    function near(a, b) {   // a = what was said, b = a menu word (both rnorm'ed)
+      if (!a || !b) return false;
+      if (a === b) return true;
+      var sh = a.length < b.length ? a : b, lg = a.length < b.length ? b : a;
+      if (sh.length >= 4 && lg.indexOf(sh) === 0) return true;   // "chick" ~ "chicken", "milk" ~ "milkshake"
+      var L = lg.length;
+      if (L < 3 || sh.length < 3 || lg.length - sh.length > (L >= 8 ? 2 : 1)) return false;
+      var allow = L < 4 ? 0.35 : L < 7 ? 0.8 : L < 9 ? 1.0 : 1.5;   // short words: only vowel slips; long words: one wrong consonant is fine
+      return wlev(a, b) <= allow;
+    }
+    // strict form (no sound merging) for English words, so "fig" is never "big"
+    function snorm(s) { s = String(s || '').toLowerCase().replace(/[^a-z]/g, '').replace(/(.)\1+/g, '$1'); return s.length > 3 ? s.replace(/e$/, '') : s; }
+    function nearS(a, b) {
+      if (!a || !b) return false;
+      if (a === b) return true;
+      var sh = a.length < b.length ? a : b, lg = a.length < b.length ? b : a;
+      if (sh.length >= 4 && lg.indexOf(sh) === 0) return true;
+      var L = lg.length;
+      if (L < 4 || lg.length - sh.length > 1) return false;
+      return wlev(a, b) <= (L < 6 ? 0.35 : L < 9 ? 1.0 : 1.4);
+    }
+    // Malayalam word -> English menu names (grocery items marked g)
+    var DICT = [
+      ['തക്കാളി', 'tomato', 1], ['സവാള|ഉള്ളി', 'onion', 1], ['ഉരുളക്കിഴങ്ങ്', 'potato', 1], ['പാൽ', 'milk', 1], ['തൈര്', 'curd yogurt', 1], ['അരി', 'rice', 1],
+      ['പഞ്ചസാര', 'sugar', 1], ['ഉപ്പ്', 'salt', 1], ['വെളിച്ചെണ്ണ', 'coconut oil', 1], ['എണ്ണ', 'oil', 1], ['മുളക്', 'chilli chili', 1], ['മല്ലി', 'coriander', 1],
+      ['മഞ്ഞൾ', 'turmeric', 1], ['ഇഞ്ചി', 'ginger', 1], ['വെളുത്തുള്ളി', 'garlic', 1], ['ക്യാരറ്റ്|കാരറ്റ്|ക്യാരട്ട്', 'carrot', 1], ['ബീറ്റ്റൂട്ട്', 'beetroot', 1],
+      ['വെണ്ടക്ക', 'okra ladies finger', 1], ['വഴുതന', 'brinjal eggplant', 1], ['പയർ', 'beans', 1], ['കാബേജ്', 'cabbage', 1], ['വെള്ളരി', 'cucumber', 1], ['മത്തങ്ങ', 'pumpkin', 1],
+      ['പഴം|വാഴപ്പഴം|ഏത്തപ്പഴം', 'banana', 1], ['മാങ്ങ|മാമ്പഴം', 'mango', 1], ['ആപ്പിൾ', 'apple', 1], ['ഓറഞ്ച്', 'orange', 1], ['മുന്തിരി', 'grape grapes', 1], ['മാതളം|അനാർ', 'pomegranate anar', 1],
+      ['തണ്ണിമത്തൻ', 'watermelon', 1], ['പപ്പായ|കപ്പളങ്ങ', 'papaya', 1], ['പൈനാപ്പിൾ|കൈതച്ചക്ക', 'pineapple', 1], ['തേങ്ങ', 'coconut', 1], ['നാരങ്ങ', 'lemon lime', 1],
+      ['ഈന്തപ്പഴം|ഈത്തപ്പഴം', 'dates', 1], ['അത്തിപ്പഴം', 'fig', 1], ['മുട്ട', 'egg', 1], ['നെയ്യ്', 'ghee', 1], ['വെണ്ണ', 'butter', 1], ['ചീസ്', 'cheese', 1], ['ബിസ്കറ്റ്', 'biscuit', 1],
+      ['ചോക്ലേറ്റ്|ചോക്ലറ്റ്', 'chocolate', 1], ['ബ്രെഡ്|റൊട്ടി', 'bread', 1], ['വെള്ളം', 'water', 1], ['ചിപ്സ്', 'chips', 1], ['ചായപ്പൊടി', 'tea powder', 1],
+      ['കോഴി|ചിക്കൻ', 'chicken'], ['ഇറച്ചി', 'meat'], ['ആട്ടിറച്ചി|മട്ടൻ', 'mutton'], ['ബീഫ്', 'beef'], ['മീൻ|ഫിഷ്', 'fish'], ['ചെമ്മീൻ', 'prawn shrimp'], ['ഞണ്ട്', 'crab'],
+      ['ചായ', 'tea chai'], ['കാപ്പി|കോഫി', 'coffee'], ['പൊറോട്ട|പൊറാട്ട|പറോട്ട', 'parotta porotta paratha'], ['ചപ്പാത്തി', 'chapati chappathi'], ['ദോശ', 'dosa'], ['ഇഡ്ഡലി|ഇഡലി', 'idli'],
+      ['പുട്ട്', 'puttu'], ['അപ്പം', 'appam'], ['ഇടിയപ്പം', 'idiyappam'], ['പായസം', 'payasam'], ['ഐസ് ?ക്രീം', 'ice cream icecream'], ['ജ്യൂസ്', 'juice'], ['ഷേക്ക്', 'shake'], ['സർബത്ത്|ശർബത്ത്', 'sarbath sharbat'],
+      ['അവിൽ|അവിൽ', 'avil aval'], ['ഫലൂദ|ഫാലൂദ|ഫലൂദാ', 'falooda faluda'], ['ബിരിയാണി|ബിരിയാനി', 'biriyani biryani'], ['ബർഗർ|ബർഗ്ഗർ', 'burger'], ['പിസ|പിസ്സ', 'pizza'], ['ഷവർമ|ഷവർമ്മ|ഷവായ', 'shawarma'],
+      ['മന്തി', 'mandi'], ['കുഴിമന്തി', 'kuzhimandi'], ['ഫ്രൈഡ് ?റൈസ്', 'fried rice'], ['നൂഡിൽസ്|നൂഡിൽ', 'noodles'], ['സാൻഡ്വിച്ച്|സാൻഡ്‌വിച്ച്', 'sandwich'], ['കേക്ക്', 'cake'], ['മോജിറ്റോ|മൊജിറ്റോ', 'mojito'], ['പനീർ', 'paneer']
+    ].map(function (d) { return { re: new RegExp('^(' + d[0] + ')'), en: d[1].split(' '), g: !!d[2], keys: d[0] }; });
+    var GROC_EN = {}; DICT.forEach(function (d) { if (d.g) d.en.forEach(function (e) { GROC_EN[rnorm(e)] = 1; }); });
+    // words that are only "asking" or "navigating", never the dish itself (whole words only, so real names are never cut)
+    var STOP_ML = /^(ഉണ്ടോ|ഉണ്ട്|ഇല്ലേ|വേണോ|വേണം|വേണ്ടേ|കിട്ടുമോ|കിട്ടും|തരാമോ|തരുമോ|എനിക്ക്|ആഡ്|ഓർഡർ|ചെയ്യണം|ചെയ്യൂ|ചെയ്യുക|ചെയ്യ|കൊണ്ടുവരൂ|തരൂ|ചേർക്കൂ|എടുക്ക്|എടുക്കൂ|ഒന്ന്|ഒരു|നല്ല|ഇതിൽ|ഏതാ|എന്താ|പറയൂ|കൂടി|ഫുഡ്|ഫൂഡ്|ഭക്ഷണം|ഹോം|കാർട്ട്|കാർട്|മാർട്ട്|മാർട്|ഗ്രോസറി|പലചരക്ക്|പ്രവാസി|ഹാംപേഴ്സ്|ബസ്|ടാക്സി|ഓട്ടോ|ഓർഡേഴ്സ്|തുറക്ക്|തുറക്കൂ|തുറക്കാം|പോകൂ|പോണം|കാണിക്കൂ|കാണിക്ക്)$/;
+    var STOP_EN = /^(add|cart|the|have|shop|food|please|order|want|need|is|there|any|me|show|open|get)$/;
+    var ASK_END = /(യുണ്ടോ|ഉണ്ടോ|ഉണ്ട്|ഇല്ലേ|വേണോ|വേണം|തരാമോ|കിട്ടുമോ)$/;
+    function contentTokens(t) {
+      var seen = {};
+      return String(t || '').split(' ').map(function (w) { return STOP_ML.test(w) || STOP_EN.test(w) ? '' : w.replace(ASK_END, ''); })
+        .filter(function (w) { if (w.length < 2 || seen[w]) return false; return (seen[w] = 1); });
+    }
+    function candsFor(tok) {
+      var g = { tok: tok, cands: [], known: false, g: false };
+      if (/[a-z]/.test(tok)) {
+        var k = rnorm(tok); g.cands.push({ k: k, s: snorm(tok) }); if (GROC_EN[k]) g.g = true;
+        DICT.forEach(function (d) { d.en.forEach(function (e) { if (rnorm(e) === k) { g.known = true; } }); });   // an English dish word we know
+        return g;
+      }
+      g.cands.push({ k: rnorm(mlRoman(tok)), s: null });
+      DICT.forEach(function (d) {
+        if (d.re.test(tok)) { g.known = true; if (d.g) g.g = true; d.en.forEach(function (e) { g.cands.push({ k: rnorm(e), s: snorm(e) }); }); }
+      });
+      return g;
+    }
+    var NKC = (typeof WeakMap === 'function') ? new WeakMap() : null;
+    function itemWords(it) {
+      var c = NKC && NKC.get(it); if (c && c.n === it.name) return c.w;
+      var w = clean(it.name).split(' ').filter(function (x) { return x.length > 1 && !/^[0-9]+$/.test(x); }).map(function (x) {
+        var ml = /[\u0d00-\u0d7f]/.test(x); return { raw: x, k: ml ? rnorm(mlRoman(x)) : rnorm(x), s: ml ? null : snorm(x) };
+      }).filter(function (x) { return x.k.length >= 2; });
+      var base = w.slice();   // "al faham" also matches as one word "alfam" (split / joined spellings)
+      for (var bi = 0; bi + 1 < base.length; bi++) {
+        var jn = base[bi].raw + base[bi + 1].raw, mlj = /[\u0d00-\u0d7f]/.test(jn);
+        w.push({ raw: base[bi].raw + ' ' + base[bi + 1].raw, k: mlj ? rnorm(mlRoman(jn)) : rnorm(jn), s: mlj ? null : snorm(jn) });
+      }
+      if (NKC) NKC.set(it, { n: it.name, w: w });
+      return w;
+    }
+    function kmShop(r) { var k = null; try { k = neshShopKm(r); } catch (e) {} return (k == null || isNaN(k)) ? 1e9 : k; }
+    function isPop(x) { try { return (x.r.popularItems || []).indexOf(x.it.id) >= 0; } catch (e) { return false; } }
+    function candHit(c, w) { return (c.s && w.s) ? nearS(c.s, w.s) : near(c.k, w.k); }
+    // groups: [{cands,known,g}] ; returns {exact, ntok, terms, list, notFound} or null
+    function smartRun(groups, all) {
+      if (!groups.length) return null;
+      var res = all.map(function (x) {
+        var ws = itemWords(x.it);
+        return groups.map(function (g) {
+          for (var i = 0; i < ws.length; i++) for (var j = 0; j < g.cands.length; j++) if (candHit(g.cands[j], ws[i])) return ws[i].raw;
+          return null;
+        });
+      });
+      groups.forEach(function (g, gi) { g.inMenu = res.some(function (r) { return r[gi]; }); });
+      var use = groups.map(function (g, i) { return i; }).filter(function (i) { return groups[i].inMenu || groups[i].known; });
+      if (!use.length) return null;   // nothing we recognise: random words are NOT matched to random items
+      var scored = [];
+      all.forEach(function (x, xi) {
+        var m = use.filter(function (gi) { return res[xi][gi]; }).length;
+        if (m) scored.push({ x: x, m: m, hw: use.map(function (gi) { return res[xi][gi]; }).filter(Boolean) });
+      });
+      if (!scored.length) return { exact: false, ntok: use.length, terms: [], list: [], notFound: true };
+      var exact = scored.filter(function (s) { return s.m === use.length; });
+      var pool;
+      if (exact.length) {   // all exact matches, then other dishes of the same kind ("alfam mandi" -> every mandi)
+        var lastG = use[use.length - 1];
+        pool = use.length < 2 ? exact : exact.concat(scored.filter(function (s) { return s.m < use.length && res[all.indexOf(s.x)][lastG]; }));
+      } else pool = scored.filter(function (s) { return use.length < 2 || s.m >= Math.ceil(use.length / 2); });
+      if (!pool.length) return { exact: false, ntok: use.length, terms: [], list: [], notFound: true };
+      var wantG = use.some(function (gi) { return groups[gi].g; });
+      pool = pool.map(function (s, i) { return { s: s, i: i }; });
+      pool.sort(function (a, b) {
+        if (b.s.m !== a.s.m) return b.s.m - a.s.m;
+        if (!!a.s.x.closed !== !!b.s.x.closed) return a.s.x.closed ? 1 : -1;
+        var ag = a.s.x.r.businessType === 'groceries', bg = b.s.x.r.businessType === 'groceries';
+        if (ag !== bg) return (ag === wantG) ? -1 : 1;   // grocery words -> grocery shops first; dishes -> restaurants first
+        var ka = kmShop(a.s.x.r), kb = kmShop(b.s.x.r);
+        if (Math.abs(ka - kb) > 0.05) return ka - kb;     // NEAREST shop on top
+        var pa = isPop(a.s.x), pb = isPop(b.s.x);
+        if (pa !== pb) return pa ? -1 : 1;                // popular items of that shop first
+        return a.i - b.i;
+      });
+      var seen = {}, words = [];
+      pool.slice(0, 12).forEach(function (p) { p.s.hw.forEach(function (w) { if (!seen[w]) { seen[w] = 1; words.push(w); } }); });
+      return { exact: exact.length > 0, ntok: use.length, grocery: wantG,
+               terms: words.map(function (w) { return new RegExp(w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')); }),
+               list: pool.map(function (p) { return p.s.x; }) };
+    }
+    function smartSearch(t, all) { return smartRun(contentTokens(t).map(candsFor), all); }
+    // Terms given by the AI (English names + spellings of ONE wanted item): union of what each spelling finds
+    function termsSearch(terms, all) {
+      var merged = [], ids = {}, anyExact = false, grocery = false, words = [];
+      (terms || []).slice(0, 5).forEach(function (term) {
+        var f = smartSearch(clean(term), all);
+        if (!f || !f.list.length) return;
+        if (f.exact) anyExact = true;
+        if (f.grocery) grocery = true;
+        if (anyExact && !f.exact) return;
+        f.list.forEach(function (x) { var id = x.r.id + '|' + x.it.id; if (!ids[id]) { ids[id] = 1; merged.push(x); } });
+        words = words.concat(f.terms);
+      });
+      if (!merged.length) return null;
+      return { exact: anyExact, terms: words, list: merged, grocery: grocery };
+    }
+    function searchOld(t, all) {
       var terms = FOODS.filter(function (f) { return new RegExp(f[0]).test(t); }).map(function (f) { return new RegExp(f[1] + '|' + f[0]); });
       if (!terms.length) {   // typed English names, or menus written in Malayalam
         terms = t.split(' ').filter(function (w) { return w.length > 2 && !/^(add|cart|the|have|shop|food|ഉണ്ടോ|വേണം)$/.test(w); })
           .filter(function (w) { return all.some(function (x) { return (' ' + clean(x.it.name) + ' ').indexOf(' ' + w + ' ') >= 0; }); })
           .map(function (w) { return new RegExp(w); });
       }
-      var ph = null; try { ph = phonetic(t, all); } catch (e) {}
-      if (!terms.length) return ph;   // nothing known by name: use the sound match
+      if (!terms.length) return null;   // nothing known by name: no random sound-alike guesses
       var has = function (x) { return function (re) { return re.test(clean(x.it.name)); }; };
       var exact = all.filter(function (x) { return terms.every(has(x)); });
       var old = { exact: exact.length > 0, terms: terms, list: exact.length ? exact : all.filter(function (x) { return terms.some(has(x)); }) };
-      // a dish name of 2+ words ("peri peri mandi") that matches by sound is more precise than just "mandi"
-      if (ph && ph.exact && ph.ntok >= 2 && ph.list.length && (ph.list.length < old.list.length || !old.list.length)) return ph;
-      if (!old.list.length && ph) return ph;
       return old;
+    }
+    function search(t) {
+      var all = allItems(), r = null;
+      try { r = smartSearch(t, all); } catch (e) {}
+      if (r) return r;
+      return searchOld(t, all);
     }
     function popular() {
       var all = allItems().filter(function (x) { return !x.closed && x.r.businessType !== 'groceries'; }), out = [], seen = {};
@@ -31331,7 +31526,7 @@ body:has(#order-summary-overlay.show) #nv-fab,body:has(#order-summary-overlay.ac
         state.category = x.r.businessType || 'hotel';
         openRestaurant(x.r.id, add && !x.closed ? { addItemId: x.it.id } : { pinItemId: x.it.id });
         markItem(x.it.id);
-        if (checkout && add && !x.closed) {   // same as tapping the cart bar of that shop: order summary -> checkout
+        if (checkout && add && !x.closed && !(x.it && Array.isArray(x.it.sizes) && x.it.sizes.length && x.it.unit !== 'gram' && x.it.unit !== 'kg')) {   // portion items: choose the portion first, no auto-checkout   // same as tapping the cart bar of that shop: order summary -> checkout
           setTimeout(function () { try { var cb = document.getElementById('cart-btn'); if (cb) cb.click(); } catch (e) {} }, 150);
         }
       };
@@ -31345,7 +31540,7 @@ body:has(#order-summary-overlay.show) #nv-fab,body:has(#order-summary-overlay.ac
     function showList(list, add) {
       var b = listBox();
       if (list.length && !b.querySelector('.nv-lh')) { var lh = document.createElement('div'); lh.className = 'nv-lh'; lh.textContent = '\u2728 നെഷ് AI നിർദ്ദേശിക്കുന്നു'; b.appendChild(lh); }
-      list.slice(0, 8).forEach(function (x, idx) {
+      list.slice(0, 12).forEach(function (x, idx) {
         var btn = document.createElement('button');
         btn.type = 'button';
         btn.className = 'nv-card';
@@ -31534,6 +31729,58 @@ body:has(#order-summary-overlay.show) #nv-fab,body:has(#order-summary-overlay.ac
     function techBlocked(t) {
       return /കോഡ്|\bcode\b|സോഴ്സ്|\bsource\b|\bhtml\b|\bjavascript\b|\bfirebase\b|\bapi\b|ഡാറ്റാബേസ്|\bdatabase\b|\bserver\b|സെർവർ|\bprompt\b|പ്രോംപ്റ്റ്|ഇൻസ്ട്രക്ഷൻ|\binstructions?\b|ഹാക്ക്|\bhack|\bapk\b|\bworker\b|\bgemini\b|\bgpt\b|\bchatgpt\b|\bclaude\b|\bopenai\b|ഏത് എഐ|ഏത് ai|ആര് ഉണ്ടാക്കി|\bdeveloper\b|ഡെവലപ്പർ/.test(t);
     }
+    // Show what was found: spoken confirmation + the cards (the customer picks / taps Add +).
+    function presentFound(found, t) {
+      if (!found.list.length) { speakReply('ക്ഷമിക്കണം, അത് ഇപ്പോൾ കാണുന്നില്ല.'); return; }
+      var addW = /ആഡ്|ചേർക്ക|ചേർത്ത|\badd\b/.test(t), cartW = /കാർട്ട|കാർട്|കാർഡ|\bcart\b/.test(t);
+      var add = addW || cartW || /ഓർഡർ|\border\b/.test(t);
+      // "add / order <dish>": the NEAREST open shop that has it -> put it in the cart -> straight to checkout.
+      if (add && found.exact && found.list.length) {
+        var openL = found.list.filter(function (x) { return !x.closed; });
+        if (openL.length) {
+          var kmOf = function (x) { var k = null; try { k = neshShopKm(x.r); } catch (e) {} return k == null ? 1e9 : k; };
+          openL.sort(function (a, b) { return kmOf(a) - kmOf(b); });
+          var near0 = openL[0].r, same = openL.filter(function (x) { return x.r.id === near0.id; });
+          if (same.length === 1) { pickItem(same[0], true, true); return; }
+          speakReply('ഏറ്റവും അടുത്ത കട ' + near0.name + '. ഏത് ഐറ്റം വേണം?'); showList(same, true); return;
+        }
+      }
+      if (add && found.exact && found.list.length === 1 && !found.list[0].closed) { pickItem(found.list[0], true); return; }
+      // say back the customer's own word(s), in Malayalam
+      var said = contentTokens(t).filter(function (w) { return /[\u0d00-\u0d7f]/.test(w); }).slice(0, 2).join(' ');
+      if (said.length > 30) said = '';
+      speakReply(!found.exact ? 'അതേ ഐറ്റം ഇല്ല, സമാനമായവ ഇതാ.' : add ? 'ഏത് കടയിൽ നിന്ന് വേണം?' : (said ? said + ' ഉണ്ട്. ' : 'ഉണ്ട്. ') + 'താഴെ നിന്ന് തിരഞ്ഞെടുക്കൂ.');
+      showList(found.list, add);
+      if (!add && !found.grocery) bgSearch(bgWord(found));
+    }
+    // Unsure match (or nothing matched): the AI reads the sentence like a person would, fixes the speech-to-text spelling,
+    // and gives the item's English names; those are matched against the REAL menu, so only real items are ever shown.
+    // Sure matches (the common case) never reach here, so they stay instant.
+    function aiFind(text, local) {
+      var sc = scopeShop, my = ttsSeq, done = false;
+      rep.textContent = '…';
+      function fallback() { if (local && local.list.length) presentFound(local, text); else show('slow'); }
+      var timer = setTimeout(function () { if (done) return; done = true; if (my === ttsSeq) fallback(); }, 7000);
+      fetch(WORKER, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text: text, find: true }) })
+        .then(function (r) { return r.json(); })
+        .then(function (j) {
+          if (done) return; done = true; clearTimeout(timer);
+          if (my !== ttsSeq) return;   // the customer already said something new
+          var type = j && j.type;
+          if (type === 'product' && j.terms && j.terms.length) {
+            var f = null;
+            try { scopeShop = sc; f = termsSearch(j.terms, allItems()); } catch (e) {} finally { scopeShop = null; }
+            if (f && f.list.length) { presentFound(f, text); return; }
+            if (local && local.list.length) { presentFound(local, text); return; }
+            speakReply('ക്ഷമിക്കണം, അത് ഇപ്പോൾ കാണുന്നില്ല.'); return;
+          }
+          if (type === 'unclear') { if (local && local.list.length) { presentFound(local, text); return; } speakReply('മനസ്സിലായില്ല, ഒന്നുകൂടി പറയാമോ?'); return; }
+          if (j && typeof j.reply === 'string' && j.reply.trim()) { speakReply(j.reply.trim()); return; }
+          if (local && local.list.length) { presentFound(local, text); return; }
+          show(j && REPLY[j.intent] ? j.intent : 'other');
+        })
+        .catch(function () { if (done) return; done = true; clearTimeout(timer); if (my === ttsSeq) fallback(); });
+    }
     function localAnswer0(raw) {
       var t = clean(raw);
       if (techBlocked(t)) { cancelAsk = 0; speakReply('ക്ഷമിക്കണം, ആപ്പിന്റെ ടെക്നിക്കൽ കാര്യങ്ങൾ പറഞ്ഞുതരാൻ എനിക്ക് പറ്റില്ല. ഭക്ഷണം, ഓർഡർ, ഡെലിവറി, സപ്പോർട്ട് എന്നിവയിൽ സഹായിക്കാം.'); return true; }
@@ -31572,23 +31819,8 @@ body:has(#order-summary-overlay.show) #nv-fab,body:has(#order-summary-overlay.ac
       }
       if (found) {
         if (!found.list.length) { speakReply('ക്ഷമിക്കണം, അത് ഇപ്പോൾ കാണുന്നില്ല.'); return true; }
-        var add = addW || cartW || /ഓർഡർ|\border\b/.test(t);
-        // "add / order <dish>": the NEAREST open shop that has it -> put it in the cart -> straight to checkout.
-        if (add && found.exact && found.list.length) {
-          var openL = found.list.filter(function (x) { return !x.closed; });
-          if (openL.length) {
-            var kmOf = function (x) { var k = null; try { k = neshShopKm(x.r); } catch (e) {} return k == null ? 1e9 : k; };
-            openL.sort(function (a, b) { return kmOf(a) - kmOf(b); });
-            var near = openL[0].r, same = openL.filter(function (x) { return x.r.id === near.id; });
-            if (same.length === 1) { pickItem(same[0], true, true); return true; }
-            speakReply('ഏറ്റവും അടുത്ത കട ' + near.name + '. ഏത് ഐറ്റം വേണം?'); showList(same, true); return true;
-          }
-        }
-        if (add && found.exact && found.list.length === 1 && !found.list[0].closed) { pickItem(found.list[0], true); return true; }
-        var said = t.split(' ').filter(function (w) { return found.terms.some(function (re) { return re.test(w); }); }).join(' ');
-        speakReply(!found.exact ? 'അതേ ഐറ്റം ഇല്ല, സമാനമായവ ഇതാ.' : add ? 'ഏത് കടയിൽ നിന്ന് വേണം?' : (said ? said + ' ഉണ്ട്. ' : 'ഉണ്ട്. ') + 'താഴെ നിന്ന് തിരഞ്ഞെടുക്കൂ.');
-        showList(found.list, add);
-        if (!add) bgSearch(bgWord(found));
+        if (!found.exact) { aiFind(t, found); return true; }   // not a sure match: let the AI check first
+        presentFound(found, t);
         return true;
       }
       return false;
@@ -31652,7 +31884,7 @@ body:has(#order-summary-overlay.show) #nv-fab,body:has(#order-summary-overlay.ac
       listBox().textContent = '';
       ttsSeq++; stopClip();
       try { if (localAnswer(text)) return; } catch (e) {}
-      classify(text);
+      aiFind(text, null);
     }
 
     // Speech recognition (Malayalam)
@@ -31670,7 +31902,7 @@ body:has(#order-summary-overlay.show) #nv-fab,body:has(#order-summary-overlay.ac
     // older app builds do not have it and keep using the recording + server path below.
     var NS = null; try { NS = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.SpeechRecognition; } catch (e) {}
     var NATSR = !!(isNat && NS && NS.start);
-    var natBase = '', natId = -1, natFails = 0, natLis = false;
+    var natBase = '', natId = -1, natFails = 0, natLis = false, natStopP = null, natAt = 0, natWd = 0;   // natStopP: the last NS.stop() (a new start waits for it); natAt: when the last session was started; natWd: watchdog timer
     var REC_MODE = false;   // recording + server speech-to-text is switched off for good
     // Old app build (no speech plugin inside): voice cannot open the microphone there, so send the customer to Play Store to update.
     var OLDNAT = isNat && !NATSR, updTimer = 0;
@@ -31768,7 +32000,7 @@ body:has(#order-summary-overlay.show) #nv-fab,body:has(#order-summary-overlay.ac
       listening = false; turn++; clearTimeout(quiet); mic.classList.remove('rec');
       try { if (rec) rec.abort(); } catch (e) {}
       try { rAbort(); } catch (e) {}
-      try { if (NATSR) { var sp = NS.stop(); if (sp && sp.catch) sp.catch(function () {}); } } catch (e) {}
+      try { if (NATSR) { clearInterval(natWd); var sp = NS.stop(); natStopP = (sp && sp.then) ? sp.then(function () {}, function () {}) : null; } } catch (e) {}
     }
     function finish() {
       if (REC_MODE && R.mr) { rFinish(); return; }
@@ -31850,24 +32082,31 @@ body:has(#order-summary-overlay.show) #nv-fab,body:has(#order-summary-overlay.ac
           if (next && next !== heard) { heard = next; say.textContent = next; arm(PAUSE_MS); }
         });
         NS.addListener('listeningState', function (d) {
-          if (d && d.status === 'stopped' && natId === turn && listening) { var id = natId; setTimeout(function () { if (id === turn && listening) natStart(id); }, 200); }
+          if (d && d.status === 'stopped' && natId === turn && listening && Date.now() - natAt > 700) { var id = natId; setTimeout(function () { if (id === turn && listening && Date.now() - natAt > 700) natStart(id); }, 250); }   // a 'stopped' that arrives right after a start belongs to the OLD session: ignore it
         });
       } catch (e) {}
     }
     function natStart(id) {
-      natId = id; natBase = heard;
+      natId = id; natBase = heard; natAt = Date.now();
       var p;
       try { p = NS.start({ language: 'ml-IN', maxResults: 1, partialResults: true, popup: false }); } catch (e) { p = Promise.reject(e); }
       if (p && p.catch) p.catch(function (e) {
         if (id !== turn || !listening) return;
         var m = String((e && (e.message || e.errorMessage)) || e || '');
         if (/permission|denied|not.?allowed|insufficient/i.test(m)) { stopRec(); hint.textContent = 'മൈക്ക് അനുമതി നൽകൂ'; return; }
-        if (++natFails > 5) { stopRec(); hint.textContent = 'കേൾക്കാൻ പറ്റിയില്ല, ഒന്നുകൂടി ശ്രമിക്കൂ'; return; }
-        setTimeout(function () { if (id === turn && listening) natStart(id); }, 400);   // no match / timeout: keep listening
+        if (++natFails > 12) { stopRec(); hint.textContent = 'കേൾക്കാൻ പറ്റിയില്ല, ഒന്നുകൂടി ശ്രമിക്കൂ'; return; }
+        if (/ongoing|already|busy/i.test(m)) { try { var sp2 = NS.stop(); if (sp2 && sp2.catch) sp2.catch(function () {}); } catch (x) {} }   // an old session is still open: close it, then start again
+        setTimeout(function () { if (id === turn && listening) natStart(id); }, 600);   // no match / timeout: keep listening
       });
     }
     function natRun(id) {
       natAddListeners(); natFails = 0;
+      clearInterval(natWd);   // watchdog: if the phone's recogniser has silently stopped while we should be listening, start it again
+      natWd = setInterval(function () {
+        if (id !== turn || !listening || !ov.classList.contains('on')) { clearInterval(natWd); return; }
+        if (Date.now() - natAt < 2500) return;
+        try { var q = NS.isListening && NS.isListening(); if (q && q.then) q.then(function (r) { if (id === turn && listening && r && r.listening === false && Date.now() - natAt >= 2500) natStart(id); }).catch(function () {}); } catch (e) {}
+      }, 3000);
       var chk = NS.checkPermissions ? NS.checkPermissions() : Promise.resolve({ speechRecognition: 'granted' });
       chk.then(function (p) { return (p && p.speechRecognition === 'granted') ? p : NS.requestPermissions(); })
         .then(function (p) {
@@ -31884,7 +32123,7 @@ body:has(#order-summary-overlay.show) #nv-fab,body:has(#order-summary-overlay.ac
       stopRec(); ttsSeq++; stopClip();
       heard = ''; listening = true; mic.classList.add('rec');
       hint.textContent = 'കേൾക്കുന്നു… സംസാരിക്കൂ'; if (keep !== true) { say.textContent = ''; rep.textContent = ''; listBox().textContent = ''; }
-      if (NATSR) { arm(NOTHING_MS); natRun(turn); return; }
+      if (NATSR) { arm(NOTHING_MS); var _nid = turn; Promise.resolve(natStopP).then(function () { return new Promise(function (ok) { setTimeout(ok, 350); }); }).then(function () { if (_nid === turn && listening) natRun(_nid); }); return; }   // the phone recogniser needs the old session fully closed before a new one opens
       if (REC_MODE) { recRun(turn); return; }
       arm(NOTHING_MS);
       run(turn);
