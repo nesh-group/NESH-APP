@@ -14412,16 +14412,41 @@ function pvrUi(on) {
     }, 300);
   }
 }
+// Android app: ask Android for the microphone FIRST (clear system dialog). The WebView's own getUserMedia prompt can fail silently.
+async function pvrNativeMic() {
+  try {
+    const C = window.Capacitor;
+    if (!(C && C.isNativePlatform && C.isNativePlatform())) return true;
+    const NS = C.Plugins && C.Plugins.SpeechRecognition;
+    if (!NS || !NS.checkPermissions) return true;   // plugin not in this build: let the WebView ask by itself
+    let p = await NS.checkPermissions();
+    if (p && p.speechRecognition !== 'granted') p = await NS.requestPermissions();
+    return !(p && p.speechRecognition === 'denied');
+  } catch (e) { return true; }
+}
 async function pvrStart() {
   if (!PVC.restId || PVR.busy) return;
-  if (!navigator.mediaDevices || !window.MediaRecorder) { showInfoModal('Not supported', 'Voice recording is not supported on this device.'); return; }
+  if (PVR.rec && PVR.rec.state === 'recording') return;   // already recording
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || !window.MediaRecorder) { showInfoModal('Not supported', 'Voice recording is not supported on this device.'); return; }
+  if (!(await pvrNativeMic())) { showInfoModal('Microphone needed', 'Please allow microphone access in your phone settings to send voice messages.'); return; }
   try { PVR.stream = await navigator.mediaDevices.getUserMedia({ audio: true }); }
-  catch (e) { showInfoModal('Microphone needed', 'Please allow microphone access to send voice messages.'); return; }
+  catch (e) {
+    const why = String((e && (e.name || e.message)) || e);
+    showInfoModal('Microphone needed', /NotAllowed|Permission|denied/i.test(why) ? 'Please allow microphone access to send voice messages.' : 'Could not open the microphone (' + why + '). Close other apps that use the mic and try again.');
+    return;
+  }
   const mime = pvrMime(); PVR.chunks = []; PVR.cancel = false;
-  PVR.rec = new MediaRecorder(PVR.stream, Object.assign(mime ? { mimeType: mime } : {}, { audioBitsPerSecond: 24000 }));
-  PVR.rec.ondataavailable = e => { if (e.data && e.data.size) PVR.chunks.push(e.data); };
-  PVR.rec.onstop = pvrDone;
-  PVR.rec.start(); PVR.t0 = Date.now(); pvrUi(true);
+  try {
+    try { PVR.rec = new MediaRecorder(PVR.stream, Object.assign(mime ? { mimeType: mime } : {}, { audioBitsPerSecond: 24000 })); }
+    catch (e1) { PVR.rec = new MediaRecorder(PVR.stream); }   // this phone refused the options: plain recorder
+    PVR.rec.ondataavailable = e => { if (e.data && e.data.size) PVR.chunks.push(e.data); };
+    PVR.rec.onstop = pvrDone;
+    PVR.rec.start(1000); PVR.t0 = Date.now(); pvrUi(true);   // a chunk every second: nothing is lost if stop() is late
+  } catch (e) {
+    try { PVR.stream.getTracks().forEach(t => t.stop()); } catch (x) {}   // never leave the mic open after a failure
+    pvrUi(false);
+    showInfoModal('Oops', 'Could not start recording (' + String((e && (e.name || e.message)) || e) + ').');
+  }
 }
 function pvrStop(cancel) { PVR.cancel = !!cancel; if (PVR.rec && PVR.rec.state !== 'inactive') PVR.rec.stop(); }
 async function pvrDone() {
@@ -31077,7 +31102,7 @@ body:has(#order-summary-overlay.show) #nv-fab,body:has(#order-summary-overlay.ac
 #nv-sheet:has(#nv-mic.rec) #nv-pill::before{animation:nvwave 1.1s ease-in-out infinite alternate}
 @keyframes nvwave{from{transform:translateX(-14%) scaleY(.8);opacity:.65}to{transform:translateX(14%) scaleY(1.25);opacity:1}}
 </style>
-<button id="nv-fab" type="button" aria-label="NESH AI"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="#2B2410" stroke-width="2" stroke-linecap="round"><rect x="6.5" y="4" width="6" height="11" rx="3" fill="#2B2410" stroke="none"/><path d="M3.5 11.5a6 6 0 0 0 12 0M9.5 17.5V21"/><path d="M18 2.5q.5 3 3.5 3.5-3 .5-3.5 3.5-.5-3-3.5-3.5 3-.5 3.5-3.5z" fill="#2B2410" stroke="none"/><path d="M20.5 10.5v3M19 12h3" stroke-width="1.3"/></svg></button>
+<button id="nv-fab" type="button" aria-label="NESH AI"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="#2B2410" stroke-width="2.2" stroke-linecap="round"><path d="M3.5 10v4M7.5 7v10M11.5 4.5v15M15.5 8v8"/><path d="M19.5 2.5q.5 3 3 3.5-2.5.5-3 3.5-.5-3-3-3.5 2.5-.5 3-3.5z" fill="#2B2410" stroke="none"/><path d="M19.5 14v4M17.5 16h4" stroke-width="1.5"/></svg></button>
 <div id="nv-ov"><div id="nv-sheet">
 <div id="nv-head"><b>NESH സഹായി</b><button id="nv-x" type="button" aria-label="Close">×</button></div>
 <div id="nv-say"></div>
@@ -31876,6 +31901,39 @@ body:has(#order-summary-overlay.show) #nv-fab,body:has(#order-summary-overlay.ac
       speakReply('ശരി, ' + r.name + ' തുറക്കാം.'); openShopOnly(r); return true;   // only the shop was named
     }
 
+    var hist = [], histAt = 0;
+    function remember(u, a) { hist.push({ role: 'user', content: u }, { role: 'assistant', content: a }); hist = hist.slice(-8); histAt = Date.now(); }
+    // AI first: one call with the conversation so far. If it fails, the old in-app brain answers.
+    function aiAgent(text) {
+      var my = ttsSeq, done = false;
+      if (Date.now() - histAt > 600000) hist = [];
+      rep.textContent = '…';
+      function fallback() { if (done) return; done = true; clearTimeout(timer); if (my !== ttsSeq) return; try { if (localAnswer(text)) return; } catch (e) {} show('slow'); }
+      var timer = setTimeout(fallback, 13000);
+      fetch(WORKER, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text: text, agent: true, history: hist }) })
+        .then(function (r) { if (!r.ok) throw new Error('ai'); return r.json(); })
+        .then(function (j) {
+          if (done) return;
+          if (my !== ttsSeq) { done = true; clearTimeout(timer); return; }
+          if (!j || !j.action) { fallback(); return; }
+          done = true; clearTimeout(timer);
+          remember(text, JSON.stringify(j));
+          if ((j.action === 'search' || j.action === 'add') && j.terms && j.terms.length) {
+            var f = null, sh = null;
+            try { sh = j.shop ? findShops(clean(j.shop)) : null; scopeShop = sh && sh.length === 1 ? sh[0].r : null; f = termsSearch(j.terms, allItems()); } catch (e) {} finally { scopeShop = null; }
+            if (f && f.list.length) presentFound(f, j.action === 'add' ? 'add' : '');
+            else speakReply('ക്ഷമിക്കണം, അത് ഇപ്പോൾ കാണുന്നില്ല.');
+            return;
+          }
+          if (j.action === 'cart') { nav('ശരി, കാർട്ട് തുറക്കാം.', function () { $('nd-cart') && $('nd-cart').click(); }); return; }
+          if (j.action === 'orders') { nav('ശരി, ഓർഡേഴ്സ് പേജ് തുറക്കാം.', openOrdersScreen); return; }
+          if (j.action === 'taxi') { nav('ശരി, ടാക്സി ബുക്ക് ചെയ്യാം.', goToTaxiBooking); return; }
+          if (j.action === 'home') { nav('ശരി, ഹോം പേജിലേക്ക് പോകാം.', goToCategoryScreen); return; }
+          if (j.say) speakReply(j.say); else show('other');
+        })
+        .catch(fallback);
+    }
+
     function handle(text) {
       text = (text || '').trim();
       if (!text) return;
@@ -31883,13 +31941,17 @@ body:has(#order-summary-overlay.show) #nv-fab,body:has(#order-summary-overlay.ac
       rep.textContent = '';
       listBox().textContent = '';
       ttsSeq++; stopClip();
-      try { if (localAnswer(text)) return; } catch (e) {}
-      aiFind(text, null);
+      var t = clean(text);
+      // technical questions, cancel / support / tracking keep their fixed, safe in-app answers
+      if (techBlocked(t)) { localAnswer0(text); return; }
+      var fixed = [reasonAnswer, lastCallAnswer, supportAnswer, trackAnswer];
+      for (var i = 0; i < fixed.length; i++) { try { if (fixed[i](t)) { remember(text, 'handled by app'); return; } } catch (e) {} }
+      aiAgent(text);
     }
 
     // Speech recognition (Malayalam)
     var SR = window.SpeechRecognition || window.webkitSpeechRecognition, rec = null, listening = false;
-    var NOTHING_MS = 30 * 60 * 1000, PAUSE_MS = 3000;   // no speech at all / silence after speaking
+    var NOTHING_MS = 30 * 60 * 1000, PAUSE_MS = 1500;   // no speech at all / silence after speaking
     var turn = 0, quiet = null, heard = '';
 
     // ---- In-app (Android WebView) voice: WebView has no Web Speech API, so the voice is recorded with MediaRecorder
@@ -32000,7 +32062,7 @@ body:has(#order-summary-overlay.show) #nv-fab,body:has(#order-summary-overlay.ac
       listening = false; turn++; clearTimeout(quiet); mic.classList.remove('rec');
       try { if (rec) rec.abort(); } catch (e) {}
       try { rAbort(); } catch (e) {}
-      try { if (NATSR) { clearInterval(natWd); var sp = NS.stop(); natStopP = (sp && sp.then) ? sp.then(function () {}, function () {}) : null; } } catch (e) {}
+      try { if (NATSR) { clearInterval(natWd); var sp = NS.stop(); natStopP = (sp && sp.then) ? Promise.race([sp.then(function () {}, function () {}), new Promise(function (ok) { setTimeout(ok, 400); })]) : null; } } catch (e) {}
     }
     function finish() {
       if (REC_MODE && R.mr) { rFinish(); return; }
@@ -32210,6 +32272,7 @@ body:has(#order-summary-overlay.show) #nv-fab,body:has(#order-summary-overlay.ac
 @media (prefers-reduced-motion:reduce){#nv-pill::before,#nv-pill::after{animation:none !important}}
 </style>
 <style id="nv-fab-follow">
+body:has(#nesh-open-choice[style*="display: flex"]) #nv-fab,body:has(#nesh-splash.show) #nv-fab{display:none !important}
 /* Button sits just above the bottom bar that is on screen (main bar on Home/Trending, food bar on the shop list) and moves WITH it:
    bar slides away while scrolling -> button glides down; bar returns -> button glides up. No bar (shop menu) -> low corner. */
 #nv-fab{transition:bottom .28s ease;bottom:calc(env(safe-area-inset-bottom,0px) + 24px) !important}
