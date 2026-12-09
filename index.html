@@ -32612,11 +32612,11 @@ body:has(#nv-ov.on) #nv-fab{display:none !important}
       // unit said by weight/volume (the AI may write kg / kilo / കിലോ ...; when it gives no unit, a weight word in the sentence counts)
       var spokenRaw = String(j.spoken || '').toLowerCase();
       var sentenceWeight = /കിലോ|ഗ്രാം|ലിറ്റർ|ലിറ്റെർ|\bkgs?\b|\bkilos?\b|\bgrams?\b|\blit(re|er)s?\b/.test(spokenRaw);
-      var weighed = function (e) {
+      var unitWeighed = function (e) {   // a weight/volume unit given for this item
         var u = String(e.unit || '').toLowerCase().trim();
-        if (/^(kg|kgs|kilo|kilos|kilogram|കിലോ|കിലോഗ്രാം|g|gm|gms|gram|grams|ഗ്രാം|l|lt|ltr|litre|liter|ലിറ്റർ|ml|മില്ലി)$/.test(u)) return true;
-        return !u && sentenceWeight;
+        return /^(kg|kgs|kilo|kilos|kilogram|കിലോ|കിലോഗ്രാം|g|gm|gms|gram|grams|ഗ്രാം|l|lt|ltr|litre|liter|ലിറ്റർ|ml|മില്ലി)$/.test(u);
       };
+      var weighed = function (e) { return unitWeighed(e) || (!String(e.unit || '').trim() && sentenceWeight); };
       var isGroShop = function (x) { return x.r.businessType === 'groceries'; };
       var rows = (j.items || []).slice(0, 15).map(function (e) {
         var terms = [e.name].concat(e.alts || []), f = null, g = null;
@@ -32629,15 +32629,49 @@ body:has(#nv-ov.on) #nv-fab{display:none !important}
         // loose produce / meat sold by weight in the groceries stock (kg items such as Green chili, Garlic, Onion Small)
         var storeWeight = inStore.some(function (x) { return isWeightUnit(x.it.unit); }) || gro.some(function (x) { return isWeightUnit(x.it.unit); });
         var dishNamed = food.some(function (x) { return clean(x.it.name) === clean(e.name); });   // the customer named a real dish exactly ("Garlic Chicken")
-        var groceryLike = weighed(e) || !!(f && f.grocery) || (storeWeight && !dishNamed) || (inStore.length && !dishNamed) || (!food.length && (inStore.length || gro.length));
+        var groceryLike = !!(unitWeighed(e) || (!dishNamed && ((!String(e.unit || '').trim() && sentenceWeight && storeWeight) || (f && f.grocery) || storeWeight || inStore.length || (!food.length && gro.length))));   // a dish named exactly ("Garlic Chicken", "Chicken Biryani") stays a dish
         // a grocery item comes from the NESH Store, never from a restaurant
         if (inStore.length && groceryLike) return { e: e, gro: true, cands: bestBySaid(inStore, spoken).slice(0, 1) };
         if (groceryLike && !sc) {   // grocery item, but not in the merged store: another groceries shop that has it, else say so; NEVER a restaurant dish
-          return { e: e, cands: bestBySaid(gro, spoken) };
+          return { e: e, grl: true, cands: bestBySaid(gro, spoken) };
         }
-        if (weighed(e) && !sc) return { e: e, cands: [] };   // "1 kg ..." that no groceries shop has: say so, never a hotel dish
+        if (unitWeighed(e) && !sc) return { e: e, cands: [] };   // "1 kg ..." that no groceries shop has: say so, never a hotel dish
         return { e: e, cands: bestBySaid(fl.filter(function (x) { return !x.closed; }), spoken) };
       });
+      // Safety net: a row the search could not place is matched DIRECTLY to the stock by its own Malayalam name (the "Discription"
+      // column), read from the sentence with the spaces removed ("പച്ച മുളക്" = "പച്ചമുളക്"). Hits are taken in the order said.
+      try {
+        var strip = function (z) { return String(z || '').replace(/[\u200c\u200d\s]+/g, ''); };
+        var sentence = strip(j.spoken || '');
+        var baseL = storePool.length ? storePool : pool.filter(function (x) { return isGroShop(x) && !x.closed; });
+        var hits = [], masked = sentence;
+        baseL.map(function (x) {
+          var d = String(x.it.desc || '').replace(/\(.*?\)/g, ' ').replace(/[^\u0d00-\u0d7f\s]/g, ' ');
+          return { x: x, core: strip(d) };
+        }).filter(function (o) { return o.core.length >= 3; })
+          .sort(function (a, b) { return (b.core.length - a.core.length) || (kmShop(a.x.r) - kmShop(b.x.r)); })   // longest name first: "ചെറിയ ഉള്ളി" before a shorter word inside it
+          .forEach(function (o) {
+            var pos = masked.indexOf(o.core);
+            if (pos < 0) return;
+            masked = masked.slice(0, pos) + new Array(o.core.length + 1).join('#') + masked.slice(pos + o.core.length);
+            hits.push({ x: o.x, pos: pos });
+          });
+        hits.sort(function (a, b) { return a.pos - b.pos; });
+        var groRows = rows.filter(function (o) { return o.gro || o.grl || !(o.cands && o.cands.length); });
+        if (hits.length && hits.length === groRows.length) {
+          // as many grocery names said as grocery rows: the stock's own names decide, in the order said
+          groRows.forEach(function (o, k) { o.cands = [hits[k].x]; o.gro = storePool.length > 0; });
+        } else {
+          var used = {};
+          rows.forEach(function (o) { if (o.gro && o.cands[0]) used[o.cands[0].it.id] = 1; });
+          hits = hits.filter(function (h) { return !used[h.x.it.id]; });
+          rows.forEach(function (o) {
+            if (o.cands && o.cands.length) return;
+            var h = hits.shift(); if (!h) return;
+            o.cands = [h.x]; o.gro = storePool.length > 0;
+          });
+        }
+      } catch (fe) {}
       var kmOf = function (r) { var k = null; try { k = neshShopKm(r); } catch (e) {} return k == null ? 1e9 : k; };
       var shopById = {};
       rows.forEach(function (o) { if (!o.gro) o.cands.forEach(function (x) { shopById[x.r.id] = x.r; }); });
