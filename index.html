@@ -32694,7 +32694,20 @@ body:has(#nv-ov.on) #nv-fab{display:none !important}
         if (rows[0] && rows[0].gro) groups.unshift(sg); else groups.push(sg);   // the group of the first thing said comes first
       }
       rows.forEach(function (o, i) { if (!taken[i]) missing.push(o.e); });
-      if (!groups.length) { speakReply('ക്ഷമിക്കണം, ഇവ ഇപ്പോൾ കാണുന്നില്ല.'); return; }
+      if (!groups.length) {
+        speakReply('ക്ഷമിക്കണം, ഇവ ഇപ്പോൾ കാണുന്നില്ല.');
+        // TEMP-DIAG (remove once confirmed): tiny grey line so the reason can be read from a screenshot
+        try {
+          var allR = window.RESTAURANTS || [], gAll = allR.filter(function (r) { return r.businessType === 'groceries'; });
+          var gOk = gAll.filter(function (r) { try { return shopAllowedAtPoint(r.id, state.customerPos); } catch (z) { return true; } });
+          var dg = 'dbg: shops ' + allR.length + ' | groc ' + gAll.length + ' | groc@here ' + gOk.length + ' | store ' + storePool.length + ' | pool ' + pool.length +
+            ' | sc ' + (sc ? sc.name : '-') + ' | rows ' + (j.items || []).map(function (e) { return e.name + ':' + e.unit; }).join(',') +
+            ' | items0 ' + (gAll[0] ? (gAll[0].items || []).length + ' ' + ((gAll[0].items || [])[0] ? (gAll[0].items[0].name + '/' + gAll[0].items[0].desc) : '') : '-');
+          var dd = document.createElement('div'); dd.style.cssText = 'font:10px/1.3 monospace;opacity:.55;padding:6px 2px;word-break:break-all'; dd.textContent = dg;
+          listBox().appendChild(dd);
+        } catch (de) {}
+        return;
+      }
       var n = 0; groups.forEach(function (g) { n += g.rows.length; });
       var msg = 'ഇതാ, നിങ്ങൾ പറഞ്ഞ ' + nItems(n) + '. ' + (groups.length > 1 ? 'ഏറ്റവും അടുത്ത കട ആദ്യം. ' : '') + 'ഓരോന്നും ആഡ് ബട്ടൺ അമർത്തി ചേർക്കൂ.';
       if (missing.length) msg += ' ' + nItems(missing.length) + ' കാണുന്നില്ല.';
