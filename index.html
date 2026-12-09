@@ -31568,7 +31568,7 @@ body:has(#nv-ov.on) #nv-fab{display:none !important}
 #nv-sheet{background:linear-gradient(160deg,rgba(52,39,6,.96),rgba(18,13,2,.97)) !important;box-shadow:0 10px 28px rgba(0,0,0,.45) !important;-webkit-overflow-scrolling:touch;transform:translateZ(0)}
 #nv-sheet::after{display:none !important}
 #nv-sheet #nv-list{contain:layout paint;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;touch-action:pan-y;will-change:scroll-position}
-#nv-sheet #nv-list button.nv-card{box-shadow:0 2px 6px rgba(0,0,0,.18) !important;content-visibility:auto;contain-intrinsic-size:auto 96px;contain:layout paint;animation:none !important;opacity:1}
+#nv-sheet #nv-list button.nv-card{box-shadow:0 2px 6px rgba(0,0,0,.18) !important;content-visibility:auto;contain-intrinsic-size:auto 96px;contain:layout paint;animation:none !important;opacity:1 !important;transform:none !important}
 #nv-sheet #nv-list button.nv-card::after{display:none !important;animation:none !important}
 #nv-list .nv-lh{animation:none !important;text-shadow:none !important}
 .nv-card .nv-img{box-shadow:0 0 0 3px #fff !important}
@@ -32003,6 +32003,17 @@ body:has(#nv-ov.on) #nv-fab{display:none !important}
       } else pool = scored.filter(function (s) { return use.length < 2 || s.m >= Math.ceil(use.length / 2); });
       if (!pool.length) return { exact: false, ntok: use.length, terms: [], list: [], notFound: true };
       var wantG = use.some(function (gi) { return groups[gi].g; });
+      var isGr = function (x) { return x.r.businessType === 'groceries'; };
+      // Loose produce / meat that the groceries shops sell BY WEIGHT (their own Malayalam names from the stock sheet) is a grocery
+      // word too, even when it is not in the small dictionary above.
+      if (!wantG && use.length <= 2 && !use.some(function (gi) { return groups[gi].known && !groups[gi].g; }) &&
+          exact.some(function (s) { return isGr(s.x) && isWeightUnit(s.x.it.unit); })) wantG = true;
+      // A grocery word (tomato, garlic, ചീര ...) lists grocery shops only, never restaurant dishes.
+      // (If two words were said and a restaurant dish matches both, e.g. "tomato masala", the dish is what was asked for: kept.)
+      if (wantG && pool.some(function (s) { return isGr(s.x); }) && !(use.length >= 2 && exact.some(function (s) { return !isGr(s.x); }))) {
+        pool = pool.filter(function (s) { return isGr(s.x); });
+        exact = exact.filter(function (s) { return isGr(s.x); });
+      }
       pool = pool.map(function (s, i) { return { s: s, i: i }; });
       pool.sort(function (a, b) {
         if (b.s.m !== a.s.m) return b.s.m - a.s.m;
@@ -32521,7 +32532,7 @@ body:has(#nv-ov.on) #nv-fab{display:none !important}
         var store = g.shop.id === 'NESH_STORE';
         var h = document.createElement('div'); h.className = 'nv-lh';
         h.textContent = '\uD83C\uDFEA ' + g.shop.name + (g.km != null && g.km < 1e8 ? ' \u00B7 ' + (g.km < 10 ? g.km.toFixed(1) : Math.round(g.km)) + ' km' : '');
-        b.appendChild(h);
+        /* items only: no shop header line */
         var cb = document.createElement('button'); cb.type = 'button';
         cb.style.cssText = 'display:none;width:100%;margin:6px 0 10px;padding:13px 14px;border-radius:12px;border:0;background:var(--primary,#F2B705);color:#2B2410;font:inherit;font-weight:800';
         var added = 0, lastId = null;
@@ -32540,6 +32551,7 @@ body:has(#nv-ov.on) #nv-fab{display:none !important}
           var meta = document.createElement('small'); meta.className = 'nv-meta';
           var qs = document.createElement('span'); qs.className = 'nv-shop'; qs.style.fontWeight = '800'; qs.textContent = portion ? 'പോർഷൻ തിരഞ്ഞെടുക്കൂ' : wantLabel(it, o.e);
           meta.appendChild(qs);
+          if (!store) { var sn = document.createElement('span'); sn.className = 'nv-shop'; sn.textContent = ' \u00B7 ' + g.shop.name; meta.appendChild(sn); }
           var pr = Number(it.price);
           if (pr > 0) { var pp = document.createElement('em'); pp.className = 'nv-price'; pp.textContent = '\u20B9' + pr; meta.appendChild(pp); }
           tx.appendChild(nm); tx.appendChild(meta); btn.appendChild(tx);
@@ -32568,44 +32580,72 @@ body:has(#nv-ov.on) #nv-fab{display:none !important}
         var d = document.createElement('div'); d.style.cssText = 'padding:5px 2px;font-weight:500;opacity:.8'; d.textContent = '\u2717 ' + e.name + ' \u00B7 കാണുന്നില്ല'; b.appendChild(d);
       });
     }
-    // Groceries by voice: items are matched to the merged NESH Store catalog (no shop is chosen here), then only LISTED.
-    function multiAddStore(rows) {
-      var store = null, cat = [];
-      try { store = resolveRestaurantById('NESH_STORE'); cat = store ? (store.items || []) : []; } catch (e) {}
-      if (!store || !cat.length) { speakReply('ക്ഷമിക്കണം, സ്റ്റോർ ലോഡ് ആകുന്നു. ഒരു നിമിഷം കഴിഞ്ഞ് വീണ്ടും പറയൂ.'); return; }
-      var keyOf = function (it) { return String(it.name || '').trim().toLowerCase() + '|' + (it.unit || 'piece'); };
-      var list = [], missing = [];
-      rows.forEach(function (o) {
-        var g = null;
-        o.cands.forEach(function (x) { if (!g && x.r.businessType === 'groceries') g = cat.filter(function (c) { return keyOf(c) === keyOf(x.it); })[0] || null; });
-        if (g) list.push({ e: o.e, x: { it: g, r: store, closed: false } }); else missing.push(o.e);
+    // Malayalam words of the sentence, and how much of an item's OWN Malayalam name (the "Discription" column of the stock sheet)
+    // was really said: that is what picks "ചെറിയ ഉള്ളി" (Onion Small) and not "സവാള" (Onion Big).
+    function mlToks(t) { return clean(t).split(' ').map(function (w) { return w.replace(/[\u200c\u200d]/g, ''); }).filter(function (w) { return /[\u0d00-\u0d7f]/.test(w); }); }
+    function saidScore(it, spoken) {
+      var d = mlToks(String(it.desc || '').slice(0, 60)); if (!d.length) return 0;
+      var n = 0;
+      d.forEach(function (w) {
+        var st = w.replace(/\u0D4D$/, '');
+        if (st.length >= 2 && spoken.some(function (q) { return q === w || (st.length >= 3 && q.indexOf(st) === 0); })) n++;
       });
-      if (!list.length) { speakReply('ക്ഷമിക്കണം, ഇവ ഇപ്പോൾ കാണുന്നില്ല.'); return; }
-      var msg = 'ഇതാ, നിങ്ങൾ പറഞ്ഞ ' + nItems(list.length) + '. ഓരോന്നും ആഡ് ബട്ടൺ അമർത്തി ചേർക്കൂ.';
-      if (missing.length) msg += ' ' + nItems(missing.length) + ' കാണുന്നില്ല.';
-      speakReply(msg);
-      showMulti([{ shop: store, km: null, rows: list }], missing);
+      return n / d.length * 10 + n;
+    }
+    function bestBySaid(list, spoken) {   // stable: the first of equals stays first
+      return list.map(function (x, i) { return { x: x, i: i, sc: saidScore(x.it, spoken) }; })
+        .sort(function (a, b) { return (b.sc - a.sc) || (kmShop(a.x.r) - kmShop(b.x.r)) || (a.i - b.i); }).map(function (o) { return o.x; });   // best name match first, then the NEAREST shop
     }
     function multiAdd(j) {
       var sh = null, sc = null;
       try { sh = j.shop ? findShops(clean(j.shop)) : null; sc = sh && sh.length === 1 ? sh[0].r : null; } catch (e) {}
       var plain = function (x) { return !(hasSizes(x.it) && !isWeightUnit(x.it.unit)); };   // portion items need the customer to choose the portion
+      var spoken = mlToks(j.spoken || '');
       var pool = []; try { scopeShop = sc; pool = allItems(); } catch (x) {} finally { scopeShop = null; }   // built ONCE, not once per spoken item (this was the slow part)
+      // NESH Store = the merged groceries catalog (every item of every groceries shop, with its own Malayalam name)
+      var store = null, storePool = [];
+      if (!sc) {
+        try { store = resolveRestaurantById('NESH_STORE'); } catch (e) {}
+        if (store) storePool = (store.items || []).filter(function (it) { return it && it.name && !it.soldOut && !it.outOfStock && it.available !== false; })
+          .map(function (it) { return { r: store, it: it, closed: false }; });
+      }
+      // unit said by weight/volume (the AI may write kg / kilo / കിലോ ...; when it gives no unit, a weight word in the sentence counts)
+      var spokenRaw = String(j.spoken || '').toLowerCase();
+      var sentenceWeight = /കിലോ|ഗ്രാം|ലിറ്റർ|ലിറ്റെർ|\bkgs?\b|\bkilos?\b|\bgrams?\b|\blit(re|er)s?\b/.test(spokenRaw);
+      var weighed = function (e) {
+        var u = String(e.unit || '').toLowerCase().trim();
+        if (/^(kg|kgs|kilo|kilos|kilogram|കിലോ|കിലോഗ്രാം|g|gm|gms|gram|grams|ഗ്രാം|l|lt|ltr|litre|liter|ലിറ്റർ|ml|മില്ലി)$/.test(u)) return true;
+        return !u && sentenceWeight;
+      };
+      var isGroShop = function (x) { return x.r.businessType === 'groceries'; };
       var rows = (j.items || []).slice(0, 15).map(function (e) {
-        var f = null;
-        try { f = termsSearch([e.name].concat(e.alts || []), pool); } catch (x) {}
-        var c = (f && f.exact) ? f.list.slice(0, f.nExact || f.list.length).filter(function (x) { return !x.closed; }) : [];
-        return { e: e, cands: c };
+        var terms = [e.name].concat(e.alts || []), f = null, g = null;
+        try { f = termsSearch(terms, pool); } catch (x) {}
+        var fl = (f && f.exact) ? f.list.slice(0, f.nExact || f.list.length) : [];
+        var food = fl.filter(function (x) { return !x.closed && !isGroShop(x); });
+        var gro = fl.filter(function (x) { return !x.closed && isGroShop(x); });
+        var inStore = [];
+        if (storePool.length) { try { g = termsSearch(terms, storePool); } catch (x) {} if (g && g.exact) inStore = g.list.slice(0, g.nExact || g.list.length); }
+        // loose produce / meat sold by weight in the groceries stock (kg items such as Green chili, Garlic, Onion Small)
+        var storeWeight = inStore.some(function (x) { return isWeightUnit(x.it.unit); }) || gro.some(function (x) { return isWeightUnit(x.it.unit); });
+        var dishNamed = food.some(function (x) { return clean(x.it.name) === clean(e.name); });   // the customer named a real dish exactly ("Garlic Chicken")
+        var groceryLike = weighed(e) || !!(f && f.grocery) || (storeWeight && !dishNamed) || (inStore.length && !dishNamed) || (!food.length && (inStore.length || gro.length));
+        // a grocery item comes from the NESH Store, never from a restaurant
+        if (inStore.length && groceryLike) return { e: e, gro: true, cands: bestBySaid(inStore, spoken).slice(0, 1) };
+        if (groceryLike && !sc) {   // grocery item, but not in the merged store: another groceries shop that has it, else say so; NEVER a restaurant dish
+          return { e: e, cands: bestBySaid(gro, spoken) };
+        }
+        if (weighed(e) && !sc) return { e: e, cands: [] };   // "1 kg ..." that no groceries shop has: say so, never a hotel dish
+        return { e: e, cands: bestBySaid(fl.filter(function (x) { return !x.closed; }), spoken) };
       });
-      if (!sc && rows.some(function (o) { return o.cands.some(function (x) { return x.r.businessType === 'groceries'; }); })) return multiAddStore(rows);   // groceries: the NESH Store catalog
       var kmOf = function (r) { var k = null; try { k = neshShopKm(r); } catch (e) {} return k == null ? 1e9 : k; };
       var shopById = {};
-      rows.forEach(function (o) { o.cands.forEach(function (x) { shopById[x.r.id] = x.r; }); });
+      rows.forEach(function (o) { if (!o.gro) o.cands.forEach(function (x) { shopById[x.r.id] = x.r; }); });
       var ids = Object.keys(shopById).sort(function (a, b) { return kmOf(shopById[a]) - kmOf(shopById[b]); });   // nearest shop first
       var groups = [], byShop = {}, taken = {}, missing = [];
       ids.forEach(function (id) {   // each shop, nearest first, takes every still-unplaced item that it has
         rows.forEach(function (o, i) {
-          if (taken[i]) return;
+          if (taken[i] || o.gro) return;
           var inShop = o.cands.filter(function (x) { return x.r.id === id; });
           if (!inShop.length) return;
           taken[i] = 1;
@@ -32613,6 +32653,12 @@ body:has(#nv-ov.on) #nv-fab{display:none !important}
           byShop[id].rows.push({ e: o.e, x: inShop.filter(plain)[0] || inShop[0] });
         });
       });
+      var storeRows = [];
+      rows.forEach(function (o, i) { if (o.gro && o.cands[0]) { taken[i] = 1; storeRows.push({ e: o.e, x: o.cands[0] }); } });
+      if (storeRows.length) {
+        var sg = { shop: store, km: null, rows: storeRows };
+        if (rows[0] && rows[0].gro) groups.unshift(sg); else groups.push(sg);   // the group of the first thing said comes first
+      }
       rows.forEach(function (o, i) { if (!taken[i]) missing.push(o.e); });
       if (!groups.length) { speakReply('ക്ഷമിക്കണം, ഇവ ഇപ്പോൾ കാണുന്നില്ല.'); return; }
       var n = 0; groups.forEach(function (g) { n += g.rows.length; });
@@ -32636,6 +32682,7 @@ body:has(#nv-ov.on) #nv-fab{display:none !important}
           if (!j || !j.action) { fallback(); return; }
           done = true; clearTimeout(timer);
           remember(text, JSON.stringify(j));
+          j.spoken = text;
           if (multiWanted(j)) { rep.textContent = '…'; requestAnimationFrame(function () { setTimeout(function () { try { multiAdd(j); } catch (e) { try { speakReply('ക്ഷമിക്കണം, ഒന്നുകൂടി പറയാമോ?'); } catch (e2) {} } }, 0); }); return; }   // several items / quantities: listed shop by shop, added by hand
           if ((j.action === 'search' || j.action === 'add') && j.terms && j.terms.length) {
             var f = null, sh = null;
