@@ -32596,6 +32596,94 @@ body:has(#nv-ov.on) #nv-fab{display:none !important}
       return list.map(function (x, i) { return { x: x, i: i, sc: saidScore(x.it, spoken) }; })
         .sort(function (a, b) { return (b.sc - a.sc) || (kmShop(a.x.r) - kmShop(b.x.r)) || (a.i - b.i); }).map(function (o) { return o.x; });   // best name match first, then the NEAREST shop
     }
+    // ---- Quantities said the way Malayalis say them: "നൂറു തക്കാളി, 500 വെളുത്തുള്ളി" = grams, "1 കിലോ", "10 കിലോ", "അര കിലോ" = kilos ----
+    function qStrip(z) { return String(z || '').replace(/[\u200c\u200d\s]+/g, ''); }
+    function qNorm(w) { return qStrip(w).replace(/[\u0d41\u0d42\u0d4d]+$/, ''); }   // നൂറു / നൂറ് -> നൂറ
+    var QNUM = {};
+    [['ഒന്ന്', 1], ['ഒരു', 1], ['ഒന്നു', 1], ['രണ്ട്', 2], ['രണ്ടു', 2], ['മൂന്ന്', 3], ['മൂന്നു', 3], ['നാല്', 4], ['നാലു', 4], ['അഞ്ച്', 5], ['അഞ്ചു', 5], ['ആറ്', 6], ['ആറു', 6],
+     ['ഏഴ്', 7], ['ഏഴു', 7], ['എട്ട്', 8], ['എട്ടു', 8], ['ഒമ്പത്', 9], ['ഒൻപത്', 9], ['പത്ത്', 10], ['പത്തു', 10], ['ഇരുപത്', 20], ['മുപ്പത്', 30], ['നാൽപത്', 40], ['അമ്പത്', 50],
+     ['നൂറ്', 100], ['നൂറു', 100], ['ഇരുന്നൂറ്', 200], ['ഇരുനൂറ്', 200], ['മുന്നൂറ്', 300], ['നാനൂറ്', 400], ['അഞ്ഞൂറ്', 500], ['അറുന്നൂറ്', 600], ['അറുനൂറ്', 600],
+     ['എഴുന്നൂറ്', 700], ['എണ്ണൂറ്', 800], ['തൊള്ളായിരം', 900], ['ആയിരം', 1000], ['അര', 0.5], ['കാൽ', 0.25], ['മുക്കാൽ', 0.75], ['ഒന്നര', 1.5], ['രണ്ടര', 2.5]
+    ].forEach(function (a) { QNUM[qNorm(a[0])] = a[1]; });
+    function qUnit(w) {
+      w = qStrip(w).toLowerCase();
+      if (/^(കിലോ|കിലോഗ്രാം|കിലോഗ്രാമ്|kg|kgs|kilo|kilos)/.test(w)) return 'kg';
+      if (/^(ഗ്രാം|ഗ്രാമ്|ഗ്രാമി|gm|gms|gram|grams|g)$/.test(w)) return 'g';
+      return '';
+    }
+    function qNumber(w) {
+      var t = qStrip(w);
+      if (/^[0-9]+(\.[0-9]+)?$/.test(t)) return parseFloat(t);
+      var n = QNUM[qNorm(t)]; return n === undefined ? null : n;
+    }
+    // first number (+ its unit) in a few words, e.g. ["ഒന്നര","കിലോ"] -> {v:1.5,u:'kg'}
+    function parseQty(words) {
+      for (var i = 0; i < words.length; i++) {
+        var w = qStrip(words[i]);
+        if (/^(അരക്കിലോ|അരകിലോ)/.test(w)) return { v: 0.5, u: 'kg' };
+        if (/^(കാൽക്കിലോ|കാൽകിലോ)/.test(w)) return { v: 0.25, u: 'kg' };
+        var v = qNumber(w);
+        if (v === null) continue;
+        var u = i + 1 < words.length ? qUnit(words[i + 1]) : '';
+        if (!u && i > 0) u = qUnit(words[i - 1]);
+        return { v: v, u: u };
+      }
+      return null;
+    }
+    function qDescCore(it) {
+      var d = String(it.desc || '').replace(/\(.*?\)/g, ' ').replace(/[^\u0d00-\u0d7f\s]/g, ' ');
+      return qStrip(d);
+    }
+    // where each stock item's own Malayalam name stands in the sentence (spaces ignored: "പച്ച മുളക്" = "പച്ചമുളക്")
+    function groceryHitsIn(spoken, baseL) {
+      var sentence = qStrip(spoken), masked = sentence, hits = [];
+      baseL.map(function (x) { return { x: x, core: qDescCore(x.it) }; })
+        .filter(function (o) { return o.core.length >= 3; })
+        .sort(function (a, b) { return (b.core.length - a.core.length) || (kmShop(a.x.r) - kmShop(b.x.r)); })
+        .forEach(function (o) {
+          var pos = masked.indexOf(o.core); if (pos < 0) return;
+          masked = masked.slice(0, pos) + new Array(o.core.length + 1).join('#') + masked.slice(pos + o.core.length);
+          hits.push({ x: o.x, pos: pos, end: pos + o.core.length });
+        });
+      return hits.sort(function (a, b) { return a.pos - b.pos; });
+    }
+    function groceryBaseList() {
+      var st = null; try { st = resolveRestaurantById('NESH_STORE'); } catch (e) {}
+      var sp = st ? (st.items || []).filter(function (it) { return it && it.name && !it.soldOut && !it.outOfStock && it.available !== false; }).map(function (it) { return { r: st, it: it, closed: false }; }) : [];
+      if (sp.length) return sp;
+      return allItems().filter(function (x) { return x.r.businessType === 'groceries'; });
+    }
+    // quantity for every found item, from the words around it. Numbers can come before ("500 വെളുത്തുള്ളി") or after ("വെളുത്തുള്ളി 500 ഗ്രാം").
+    function applyQuantities(rows, spoken) {
+      var toks = String(spoken || '').split(/\s+/).filter(Boolean), offs = [], acc = 0;
+      toks.forEach(function (t) { offs.push(acc); acc += qStrip(t).length; });
+      var tokAt = function (p) { for (var i = toks.length - 1; i >= 0; i--) if (offs[i] <= p) return i; return 0; };
+      var list = [];
+      rows.forEach(function (o) {
+        var x = o.cands && o.cands[0]; if (!x) return;
+        var core = qDescCore(x.it), pos = core.length >= 3 ? qStrip(spoken).indexOf(core) : -1;
+        if (pos < 0) return;
+        list.push({ o: o, a: tokAt(pos), b: tokAt(pos + core.length - 1) });
+      });
+      if (!list.length) return;
+      list.sort(function (p, q) { return p.a - q.a; });
+      var gap = function (from, to) { return toks.slice(Math.max(0, from), Math.max(0, to)); };
+      var gaps = [gap(0, list[0].a)];
+      for (var k = 0; k < list.length; k++) gaps.push(gap(list[k].b + 1, k + 1 < list.length ? list[k + 1].a : toks.length));
+      var before = !!parseQty(gaps[0]);   // numbers stand in front of the items ("500 വെളുത്തുള്ളി") when the sentence starts with one
+      list.forEach(function (it, k) {
+        var q = parseQty(before ? gaps[k] : gaps[k + 1]);
+        if (!q) return;
+        var x = it.o.cands[0], e = Object.assign({}, it.o.e);
+        if (isWeightUnit(x.it.unit)) {
+          if (q.u === 'kg') { e.qty = q.v; e.unit = 'kg'; }
+          else if (q.u === 'g') { e.qty = q.v; e.unit = 'g'; }
+          else if (q.v >= 50) { e.qty = q.v; e.unit = 'g'; }    // bare 100 / 500 / 700 = grams
+          else { e.qty = q.v; e.unit = 'kg'; }                   // bare 1 / 2 / 10 = kilos
+        } else { e.qty = Math.max(1, Math.round(q.v)); e.unit = 'piece'; }
+        it.o.e = e;
+      });
+    }
     function multiAdd(j) {
       var sh = null, sc = null;
       try { sh = j.shop ? findShops(clean(j.shop)) : null; sc = sh && sh.length === 1 ? sh[0].r : null; } catch (e) {}
@@ -32644,6 +32732,7 @@ body:has(#nv-ov.on) #nv-fab{display:none !important}
         var strip = function (z) { return String(z || '').replace(/[\u200c\u200d\s]+/g, ''); };
         var sentence = strip(j.spoken || '');
         var baseL = storePool.length ? storePool : pool.filter(function (x) { return isGroShop(x) && !x.closed; });
+        if (!baseL.length) baseL = pool.filter(isGroShop);   // every grocery shop that delivers here, even if closed right now
         var hits = [], masked = sentence;
         baseL.map(function (x) {
           var d = String(x.it.desc || '').replace(/\(.*?\)/g, ' ').replace(/[^\u0d00-\u0d7f\s]/g, ' ');
@@ -32672,6 +32761,7 @@ body:has(#nv-ov.on) #nv-fab{display:none !important}
           });
         }
       } catch (fe) {}
+      try { applyQuantities(rows, j.spoken || ''); } catch (qe) {}
       var kmOf = function (r) { var k = null; try { k = neshShopKm(r); } catch (e) {} return k == null ? 1e9 : k; };
       var shopById = {};
       rows.forEach(function (o) { if (!o.gro) o.cands.forEach(function (x) { shopById[x.r.id] = x.r; }); });
@@ -32696,15 +32786,14 @@ body:has(#nv-ov.on) #nv-fab{display:none !important}
       rows.forEach(function (o, i) { if (!taken[i]) missing.push(o.e); });
       if (!groups.length) {
         speakReply('ക്ഷമിക്കണം, ഇവ ഇപ്പോൾ കാണുന്നില്ല.');
-        // TEMP-DIAG (remove once confirmed): tiny grey line so the reason can be read from a screenshot
+        // diagnostics go to the browser console only
         try {
           var allR = window.RESTAURANTS || [], gAll = allR.filter(function (r) { return r.businessType === 'groceries'; });
           var gOk = gAll.filter(function (r) { try { return shopAllowedAtPoint(r.id, state.customerPos); } catch (z) { return true; } });
           var dg = 'dbg: shops ' + allR.length + ' | groc ' + gAll.length + ' | groc@here ' + gOk.length + ' | store ' + storePool.length + ' | pool ' + pool.length +
             ' | sc ' + (sc ? sc.name : '-') + ' | rows ' + (j.items || []).map(function (e) { return e.name + ':' + e.unit; }).join(',') +
             ' | items0 ' + (gAll[0] ? (gAll[0].items || []).length + ' ' + ((gAll[0].items || [])[0] ? (gAll[0].items[0].name + '/' + gAll[0].items[0].desc) : '') : '-');
-          var dd = document.createElement('div'); dd.style.cssText = 'font:10px/1.3 monospace;opacity:.55;padding:6px 2px;word-break:break-all'; dd.textContent = dg;
-          listBox().appendChild(dd);
+          try { console.warn('[nesh voice] nothing placed', dg); } catch (ce) {}
         } catch (de) {}
         return;
       }
@@ -32730,6 +32819,16 @@ body:has(#nv-ov.on) #nv-fab{display:none !important}
           done = true; clearTimeout(timer);
           remember(text, JSON.stringify(j));
           j.spoken = text;
+          // Two or more grocery names said in one sentence: always a list, whatever the AI called it.
+          if (!multiWanted(j) && ['cart', 'orders', 'taxi', 'home'].indexOf(j.action) < 0) {
+            try {
+              var gh = groceryHitsIn(text, groceryBaseList());
+              if (gh.length >= 2) {
+                j.items = gh.map(function (h) { return { name: String(h.x.it.name).toLowerCase().replace(/[^a-z ]/g, ' ').replace(/\s+/g, ' ').trim(), alts: [], qty: 1, unit: 'piece' }; });
+                j.action = 'add';
+              }
+            } catch (ge) {}
+          }
           if (multiWanted(j)) { rep.textContent = '…'; requestAnimationFrame(function () { setTimeout(function () { try { multiAdd(j); } catch (e) { try { speakReply('ക്ഷമിക്കണം, ഒന്നുകൂടി പറയാമോ?'); } catch (e2) {} } }, 0); }); return; }   // several items / quantities: listed shop by shop, added by hand
           if ((j.action === 'search' || j.action === 'add') && j.terms && j.terms.length) {
             var f = null, sh = null;
