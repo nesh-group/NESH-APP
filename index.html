@@ -31538,6 +31538,19 @@ body:has(#order-summary-overlay.show) #nv-fab,body:has(#order-summary-overlay.ac
 #nv-ov{background:none !important;backdrop-filter:none !important;-webkit-backdrop-filter:none !important;pointer-events:none;padding:0 10px calc(env(safe-area-inset-bottom,0px) + 12px);box-sizing:border-box}
 #nv-sheet{pointer-events:auto;width:100%;max-width:460px;box-sizing:border-box;padding:14px 14px 14px;border-radius:26px;background:linear-gradient(160deg,rgba(40,31,5,.97),rgba(17,13,2,.97));border:1px solid rgba(255,216,77,.30);box-shadow:0 16px 44px rgba(0,0,0,.5),0 0 28px rgba(242,183,5,.18);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);max-height:74vh;overflow-y:auto;overscroll-behavior:contain}
 body:has(#nv-ov.on) #nv-fab{display:none !important}
+/* ---- Attractive glass look: see-through card in the same gold/dark colours, soft glow, springy open ---- */
+#nv-sheet{background:linear-gradient(160deg,rgba(60,45,6,.58),rgba(18,13,2,.50)) !important;-webkit-backdrop-filter:blur(20px) saturate(1.5) !important;backdrop-filter:blur(20px) saturate(1.5) !important;border:1px solid rgba(255,216,77,.38) !important;box-shadow:0 18px 50px rgba(0,0,0,.45),0 0 34px rgba(242,183,5,.22),inset 0 1px 0 rgba(255,255,255,.22) !important;position:relative;animation:nvGlassIn .42s cubic-bezier(.2,.9,.25,1.15) both}
+#nv-sheet::before{content:"" !important;display:block !important;position:absolute;left:18px;right:18px;top:0;height:2px;border-radius:2px;background:linear-gradient(90deg,transparent,rgba(255,224,102,.95),transparent);background-size:100% 100%;animation:none}
+#nv-sheet::after{content:"";position:absolute;left:0;right:0;top:0;height:46%;border-radius:26px 26px 0 0;background:linear-gradient(180deg,rgba(255,255,255,.10),transparent);pointer-events:none}
+#nv-sheet>*{position:relative;z-index:1}
+#nv-say{background:rgba(255,255,255,.13) !important;border:1px solid rgba(255,255,255,.14) !important;color:#fff;border-radius:16px;-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);animation:nvLhIn .25s ease-out both}
+#nv-reply{background:linear-gradient(135deg,rgba(255,243,196,.96),rgba(255,222,110,.92)) !important;color:#2B2410 !important;border:1px solid rgba(255,255,255,.55);border-radius:16px;box-shadow:0 6px 18px rgba(242,183,5,.28);animation:nvLhIn .3s ease-out both}
+#nv-list button{background:rgba(255,255,255,.94) !important;box-shadow:0 4px 14px rgba(0,0,0,.18) !important;border-radius:14px !important}
+#nv-bar button{background:rgba(51,41,10,.72) !important;border:1px solid rgba(255,216,77,.28) !important;box-shadow:0 2px 10px rgba(0,0,0,.25) !important}
+#nv-bar #nv-pill{background:rgba(29,23,3,.62) !important;border:1px solid rgba(255,216,77,.5) !important;box-shadow:0 0 18px rgba(242,183,5,.35),inset 0 0 12px rgba(255,216,77,.12) !important}
+#nv-pill::before{opacity:.85 !important;animation:nvwave 2.2s ease-in-out infinite alternate}
+#nv-hint{color:#fff;text-shadow:0 1px 6px rgba(0,0,0,.45)}
+@keyframes nvGlassIn{from{opacity:0;transform:translateY(34px) scale(.96)}to{opacity:1;transform:none}}
 </style>
 <button id="nv-fab" type="button" aria-label="NESH AI"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="#2B2410" stroke-width="2.2" stroke-linecap="round"><path d="M3.5 10v4M7.5 7v10M11.5 4.5v15M15.5 8v8"/><path d="M19.5 2.5q.5 3 3 3.5-2.5.5-3 3.5-.5-3-3-3.5 2.5-.5 3-3.5z" fill="#2B2410" stroke="none"/><path d="M19.5 14v4M17.5 16h4" stroke-width="1.5"/></svg></button>
 <div id="nv-ov"><div id="nv-sheet">
@@ -31548,6 +31561,21 @@ body:has(#nv-ov.on) #nv-fab{display:none !important}
 <div id="nv-hint">മൈക്ക് അമർത്തി മലയാളത്തിൽ സംസാരിക്കൂ</div>
 <div id="nv-row"><input id="nv-in" type="text" placeholder="അല്ലെങ്കിൽ ഇവിടെ ടൈപ്പ് ചെയ്യൂ"><button id="nv-go" type="button">അയക്കൂ</button></div>
 </div></div>
+<style id="nv-perf">
+/* Smooth scrolling for the NESH assistant list: no live blur behind the sheet (the main cause of scroll lag on phones),
+   no endless animations while the list is on screen, lighter shadows, each card painted on its own. */
+#nv-sheet,#nv-say{-webkit-backdrop-filter:none !important;backdrop-filter:none !important}
+#nv-sheet{background:linear-gradient(160deg,rgba(52,39,6,.96),rgba(18,13,2,.97)) !important;box-shadow:0 10px 28px rgba(0,0,0,.45) !important;-webkit-overflow-scrolling:touch;transform:translateZ(0)}
+#nv-sheet::after{display:none !important}
+#nv-sheet #nv-list{contain:layout paint;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;touch-action:pan-y;will-change:scroll-position}
+#nv-sheet #nv-list button.nv-card{box-shadow:0 2px 6px rgba(0,0,0,.18) !important;content-visibility:auto;contain-intrinsic-size:auto 96px;contain:layout paint;animation:none !important;opacity:1}
+#nv-sheet #nv-list button.nv-card::after{display:none !important;animation:none !important}
+#nv-list .nv-lh{animation:none !important;text-shadow:none !important}
+.nv-card .nv-img{box-shadow:0 0 0 3px #fff !important}
+.nv-card .nv-price{box-shadow:none !important}
+#nv-sheet:has(#nv-list .nv-card) #nv-reply::before,#nv-sheet:has(#nv-list .nv-card) #nv-pill::before,#nv-sheet:has(#nv-list .nv-card) #nv-pill::after{animation:none !important}
+#nv-sheet:has(#nv-list .nv-card) #nv-fab,#nv-sheet:has(#nv-list .nv-card) .nv-orb{animation:none !important}
+</style>
 <script id="nv-script">
 (function () {
   try {
@@ -31562,7 +31590,7 @@ body:has(#nv-ov.on) #nv-fab{display:none !important}
     // Replies are pre-written in correct Malayalam (the AI only classifies the request).
     var REPLY = {
       book_taxi: 'ശരി, ടാക്സി ബുക്ക് ചെയ്യാം. പിക്കപ്പ് സ്ഥലം തിരഞ്ഞെടുക്കൂ.',
-      order_status: 'നിങ്ങളുടെ ഓർഡറിൻ്റെ സ്ഥിതി ഓർഡേഴ്സ് പേജിൽ കാണാം.',
+      order_status: 'നിങ്ങളുടെ ഓർഡറിന്റെ സ്ഥിതി ഓർഡേഴ്സ് പേജിൽ കാണാം.',
       cancel: 'ഓർഡർ റദ്ദാക്കാൻ ഓർഡേഴ്സ് പേജിൽ പോയി റദ്ദാക്കൽ അമർത്തുക.',
       find_shop: 'ഏത് കടയോ സാധനമോ ആണ് വേണ്ടത്? തിരയൽ ബോക്സിൽ പറയൂ.',
       other: 'ക്ഷമിക്കണം, എനിക്ക് മനസ്സിലായില്ല. ഒന്നുകൂടി പറയാമോ?',
@@ -31634,6 +31662,61 @@ body:has(#nv-ov.on) #nv-fab{display:none !important}
 
     // The AI's own free-text reply -> server voice (Sobhana). Never the phone's own voice:
     // if the server cannot make the voice, the Sobhana "slow" clip is played and the reply text stays on screen.
+    // ---- English names (shops, items) are turned into Malayalam letters ONLY for the voice, so the voice says them properly.
+    // The text on screen keeps the original spelling. Known words come from the list; others are sounded out letter by letter.
+    var ML_WORDS = { and:'ആൻഡ്', restaurant:'റസ്റ്റോറന്റ്', restaurants:'റസ്റ്റോറന്റ്സ്', bakes:'ബേക്സ്', bake:'ബേക്ക്', bakery:'ബേക്കറി', bakers:'ബേക്കേഴ്സ്',
+      store:'സ്റ്റോർ', stores:'സ്റ്റോഴ്സ്', shop:'ഷോപ്പ്', shops:'ഷോപ്സ്', hotel:'ഹോട്ടൽ', cafe:'കഫേ', food:'ഫുഡ്', foods:'ഫുഡ്സ്', fresh:'ഫ്രഷ്',
+      super:'സൂപ്പർ', supermarket:'സൂപ്പർമാർക്കറ്റ്', market:'മാർക്കറ്റ്', mart:'മാർട്ട്', kitchen:'കിച്ചൻ', tea:'ടീ', juice:'ജ്യൂസ്', grill:'ഗ്രിൽ',
+      chicken:'ചിക്കൻ', broast:'ബ്രോസ്റ്റ്', kairali:'കൈരളി', nesh:'നെഷ്', topz:'ടോപ്സ്', aroor:'അരൂർ', town:'ടൗൺ', royal:'റോയൽ', family:'ഫാമിലി',
+      new:'ന്യൂ', city:'സിറ്റി', point:'പോയിന്റ്', house:'ഹൗസ്', palace:'പാലസ്', biriyani:'ബിരിയാണി', fast:'ഫാസ്റ്റ്', pizza:'പിസ്സ', burger:'ബർഗർ',
+      sweets:'സ്വീറ്റ്സ്', medical:'മെഡിക്കൽ', medicals:'മെഡിക്കൽസ്', pharmacy:'ഫാർമസി', traders:'ട്രേഡേഴ്സ്', enterprises:'എന്റർപ്രൈസസ്',
+      vegetables:'വെജിറ്റബിൾസ്', fruits:'ഫ്രൂട്ട്സ്', groceries:'ഗ്രോസറീസ്', grocery:'ഗ്രോസറി', mandi:'മന്തി', alfaham:'അൽഫാം', shawarma:'ഷവർമ',
+      fish:'ഫിഷ്', meat:'മീറ്റ്', dairy:'ഡെയറി', bros:'ബ്രോസ്', brothers:'ബ്രദേഴ്സ്', and_:'ആൻഡ്', cool:'കൂൾ', bar:'ബാർ', corner:'കോർണർ', park:'പാർക്ക്',
+      garden:'ഗാർഡൻ', star:'സ്റ്റാർ', green:'ഗ്രീൻ', home:'ഹോം', special:'സ്പെഷ്യൽ', taste:'ടേസ്റ്റ്', tasty:'ടേസ്റ്റി', spice:'സ്പൈസ്', spicy:'സ്പൈസി' };
+    var ML_CONS = { b:'ബ', c:'ക', d:'ഡ', f:'ഫ', g:'ഗ', h:'ഹ', j:'ജ', k:'ക', l:'ല', m:'മ', n:'ന', p:'പ', q:'ക', r:'ര', s:'സ', t:'ട', v:'വ', w:'വ', y:'യ', z:'സ',
+      sh:'ഷ', ch:'ച', th:'ത', kh:'ഖ', gh:'ഗ', ph:'ഫ', ng:'ങ', ck:'ക' };
+    var ML_IND = { a:'അ', A:'ആ', i:'ഇ', I:'ഈ', u:'ഉ', U:'ഊ', e:'എ', E:'ഏ', o:'ഒ', O:'ഓ', ai:'ഐ', au:'ഔ' };
+    var ML_SIGN = { a:'', A:'ാ', i:'ി', I:'ീ', u:'ു', U:'ൂ', e:'െ', E:'േ', o:'ൊ', O:'ോ', ai:'ൈ', au:'ൗ' };
+    function mlWord(w) {
+      var s = w.toLowerCase();
+      if (ML_WORDS[s]) return ML_WORDS[s];
+      var magic = /[aeiou][^aeiouwy]e$/.test(s) && s.length > 3;   // bake, time, rose: final e is silent, the vowel is long
+      if (magic) { s = s.slice(0, -1); var lv = s.charAt(s.length - 2); s = s.slice(0, -2) + ({ a: 'E', i: 'ai', o: 'O', u: 'U', e: 'I' })[lv] + s.slice(-1); }
+      var toks = [], i = 0, isV = function (c) { return 'aeiouAEIOU'.indexOf(c) >= 0; };
+      while (i < s.length) {
+        var c = s.charAt(i), two = s.substr(i, 2), L = i === s.length - 1;
+        if (two === 'ai' || two === 'ay') { toks.push(['v', 'ai']); i += 2; continue; }
+        if (two === 'au' || two === 'aw' || two === 'ou' || two === 'ow') { toks.push(['v', 'au']); i += 2; continue; }
+        if (two === 'aa') { toks.push(['v', 'A']); i += 2; continue; }
+        if (two === 'ee' || two === 'ea') { toks.push(['v', 'I']); i += 2; continue; }
+        if (two === 'oo') { toks.push(['v', 'U']); i += 2; continue; }
+        if (two === 'oa') { toks.push(['v', 'O']); i += 2; continue; }
+        if (two === 'qu') { toks.push(['c', 'ക']); toks.push(['c', 'വ']); i += 2; continue; }
+        if (ML_CONS[two] && two.length === 2) { toks.push(['c', ML_CONS[two]]); i += 2; continue; }
+        if (c === 'x') { toks.push(['c', 'ക']); toks.push(['c', 'സ']); i++; continue; }
+        if (c === 'y' && L && toks.length && toks[toks.length - 1][0] === 'c') { toks.push(['v', 'i']); i++; continue; }
+        if (c === 'c' && /[eiy]/.test(s.charAt(i + 1))) { toks.push(['c', 'സ']); i++; continue; }
+        if (ML_CONS[c]) { toks.push(['c', ML_CONS[c]]); i++; continue; }
+        if (isV(c)) { toks.push(['v', c === 'A' || c === 'E' || c === 'I' || c === 'O' || c === 'U' ? c : c]); i++; continue; }
+        i++;
+      }
+      var out = '', pend = false;
+      toks.forEach(function (t) {
+        if (t[0] === 'c') { if (pend) out += '്'; out += t[1]; pend = true; }
+        else if (pend) { out += (ML_SIGN[t[1]] || ''); pend = false; }
+        else out += (ML_IND[t[1]] || '');
+      });
+      if (pend) out += '്';
+      return out.replace(/ര്(?=[ക-ഹ])/g, 'ർ').replace(/ന്$/, 'ൻ').replace(/ല്$/, 'ൽ').replace(/ര്$/, 'ർ').replace(/മ്$/, 'ം');
+    }
+    var ML_NUM = ['പൂജ്യം','ഒന്ന്','രണ്ട്','മൂന്ന്','നാല്','അഞ്ച്','ആറ്','ഏഴ്','എട്ട്','ഒൻപത്','പത്ത്','പതിനൊന്ന്','പന്ത്രണ്ട്','പതിമൂന്ന്','പതിനാല്','പതിനഞ്ച്','പതിനാറ്','പതിനേഴ്','പതിനെട്ട്','പത്തൊൻപത്','ഇരുപത്'];
+    function nItems(n) { return n === 1 ? 'ഒരു ഐറ്റം' : n + ' ഐറ്റംസ്'; }
+    function mlSay(text) {
+      try {
+        return String(text || '').replace(/\b(\d{1,2})\b/g, function (m) { var n = Number(m); return n <= 20 ? ML_NUM[n] : m; }).replace(/&/g, ' ആൻഡ് ').replace(/([A-Za-z][A-Za-z'\u2019]*)-(?=[\u0D00-\u0D7F])/g, '$1 ')
+          .replace(/[A-Za-z]+(?:['\u2019][A-Za-z]+)?/g, function (m) { return mlWord(m.replace(/['\u2019]/g, '')); });
+      } catch (e) { return text; }
+    }
     var ttsSeq = 0;
     function speakReply(text, done) {
       var ended = false;
@@ -31652,7 +31735,7 @@ body:has(#nv-ov.on) #nv-fab{display:none !important}
       }
       var ctl = window.AbortController ? new AbortController() : null;
       var tm = setTimeout(function () { try { if (ctl) ctl.abort(); } catch (e) {} giveUp(); }, 8000);
-      fetch(TTS_URL, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text: text }), signal: ctl ? ctl.signal : undefined })
+      fetch(TTS_URL, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text: mlSay(text) }), signal: ctl ? ctl.signal : undefined })
         .then(function (r) { if (!r.ok) throw new Error('tts'); return r.blob(); })
         .then(function (b) {
           clearTimeout(tm);
@@ -31891,14 +31974,15 @@ body:has(#nv-ov.on) #nv-fab{display:none !important}
     }
     function kmShop(r) { var k = null; try { k = neshShopKm(r); } catch (e) {} return (k == null || isNaN(k)) ? 1e9 : k; }
     function isPop(x) { try { return (x.r.popularItems || []).indexOf(x.it.id) >= 0; } catch (e) { return false; } }
-    function candHit(c, w) { return (c.s && w.s) ? nearS(c.s, w.s) : near(c.k, w.k); }
+    // A known DISH word (mandi, biriyani ...) against an English menu word is compared strictly, so "mandi" never finds "MEHANDI" sandals.
+    function candHit(c, w, dish) { if (dish && w.s && !c.s) return false; return (c.s && w.s) ? nearS(c.s, w.s) : near(c.k, w.k); }
     // groups: [{cands,known,g}] ; returns {exact, ntok, terms, list, notFound} or null
     function smartRun(groups, all) {
       if (!groups.length) return null;
       var res = all.map(function (x) {
         var ws = itemWords(x.it);
         return groups.map(function (g) {
-          for (var i = 0; i < ws.length; i++) for (var j = 0; j < g.cands.length; j++) if (candHit(g.cands[j], ws[i])) return ws[i].raw;
+          for (var i = 0; i < ws.length; i++) for (var j = 0; j < g.cands.length; j++) if (candHit(g.cands[j], ws[i], g.known && !g.g)) return ws[i].raw;
           return null;
         });
       });
@@ -32366,13 +32450,15 @@ body:has(#nv-ov.on) #nv-fab{display:none !important}
 
     var hist = [], histAt = 0;
     function remember(u, a) { hist.push({ role: 'user', content: u }, { role: 'assistant', content: a }); hist = hist.slice(-8); histAt = Date.now(); }
-    // ---- Several items in one sentence ("1 കിലോ തക്കാളി, 3 കിലോ ഉള്ളി, 3 മുട്ട"): every item goes into ONE shop's cart with its quantity. ----
+    // ---- Several items in one sentence ("1 കിലോ തക്കാളി, 3 കിലോ ഉള്ളി, 3 മുട്ട"): the items are LISTED shop by shop (nearest first) with their quantity; the customer adds them by hand. ----
     // The AI (worker) splits the sentence into items [{name, alts, qty, unit}]; each is matched against the REAL menu,
-    // the shop that has the most of them (nearest on a tie) is used, and everything is put in its cart without leaving this sheet.
+    // the shop that has the most of them (nearest on a tie) is used, and nothing is added to the cart automatically.
     var LISTY = /[0-9\u0D66-\u0D6F]|കിലോ|ഗ്രാം|ഗ്രാമ്|ലിറ്റർ|ഡസൻ|രണ്ട്|മൂന്ന്|നാല്|അഞ്ച്|\b(kg|kilo|kilos|gram|grams|litre|liter|dozen|and)\b|,/i;
     function multiWanted(j) {
       var a = j && j.items;
-      if (!j || j.action !== 'add' || !a || !a.length) return false;
+      if (!j || !a || !a.length) return false;
+      if (j.action === 'search') return a.length > 1;   // several dishes named without "add": still listed shop by shop
+      if (j.action !== 'add') return false;
       return a.length > 1 || a[0].unit === 'kg' || a[0].unit === 'g' || a[0].qty > 1;
     }
     function qtyLabel(it, e, grams, count) {
@@ -32383,85 +32469,157 @@ body:has(#nv-ov.on) #nv-fab{display:none !important}
       close();
       var go = function () {
         state.category = r.businessType || 'hotel';
-        openRestaurant(r.id, { pinItemId: itemId });
-        setTimeout(function () { try { var cb = document.getElementById('cart-btn'); if (cb) cb.click(); } catch (e) {} }, 150);   // same as tapping the cart bar of that shop
+        // INSTANT: no shop/menu screen is built first. The cart already holds the items (state.cart), so the cart sheet opens right away.
+        try {
+          if (r.id !== 'NESH_STORE' && (!state.selectedRestaurant || state.selectedRestaurant.id !== r.id)) openRestaurant(r.id, { noRender: true });
+          if (r.id === 'NESH_STORE') { state.selectedRestaurant = resolveRestaurantById('NESH_STORE') || state.selectedRestaurant; state.pravasi = false; }
+          var ci = getShopClosedInfo(state.selectedRestaurant);
+          if (ci && ci.closed) { showInfoModal('Shop closed', ci.message); return; }
+          openOrderSummary();
+        } catch (e) {   // anything unexpected: the old way (shop screen, then cart)
+          if (r.id === 'NESH_STORE') openNeshStore(); else openRestaurant(r.id, { pinItemId: itemId });
+          setTimeout(function () { try { var cb = document.getElementById('cart-btn'); if (cb) cb.click(); } catch (e2) {} }, 150);
+        }
       };
       if (typeof requireLocationThen === 'function') requireLocationThen(go); else go();
+    }
+    // Several items in one sentence: NOTHING is put in the cart by voice (food or groceries).
+    // The sheet LISTS every item with the quantity the customer said (1 kg, 3 kg, x3), shop by shop:
+    // the NEAREST open shop that has items comes first with those items on top, the next nearest shop gets what is still
+    // missing, and so on. The customer adds each line by hand with "Add +" (that exact quantity goes in the cart).
+    function wantLabel(it, e) {
+      var q = Number(e.qty) > 0 ? Number(e.qty) : 1, u = e.unit;
+      if (isWeightUnit(it.unit) && (u === 'kg' || u === 'g')) { var g = Math.round(u === 'kg' ? q * 1000 : q); return g >= 1000 ? (Math.round(g / 10) / 100) + ' kg' : g + ' g'; }
+      return '\u00D7 ' + Math.max(1, Math.round(q));
+    }
+    // Put ONE listed line in the cart (only called when the customer taps its Add +).
+    function manualAdd(shop, it, e) {
+      var store = shop.id === 'NESH_STORE';
+      if (!state.selectedRestaurant || state.selectedRestaurant.id !== shop.id) {
+        state.category = store ? 'groceries' : (shop.businessType || 'hotel');
+        state.selectedRestaurant = shop; state.cart = {}; state.cartGrams = {}; state.cartSizes = {};
+        try { neshRestoreSavedCart(shop.id); } catch (x) {}
+        try { state.pravasi = store ? false : isPravasiShop(shop); } catch (x) {}
+        state.discountReveal = null;
+      }
+      if (!state.cartGrams) state.cartGrams = {};
+      var q = Number(e.qty) > 0 ? Number(e.qty) : 1, u = e.unit;
+      if (isWeightUnit(it.unit) && (u === 'kg' || u === 'g')) {   // "3 kg onion": 3000 g in one line (adds to what the cart already has)
+        var have = (Number(state.cart[it.id]) || 0) * (Number(state.cartGrams[it.id]) || 0);
+        setSelectedGrams(it.id, have + Math.round(u === 'kg' ? q * 1000 : q)); state.cart[it.id] = 1;
+      } else {   // counted items (eggs, pieces) or a weight item with no unit said: that many default packs
+        if (isWeightUnit(it.unit)) setSelectedGrams(it.id, getSelectedGrams(it));
+        state.cart[it.id] = (Number(state.cart[it.id]) || 0) + Math.max(1, Math.round(q));
+      }
+      try { neshHaptic(); } catch (x) {}
+      try { persistCart(); } catch (x) {}
+      try { updateCartBar(); } catch (x) {}
+    }
+    function showMulti(groups, missing) {
+      var b = listBox(); b.textContent = '';
+      groups.forEach(function (g) {
+        var store = g.shop.id === 'NESH_STORE';
+        var h = document.createElement('div'); h.className = 'nv-lh';
+        h.textContent = '\uD83C\uDFEA ' + g.shop.name + (g.km != null && g.km < 1e8 ? ' \u00B7 ' + (g.km < 10 ? g.km.toFixed(1) : Math.round(g.km)) + ' km' : '');
+        b.appendChild(h);
+        var cb = document.createElement('button'); cb.type = 'button';
+        cb.style.cssText = 'display:none;width:100%;margin:6px 0 10px;padding:13px 14px;border-radius:12px;border:0;background:var(--primary,#F2B705);color:#2B2410;font:inherit;font-weight:800';
+        var added = 0, lastId = null;
+        cb.onclick = function () { openShopCart(g.shop, lastId); };
+        g.rows.forEach(function (o, idx) {
+          var x = o.x, it = x.it, done = false;
+          var portion = hasSizes(it) && !isWeightUnit(it.unit);   // portion items: the customer chooses the portion inside the shop
+          var btn = document.createElement('button'); btn.type = 'button'; btn.className = 'nv-card'; btn.style.setProperty('--i', idx);
+          if (it.image) {
+            var im = document.createElement('img'); im.src = it.image; im.alt = ''; im.loading = 'lazy'; im.decoding = 'async'; im.className = 'nv-img';
+            im.onerror = function () { im.style.display = 'none'; };
+            btn.appendChild(im);
+          }
+          var tx = document.createElement('span'); tx.className = 'nv-tx';
+          var nm = document.createElement('b'); nm.className = 'nv-nm'; nm.textContent = it.name;
+          var meta = document.createElement('small'); meta.className = 'nv-meta';
+          var qs = document.createElement('span'); qs.className = 'nv-shop'; qs.style.fontWeight = '800'; qs.textContent = portion ? 'പോർഷൻ തിരഞ്ഞെടുക്കൂ' : wantLabel(it, o.e);
+          meta.appendChild(qs);
+          var pr = Number(it.price);
+          if (pr > 0) { var pp = document.createElement('em'); pp.className = 'nv-price'; pp.textContent = '\u20B9' + pr; meta.appendChild(pp); }
+          tx.appendChild(nm); tx.appendChild(meta); btn.appendChild(tx);
+          var ab = document.createElement('span'); ab.setAttribute('role', 'button'); ab.className = 'tr-add nv-addbtn'; ab.textContent = 'Add +';
+          ab.style.cssText = 'flex:none;width:auto;min-width:74px;padding:11px 16px;border-radius:999px;font-size:13.5px;box-shadow:0 3px 0 rgba(43,36,16,.25),0 6px 14px rgba(242,183,5,.35)';
+          ab.onclick = function (ev) {
+            ev.stopPropagation();
+            if (done) return;
+            if (portion) { pickItem(x, true); return; }
+            var run = function () {
+              if (done) return; done = true;
+              try { manualAdd(g.shop, it, o.e); } catch (err) { done = false; return; }
+              ab.textContent = '\u2713 ചേർത്തു'; ab.style.opacity = '.6';
+              added++; lastId = it.id;
+              cb.textContent = '\uD83D\uDED2 കാർട്ട് തുറക്കുക (' + added + ')'; cb.style.display = 'block';
+            };
+            if (typeof requireLocationThen === 'function') requireLocationThen(run); else run();
+          };
+          btn.appendChild(ab);
+          if (!store) btn.onclick = function () { pickItem(x, false); };
+          b.appendChild(btn);
+        });
+        b.appendChild(cb);
+      });
+      missing.forEach(function (e) {
+        var d = document.createElement('div'); d.style.cssText = 'padding:5px 2px;font-weight:500;opacity:.8'; d.textContent = '\u2717 ' + e.name + ' \u00B7 കാണുന്നില്ല'; b.appendChild(d);
+      });
+    }
+    // Groceries by voice: items are matched to the merged NESH Store catalog (no shop is chosen here), then only LISTED.
+    function multiAddStore(rows) {
+      var store = null, cat = [];
+      try { store = resolveRestaurantById('NESH_STORE'); cat = store ? (store.items || []) : []; } catch (e) {}
+      if (!store || !cat.length) { speakReply('ക്ഷമിക്കണം, സ്റ്റോർ ലോഡ് ആകുന്നു. ഒരു നിമിഷം കഴിഞ്ഞ് വീണ്ടും പറയൂ.'); return; }
+      var keyOf = function (it) { return String(it.name || '').trim().toLowerCase() + '|' + (it.unit || 'piece'); };
+      var list = [], missing = [];
+      rows.forEach(function (o) {
+        var g = null;
+        o.cands.forEach(function (x) { if (!g && x.r.businessType === 'groceries') g = cat.filter(function (c) { return keyOf(c) === keyOf(x.it); })[0] || null; });
+        if (g) list.push({ e: o.e, x: { it: g, r: store, closed: false } }); else missing.push(o.e);
+      });
+      if (!list.length) { speakReply('ക്ഷമിക്കണം, ഇവ ഇപ്പോൾ കാണുന്നില്ല.'); return; }
+      var msg = 'ഇതാ, നിങ്ങൾ പറഞ്ഞ ' + nItems(list.length) + '. ഓരോന്നും ആഡ് ബട്ടൺ അമർത്തി ചേർക്കൂ.';
+      if (missing.length) msg += ' ' + nItems(missing.length) + ' കാണുന്നില്ല.';
+      speakReply(msg);
+      showMulti([{ shop: store, km: null, rows: list }], missing);
     }
     function multiAdd(j) {
       var sh = null, sc = null;
       try { sh = j.shop ? findShops(clean(j.shop)) : null; sc = sh && sh.length === 1 ? sh[0].r : null; } catch (e) {}
       var plain = function (x) { return !(hasSizes(x.it) && !isWeightUnit(x.it.unit)); };   // portion items need the customer to choose the portion
+      var pool = []; try { scopeShop = sc; pool = allItems(); } catch (x) {} finally { scopeShop = null; }   // built ONCE, not once per spoken item (this was the slow part)
       var rows = (j.items || []).slice(0, 15).map(function (e) {
         var f = null;
-        try { scopeShop = sc; f = termsSearch([e.name].concat(e.alts || []), allItems()); } catch (x) {} finally { scopeShop = null; }
+        try { f = termsSearch([e.name].concat(e.alts || []), pool); } catch (x) {}
         var c = (f && f.exact) ? f.list.slice(0, f.nExact || f.list.length).filter(function (x) { return !x.closed; }) : [];
         return { e: e, cands: c };
       });
-      var tally = {}, byId = {};
-      rows.forEach(function (o) {
-        var seen = {};
-        o.cands.filter(plain).forEach(function (x) { if (seen[x.r.id]) return; seen[x.r.id] = 1; tally[x.r.id] = (tally[x.r.id] || 0) + 1; byId[x.r.id] = x.r; });
-      });
-      var ids = Object.keys(tally);
-      if (!ids.length) {
-        var anyPortion = rows.some(function (o) { return o.cands.length; });
-        if (anyPortion) { var pl = []; rows.forEach(function (o) { if (o.cands[0]) pl.push(o.cands[0]); }); speakReply('ഈ ഐറ്റംസിന് പോർഷൻ തിരഞ്ഞെടുക്കണം. താഴെ നിന്ന് തിരഞ്ഞെടുക്കൂ.'); showList(pl, true); return; }
-        speakReply('ക്ഷമിക്കണം, ഇവ ഇപ്പോൾ കാണുന്നില്ല.'); return;
-      }
+      if (!sc && rows.some(function (o) { return o.cands.some(function (x) { return x.r.businessType === 'groceries'; }); })) return multiAddStore(rows);   // groceries: the NESH Store catalog
       var kmOf = function (r) { var k = null; try { k = neshShopKm(r); } catch (e) {} return k == null ? 1e9 : k; };
-      ids.sort(function (a, b) { return (tally[b] - tally[a]) || (kmOf(byId[a]) - kmOf(byId[b])); });
-      var shop = byId[ids[0]];
-      var added = [], missing = [], elsewhere = [], portion = [];
-      rows.forEach(function (o) {
-        var inShop = o.cands.filter(function (x) { return x.r.id === shop.id; });
-        var ok = inShop.filter(plain)[0];
-        if (ok) { added.push({ e: o.e, x: ok }); return; }
-        if (inShop.length) { portion.push(inShop[0]); return; }
-        if (o.cands.length) { elsewhere.push({ e: o.e, x: o.cands[0] }); return; }
-        missing.push(o.e);
-      });
-      var go = function () {
-        if (!state.selectedRestaurant || state.selectedRestaurant.id !== shop.id) {
-          state.selectedRestaurant = shop; state.cart = {}; state.cartGrams = {}; state.cartSizes = {};
-          try { neshRestoreSavedCart(shop.id); } catch (e) {}
-          try { state.pravasi = isPravasiShop(shop); } catch (e) {}
-          state.discountReveal = null;
-        }
-        if (!state.cartGrams) state.cartGrams = {};
-        var lines = [];
-        added.forEach(function (a) {
-          var it = a.x.it, q = Number(a.e.qty) > 0 ? Number(a.e.qty) : 1, u = a.e.unit, g = 0, cnt = 0;
-          if (isWeightUnit(it.unit) && (u === 'kg' || u === 'g')) {   // "3 kg onion": 3000 g in one line (adds to what the cart already has)
-            var have = (Number(state.cart[it.id]) || 0) * (Number(state.cartGrams[it.id]) || 0);
-            g = setSelectedGrams(it.id, have + Math.round(u === 'kg' ? q * 1000 : q)); cnt = state.cart[it.id] = 1;
-          } else {   // counted items (eggs, pieces) or a weight item with no unit said: that many default packs
-            if (isWeightUnit(it.unit)) { g = getSelectedGrams(it); setSelectedGrams(it.id, g); }
-            cnt = state.cart[it.id] = (Number(state.cart[it.id]) || 0) + Math.max(1, Math.round(q));
-          }
-          lines.push('\u2713 ' + it.name + ' \u00B7 ' + qtyLabel(it, a.e, g, cnt));
+      var shopById = {};
+      rows.forEach(function (o) { o.cands.forEach(function (x) { shopById[x.r.id] = x.r; }); });
+      var ids = Object.keys(shopById).sort(function (a, b) { return kmOf(shopById[a]) - kmOf(shopById[b]); });   // nearest shop first
+      var groups = [], byShop = {}, taken = {}, missing = [];
+      ids.forEach(function (id) {   // each shop, nearest first, takes every still-unplaced item that it has
+        rows.forEach(function (o, i) {
+          if (taken[i]) return;
+          var inShop = o.cands.filter(function (x) { return x.r.id === id; });
+          if (!inShop.length) return;
+          taken[i] = 1;
+          if (!byShop[id]) { byShop[id] = { shop: shopById[id], km: kmOf(shopById[id]), rows: [] }; groups.push(byShop[id]); }
+          byShop[id].rows.push({ e: o.e, x: inShop.filter(plain)[0] || inShop[0] });
         });
-        try { neshHaptic(); } catch (e) {}
-        try { persistCart(); } catch (e) {}
-        try { updateCartBar(); } catch (e) {}
-        var msg = 'ശരി, ' + added.length + ' ഐറ്റംസ് ' + shop.name + '-ലെ കാർട്ടിൽ ചേർത്തു.';
-        if (missing.length) msg += ' ' + missing.length + ' ഐറ്റം കാണുന്നില്ല.';
-        if (elsewhere.length) msg += ' ' + elsewhere.length + ' ഐറ്റം ഈ കടയിൽ ഇല്ല.';
-        if (portion.length) msg += ' ' + portion.length + ' ഐറ്റത്തിന് പോർഷൻ തിരഞ്ഞെടുക്കണം.';
-        speakReply(msg);
-        var b = listBox(); b.textContent = '';
-        var row = function (t, bold) { var d = document.createElement('div'); d.style.cssText = 'padding:5px 2px;font-weight:' + (bold ? 700 : 500) + ';opacity:' + (bold ? 1 : .8); d.textContent = t; b.appendChild(d); };
-        lines.forEach(function (t) { row(t, true); });
-        missing.forEach(function (e) { row('\u2717 ' + e.name + ' \u00B7 കാണുന്നില്ല', false); });
-        var cb = document.createElement('button'); cb.type = 'button';
-        cb.style.cssText = 'display:block;width:100%;margin:10px 0 6px;padding:13px 14px;border-radius:12px;border:0;background:var(--primary,#F2B705);color:#2B2410;font:inherit;font-weight:800';
-        cb.textContent = '\uD83D\uDED2 കാർട്ട് തുറക്കുക (' + added.length + ')';
-        cb.onclick = function () { openShopCart(shop, added[0].x.it.id); };
-        b.appendChild(cb);
-        var rest = portion.concat(elsewhere.map(function (o) { return o.x; }));
-        if (rest.length) showList(rest, true);
-      };
-      if (typeof requireLocationThen === 'function') requireLocationThen(go); else go();
+      });
+      rows.forEach(function (o, i) { if (!taken[i]) missing.push(o.e); });
+      if (!groups.length) { speakReply('ക്ഷമിക്കണം, ഇവ ഇപ്പോൾ കാണുന്നില്ല.'); return; }
+      var n = 0; groups.forEach(function (g) { n += g.rows.length; });
+      var msg = 'ഇതാ, നിങ്ങൾ പറഞ്ഞ ' + nItems(n) + '. ' + (groups.length > 1 ? 'ഏറ്റവും അടുത്ത കട ആദ്യം. ' : '') + 'ഓരോന്നും ആഡ് ബട്ടൺ അമർത്തി ചേർക്കൂ.';
+      if (missing.length) msg += ' ' + nItems(missing.length) + ' കാണുന്നില്ല.';
+      speakReply(msg);
+      showMulti(groups, missing);
     }
     // AI first: one call with the conversation so far. If it fails, the old in-app brain answers.
     function aiAgent(text) {
@@ -32478,7 +32636,7 @@ body:has(#nv-ov.on) #nv-fab{display:none !important}
           if (!j || !j.action) { fallback(); return; }
           done = true; clearTimeout(timer);
           remember(text, JSON.stringify(j));
-          if (multiWanted(j)) { try { multiAdd(j); return; } catch (e) {} }   // several items / quantities: all into one cart
+          if (multiWanted(j)) { rep.textContent = '…'; requestAnimationFrame(function () { setTimeout(function () { try { multiAdd(j); } catch (e) { try { speakReply('ക്ഷമിക്കണം, ഒന്നുകൂടി പറയാമോ?'); } catch (e2) {} } }, 0); }); return; }   // several items / quantities: listed shop by shop, added by hand
           if ((j.action === 'search' || j.action === 'add') && j.terms && j.terms.length) {
             var f = null, sh = null;
             try { sh = j.shop ? findShops(clean(j.shop)) : null; scopeShop = sh && sh.length === 1 ? sh[0].r : null; f = termsSearch(j.terms, allItems()); } catch (e) {} finally { scopeShop = null; }
@@ -32658,14 +32816,22 @@ body:has(#nv-ov.on) #nv-fab{display:none !important}
       close();
     }
     // Greeting plays while the mic is already open; the customer can talk over it.
-    var HELLO = 'ഹായ്, നെഷ് തിരഞ്ഞെടുത്തതിന് നന്ദി. ഞങ്ങൾ നിങ്ങളെ എങ്ങനെ സഹായിക്കണം?', helloUrl = null, helloLoad = null;
-    function loadHello() {
+    // The greeting follows the time in INDIA (IST), whatever the phone's own clock/zone says:
+    // 4:00-11:59 morning, 12:00-16:59 afternoon, 17:00-20:59 evening, 21:00-3:59 night (plain "നമസ്കാരം").
+    function istPeriod() {
+      var h = new Date(Date.now() + 19800000).getUTCHours();   // UTC + 5:30
+      return h >= 4 && h < 12 ? 'm' : h >= 12 && h < 17 ? 'a' : h >= 17 && h < 21 ? 'e' : 'n';
+    }
+    var HELLO_HEAD = { m: 'ഗുഡ് മോർണിംഗ്!', a: 'ഗുഡ് ആഫ്റ്റർനൂൺ!', e: 'ഗുഡ് ഈവനിംഗ്!', n: 'നമസ്കാരം!' };
+    function helloText(p) { return HELLO_HEAD[p || istPeriod()] + ' നെഷ് തിരഞ്ഞെടുത്തതിന് നന്ദി. ഞങ്ങൾ നിങ്ങളെ എങ്ങനെ സഹായിക്കണം?'; }
+    var helloUrls = {}, helloLoads = {};
+    function loadHello(p) {
+      p = (typeof p === 'string' && HELLO_HEAD[p]) ? p : istPeriod();
       var ok = function (r) { if (!r.ok) throw new Error('hello'); return r.blob(); };
-      // Own recorded file first (voice/hello.mp3); the voice server only if the file is missing.
-      return helloLoad || (helloLoad = fetch('voice/hello.mp3').then(ok)
-        .catch(function () { return fetch(TTS_URL, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text: HELLO }) }).then(ok); })
-        .then(function (b) { return (helloUrl = URL.createObjectURL(b)); })
-        .catch(function () { helloLoad = null; }));
+      // One voice clip per time of day, made once by the voice server (Sobhana) and kept for next time.
+      return helloLoads[p] || (helloLoads[p] = fetch(TTS_URL, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text: helloText(p) }) }).then(ok)
+        .then(function (b) { return (helloUrls[p] = URL.createObjectURL(b)); })
+        .catch(function () { helloLoads[p] = null; }));
     }
     // small file, fetched only after the app has finished opening
     function later() { setTimeout(loadHello, 3000); }
@@ -32680,17 +32846,18 @@ body:has(#nv-ov.on) #nv-fab{display:none !important}
       if (greetedRecently()) { say.textContent = ''; listBox().textContent = ''; rep.textContent = 'വേറെ എന്ത് സഹായമാണ് വേണ്ടത്?'; startRec(true); return; }   // already greeted: just ask what else, text only, mic opens at once
       try { localStorage.setItem(GREET_KEY, String(Date.now())); } catch (e) {}
       var id = turn, done = false;
-      say.textContent = ''; listBox().textContent = ''; rep.textContent = HELLO;
+      var per = istPeriod();
+      say.textContent = ''; listBox().textContent = ''; rep.textContent = helloText(per);
       hint.textContent = 'സംസാരിക്കാൻ നെഷ് അമർത്താം';
       function over() { if (done) return; done = true; clearTimeout(max); if (id === turn && ov.classList.contains('on')) { stopClip(); startRec(); } }
       var max = setTimeout(over, 7000);
       function play() {
         if (done || id !== turn) return;
-        if (!helloUrl) { over(); return; }
-        clip = newSound(helloUrl); clip.onended = over;
+        if (!helloUrls[per]) { over(); return; }
+        clip = newSound(helloUrls[per]); clip.onended = over;
         var pr = clip.play(); if (pr && pr.catch) pr.catch(over);
       }
-      if (helloUrl) play(); else loadHello().then(play);
+      if (helloUrls[per]) play(); else loadHello(per).then(play);
     }
     function arm(ms) { clearTimeout(quiet); quiet = setTimeout(finish, ms); }
     // The phone ends recognition at every small pause, so it is restarted until our own timer says "done".
