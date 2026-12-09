@@ -31471,7 +31471,7 @@ body:has(#order-summary-overlay.show) #nv-fab,body:has(#order-summary-overlay.ac
       var pool;
       if (exact.length) {   // all exact matches, then other dishes of the same kind ("alfam mandi" -> every mandi)
         var lastG = use[use.length - 1];
-        pool = use.length < 2 ? exact : exact.concat(scored.filter(function (s) { return s.m < use.length && res[all.indexOf(s.x)][lastG]; }));
+        pool = use.length < 2 ? exact : exact.concat(scored.filter(function (s) { return s.m < use.length; }));   // all items that match any word; exact ones sort first
       } else pool = scored.filter(function (s) { return use.length < 2 || s.m >= Math.ceil(use.length / 2); });
       if (!pool.length) return { exact: false, ntok: use.length, terms: [], list: [], notFound: true };
       var wantG = use.some(function (gi) { return groups[gi].g; });
@@ -31489,25 +31489,33 @@ body:has(#order-summary-overlay.show) #nv-fab,body:has(#order-summary-overlay.ac
       });
       var seen = {}, words = [];
       pool.slice(0, 12).forEach(function (p) { p.s.hw.forEach(function (w) { if (!seen[w]) { seen[w] = 1; words.push(w); } }); });
-      return { exact: exact.length > 0, ntok: use.length, grocery: wantG,
+      return { exact: exact.length > 0, nExact: exact.length, ntok: use.length, grocery: wantG,
                terms: words.map(function (w) { return new RegExp(w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')); }),
                list: pool.map(function (p) { return p.s.x; }) };
     }
     function smartSearch(t, all) { return smartRun(contentTokens(t).map(candsFor), all); }
     // Terms given by the AI (English names + spellings of ONE wanted item): union of what each spelling finds
     function termsSearch(terms, all) {
-      var merged = [], ids = {}, anyExact = false, grocery = false, words = [];
+      var fs = [], anyExact = false, grocery = false, words = [], ids = {}, exactL = [], restL = [];
       (terms || []).slice(0, 5).forEach(function (term) {
         var f = smartSearch(clean(term), all);
         if (!f || !f.list.length) return;
         if (f.exact) anyExact = true;
         if (f.grocery) grocery = true;
-        if (anyExact && !f.exact) return;
-        f.list.forEach(function (x) { var id = x.r.id + '|' + x.it.id; if (!ids[id]) { ids[id] = 1; merged.push(x); } });
+        fs.push(f);
+      });
+      fs.forEach(function (f) {
+        if (anyExact && !f.exact) return;   // a loose spelling never dilutes a sure match
+        var ne = f.exact ? (f.nExact || 0) : 0;
+        f.list.forEach(function (x, i) {
+          var id = x.r.id + '|' + x.it.id; if (ids[id]) return; ids[id] = 1;
+          (i < ne ? exactL : restL).push(x);
+        });
         words = words.concat(f.terms);
       });
+      var merged = exactL.concat(restL);
       if (!merged.length) return null;
-      return { exact: anyExact, terms: words, list: merged, grocery: grocery };
+      return { exact: anyExact, nExact: exactL.length, terms: words, list: merged, grocery: grocery };
     }
     function searchOld(t, all) {
       var terms = FOODS.filter(function (f) { return new RegExp(f[0]).test(t); }).map(function (f) { return new RegExp(f[1] + '|' + f[0]); });
@@ -31565,7 +31573,7 @@ body:has(#order-summary-overlay.show) #nv-fab,body:has(#order-summary-overlay.ac
     function showList(list, add) {
       var b = listBox();
       if (list.length && !b.querySelector('.nv-lh')) { var lh = document.createElement('div'); lh.className = 'nv-lh'; lh.textContent = '\u2728 നെഷ് AI നിർദ്ദേശിക്കുന്നു'; b.appendChild(lh); }
-      list.slice(0, 12).forEach(function (x, idx) {
+      list.slice(0, 20).forEach(function (x, idx) {
         var btn = document.createElement('button');
         btn.type = 'button';
         btn.className = 'nv-card';
@@ -31606,6 +31614,12 @@ body:has(#order-summary-overlay.show) #nv-fab,body:has(#order-summary-overlay.ac
         b.appendChild(btn);
       });
     }
+    // Taxi is switched on per zone by the operator; true when unknown (same rule as the Taxi tile).
+    function taxiOk() { try { return !!neshTaxiVisibleFor(state.customerPos); } catch (e) { return true; } }
+    function taxiNav() {
+      if (!taxiOk()) { speakReply('ക്ഷമിക്കണം, ടാക്സി ഇവിടെ ലഭ്യമല്ല.'); return true; }
+      nav('ശരി, ടാക്സി ബുക്ക് ചെയ്യാം.', goToTaxiBooking); return true;
+    }
     function nav(msg, fn) {
       var done = false, t = null;
       function go() { if (done) return; done = true; clearTimeout(t); ov.classList.remove('on'); stopRec(); fn(); }
@@ -31616,6 +31630,11 @@ body:has(#order-summary-overlay.show) #nv-fab,body:has(#order-summary-overlay.ac
     function bgWord(found) {
       var x = found.list[0]; if (!x) return '';
       var n = clean(x.it.name), best = '';
+      if (found.exact) {   // "peri peri mandi": every matched word, in the dish's own order (the bar needs ALL words, any order)
+        var picks = [];
+        n.split(' ').forEach(function (w) { if (w && picks.indexOf(w) < 0 && found.terms.some(function (re) { return re.test(w); })) picks.push(w); });
+        if (picks.length) return picks.join(' ');
+      }
       found.terms.forEach(function (re) { var m = n.match(re); if (m && m[0] && m[0].length > best.length) best = m[0]; });
       return best.trim();
     }
@@ -31776,7 +31795,7 @@ body:has(#order-summary-overlay.show) #nv-fab,body:has(#order-summary-overlay.ac
       if (said.length > 30) said = '';
       speakReply(!found.exact ? 'അതേ ഐറ്റം ഇല്ല, സമാനമായവ ഇതാ.' : add ? 'ഏത് കടയിൽ നിന്ന് വേണം?' : (said ? said + ' ഉണ്ട്. ' : 'ഉണ്ട്. ') + 'താഴെ നിന്ന് തിരഞ്ഞെടുക്കൂ.');
       showList(found.list, add);
-      if (!add && !found.grocery) bgSearch(bgWord(found));
+      // voice search only lists results in this sheet: it never opens the food card or types into the app's search bar
     }
     // Unsure match (or nothing matched): the AI reads the sentence like a person would, fixes the speech-to-text spelling,
     // and gives the item's English names; those are matched against the REAL menu, so only real items are ever shown.
@@ -31834,7 +31853,7 @@ body:has(#order-summary-overlay.show) #nv-fab,body:has(#order-summary-overlay.ac
       if (!found) {
         if (/ഹോം|\bhome\b|ആദ്യ പേജ്/.test(t)) { nav('ശരി, ഹോം പേജിലേക്ക് പോകാം.', goToCategoryScreen); return true; }
         if (cartW) { nav('ശരി, കാർട്ട് തുറക്കാം.', function () { $('nd-cart') && $('nd-cart').click(); }); return true; }
-        if (/ടാക്സി|ഓട്ടോ|taxi/.test(t)) { nav('ശരി, ടാക്സി ബുക്ക് ചെയ്യാം.', goToTaxiBooking); return true; }
+        if (/ടാക്സി|ഓട്ടോ|taxi/.test(t)) { taxiNav(); return true; }
         if (/ഓർഡർ|ഓർഡേഴ്സ്|\borders?\b/.test(t)) { nav('ശരി, ഓർഡേഴ്സ് പേജ് തുറക്കാം.', openOrdersScreen); return true; }
       }
       if (!found && /നല്ല|പോപ്പുലർ|സജസ്റ്റ്|സ്പെഷ്യൽ|എന്താ കഴിക്ക|popular|best|suggest/.test(t)) {
@@ -31910,7 +31929,7 @@ body:has(#order-summary-overlay.show) #nv-fab,body:has(#order-summary-overlay.ac
       rep.textContent = '…';
       function fallback() { if (done) return; done = true; clearTimeout(timer); if (my !== ttsSeq) return; try { if (localAnswer(text)) return; } catch (e) {} show('slow'); }
       var timer = setTimeout(fallback, 13000);
-      fetch(WORKER, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text: text, agent: true, history: hist }) })
+      fetch(WORKER, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text: text, agent: true, history: hist, ctx: { taxi: taxiOk() } }) })
         .then(function (r) { if (!r.ok) throw new Error('ai'); return r.json(); })
         .then(function (j) {
           if (done) return;
@@ -31927,7 +31946,7 @@ body:has(#order-summary-overlay.show) #nv-fab,body:has(#order-summary-overlay.ac
           }
           if (j.action === 'cart') { nav('ശരി, കാർട്ട് തുറക്കാം.', function () { $('nd-cart') && $('nd-cart').click(); }); return; }
           if (j.action === 'orders') { nav('ശരി, ഓർഡേഴ്സ് പേജ് തുറക്കാം.', openOrdersScreen); return; }
-          if (j.action === 'taxi') { nav('ശരി, ടാക്സി ബുക്ക് ചെയ്യാം.', goToTaxiBooking); return; }
+          if (j.action === 'taxi') { if (!taxiOk()) { speakReply(j.say || 'ക്ഷമിക്കണം, ടാക്സി ഇവിടെ ലഭ്യമല്ല.'); return; } taxiNav(); return; }
           if (j.action === 'home') { nav('ശരി, ഹോം പേജിലേക്ക് പോകാം.', goToCategoryScreen); return; }
           if (j.say) speakReply(j.say); else show('other');
         })
