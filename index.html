@@ -32051,9 +32051,19 @@ body:has(#nv-ov.on) #nv-fab{display:none !important}
     }
     function smartSearch(t, all) { return smartRun(contentTokens(t).map(candsFor), all); }
     // Terms given by the AI (English names + spellings of ONE wanted item): union of what each spelling finds
+    // Menus print the short name ("Alfaham", "Pollichathu"); the customer says the long one ("alfaham mandi", "chicken pollichathu").
+    // withCore adds the distinctive single words (never generic ones such as chicken / mandi / full) as extra spellings.
+    var GENERIC_W = /^(chicken|beef|mutton|fish|prawn|egg|rice|masala|curry|fried|special|mandi|mandhi|kuzhimandi|kuzhimandhi|biryani|full|half|quarter|juice|shake|plate|portion|meals|roast)$/;
+    function withCore(terms) {
+      var out = (terms || []).slice();
+      (terms || []).forEach(function (t) {
+        String(t).split(' ').forEach(function (w) { if (w.length >= 5 && !GENERIC_W.test(w) && out.indexOf(w) < 0) out.push(w); });
+      });
+      return out.slice(0, 8);
+    }
     function termsSearch(terms, all) {
       var fs = [], anyExact = false, grocery = false, words = [], ids = {}, exactL = [], restL = [];
-      (terms || []).slice(0, 5).forEach(function (term) {
+      (terms || []).slice(0, 8).forEach(function (term) {
         var f = smartSearch(clean(term), all);
         if (!f || !f.list.length) return;
         if (f.exact) anyExact = true;
@@ -32148,7 +32158,7 @@ body:has(#nv-ov.on) #nv-fab{display:none !important}
         var s = document.createElement('small'); s.className = 'nv-meta';
         var pr = Number(x.it.price);
         var sh = document.createElement('span'); sh.className = 'nv-shop';
-        sh.textContent = x.r.name + (x.note ? ' \u00B7 ' + x.note : '') + (x.closed ? ' (അടച്ചിരിക്കുന്നു)' : '');
+        sh.textContent = (x.r.businessType === 'groceries' ? 'NESH Store' : x.r.name) + (x.note ? ' \u00B7 ' + x.note : '') + (x.closed ? ' (അടച്ചിരിക്കുന്നു)' : '');
         s.appendChild(sh);
         if (pr > 0) { var pp = document.createElement('em'); pp.className = 'nv-price'; pp.textContent = '\u20B9' + pr; s.appendChild(pp); }
         tx.appendChild(a); tx.appendChild(s); btn.appendChild(tx);
@@ -32342,7 +32352,7 @@ body:has(#nv-ov.on) #nv-fab{display:none !important}
           openL.sort(function (a, b) { return kmOf(a) - kmOf(b); });
           var near0 = openL[0].r, same = openL.filter(function (x) { return x.r.id === near0.id; });
           if (same.length === 1) { pickItem(same[0], true, true); return; }
-          speakReply('ഏറ്റവും അടുത്ത കട ' + near0.name + '. ഏത് ഐറ്റം വേണം?'); showList(same, true); return;
+          speakReply(near0.businessType === 'groceries' ? 'ഏത് ഐറ്റം വേണം?' : 'ഏറ്റവും അടുത്ത കട ' + near0.name + '. ഏത് ഐറ്റം വേണം?'); showList(same, true); return;
         }
       }
       if (add && found.exact && found.list.length === 1 && !found.list[0].closed) { pickItem(found.list[0], true); return; }
@@ -32543,19 +32553,82 @@ body:has(#nv-ov.on) #nv-fab{display:none !important}
       try { persistCart(); } catch (x) {}
       try { updateCartBar(); } catch (x) {}
     }
+    // ---- "Added" block + accumulating list ----
+    // multiSess remembers the items of the last list, so "പിന്നെ ... കൂടി" / "also ..." adds to it instead of starting over.
+    // addedMap holds what the customer already put in the cart from this list; it is shown at the top, in its own card.
+    var multiSess = { items: [], spoken: '', at: 0 }, addedMap = {}, addedOrder = [], lastMulti = null;
+    var ADD_MORE = /കൂടി|കൂടെ|ഇതിനൊപ്പം|വേറെ|\b(also|plus|more|another|too)\b/i;
+    function renderAdded(b) {
+      var keys = addedOrder.filter(function (k) { return addedMap[k]; });
+      var a = document.getElementById('nv-added');
+      if (!keys.length) { if (a && a.parentNode) a.parentNode.removeChild(a); return; }
+      if (!a) {
+        a = document.createElement('div'); a.id = 'nv-added';
+        a.style.cssText = 'margin:2px 0 12px;padding:12px 12px 6px;border-radius:18px;background:linear-gradient(135deg,#ecfdf5,#fef9c3);border:1.5px solid #34d399;box-shadow:0 8px 22px rgba(16,185,129,.28);color:#065f46;transition:transform .35s cubic-bezier(.2,1.4,.4,1),opacity .3s;transform:scale(.94);opacity:0';
+        b.insertBefore(a, b.firstChild);
+        requestAnimationFrame(function () { requestAnimationFrame(function () { a.style.transform = 'scale(1)'; a.style.opacity = '1'; }); });
+      }
+      a.textContent = '';
+      var hd = document.createElement('div'); hd.style.cssText = 'display:flex;align-items:center;gap:8px;font-weight:800;font-size:14px;margin-bottom:8px';
+      var ck = document.createElement('span'); ck.textContent = '\u2713'; ck.style.cssText = 'display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;border-radius:50%;background:#10b981;color:#fff;font-size:13px';
+      var ht = document.createElement('span'); ht.textContent = 'കാർട്ടിൽ ചേർത്തത്';
+      var cn = document.createElement('span'); cn.textContent = keys.length; cn.style.cssText = 'margin-left:auto;background:#065f46;color:#fff;border-radius:999px;padding:1px 10px;font-size:12px';
+      hd.appendChild(ck); hd.appendChild(ht); hd.appendChild(cn); a.appendChild(hd);
+      keys.forEach(function (k) {
+        var r = addedMap[k];
+        var row = document.createElement('div'); row.style.cssText = 'display:flex;align-items:center;gap:8px;padding:6px 8px;margin-bottom:6px;border-radius:12px;background:rgba(255,255,255,.8)';
+        if (r.img) { var im = document.createElement('img'); im.src = r.img; im.alt = ''; im.style.cssText = 'width:32px;height:32px;border-radius:8px;object-fit:cover;flex:none'; im.onerror = function () { im.style.display = 'none'; }; row.appendChild(im); }
+        var nm = document.createElement('span'); nm.textContent = r.name; nm.style.cssText = 'flex:1;font-weight:700;font-size:13.5px;line-height:1.25';
+        row.appendChild(nm);
+        if (r.label) { var lb = document.createElement('span'); lb.textContent = r.label; lb.style.cssText = 'flex:none;font-weight:800;font-size:12px;background:#10b981;color:#fff;border-radius:999px;padding:2px 10px'; row.appendChild(lb); }
+        var sr0 = null; try { sr0 = state.selectedRestaurant; } catch (e) {}
+        if (r.shop && sr0 && sr0.id === r.shop.id) {   // wrong item? tap x to take it out of the cart again
+          var ux = document.createElement('span'); ux.setAttribute('role', 'button'); ux.textContent = '\u2715'; ux.title = 'ഒഴിവാക്കുക';
+          ux.style.cssText = 'flex:none;width:24px;height:24px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;background:rgba(6,95,70,.12);color:#065f46;font-size:12px;font-weight:800;cursor:pointer';
+          ux.onclick = function (ev) {
+            ev.stopPropagation();
+            try {
+              delete state.cart[r.id]; if (state.cartGrams) delete state.cartGrams[r.id]; if (state.cartSizes) delete state.cartSizes[r.id];
+              try { persistCart(); } catch (e1) {} try { updateCartBar(); } catch (e2) {}
+            } catch (e3) { return; }
+            delete addedMap[k]; addedOrder = addedOrder.filter(function (z) { return z !== k; });
+            if (lastMulti) showMulti(lastMulti.groups, lastMulti.missing); else renderAdded(b);
+          };
+          row.appendChild(ux);
+        }
+        a.appendChild(row);
+      });
+      var shopsIn = {};
+      keys.forEach(function (k) { var r = addedMap[k]; if (!r.shop) return; var o = shopsIn[r.shop.id] || (shopsIn[r.shop.id] = { shop: r.shop, n: 0, last: r.id }); o.n++; o.last = r.id; });
+      Object.keys(shopsIn).forEach(function (sid) {
+        var o = shopsIn[sid], cbn = document.createElement('button'); cbn.type = 'button';
+        cbn.textContent = '\uD83D\uDED2 ' + (sid === 'NESH_STORE' ? 'കാർട്ട്' : o.shop.name + ' \u00B7 കാർട്ട്') + ' തുറക്കുക (' + o.n + ')';
+        cbn.style.cssText = 'width:100%;margin:2px 0 8px;padding:12px 14px;border-radius:12px;border:0;background:#065f46;color:#fff;font:inherit;font-weight:800;box-shadow:0 4px 12px rgba(6,95,70,.35)';
+        cbn.onclick = function () { openShopCart(o.shop, o.last); };
+        a.appendChild(cbn);
+      });
+    }
     function showMulti(groups, missing) {
+      lastMulti = { groups: groups, missing: missing };
       var b = listBox(); b.textContent = '';
+      var left = 0;
+      var td = document.createElement('div'); td.id = 'nv-todo';
+      td.textContent = '\uD83D\uDC47 ഇനി ചേർക്കാനുള്ളത് \u00B7 Add + അമർത്തൂ';
+      td.style.cssText = 'display:none;margin:4px 2px 8px;font-weight:800;font-size:13px;opacity:.95';
+      b.appendChild(td);
+      var updTodo = function () { td.style.display = (left > 0 && addedOrder.some(function (k) { return addedMap[k]; })) ? 'block' : 'none'; };
+      renderAdded(b);
       groups.forEach(function (g) {
         var store = g.shop.id === 'NESH_STORE';
-        var h = document.createElement('div'); h.className = 'nv-lh';
-        h.textContent = '\uD83C\uDFEA ' + g.shop.name + (g.km != null && g.km < 1e8 ? ' \u00B7 ' + (g.km < 10 ? g.km.toFixed(1) : Math.round(g.km)) + ' km' : '');
-        /* items only: no shop header line */
         var cb = document.createElement('button'); cb.type = 'button';
         cb.style.cssText = 'display:none;width:100%;margin:6px 0 10px;padding:13px 14px;border-radius:12px;border:0;background:var(--primary,#F2B705);color:#2B2410;font:inherit;font-weight:800';
         var added = 0, lastId = null;
+        addedOrder.forEach(function (k) { if (addedMap[k] && k.indexOf(g.shop.id + '|') === 0) { added++; lastId = addedMap[k].id; } });
+        if (added) { cb.textContent = '\uD83D\uDED2 കാർട്ട് തുറക്കുക (' + added + ')'; cb.style.display = 'block'; }
         cb.onclick = function () { openShopCart(g.shop, lastId); };
         g.rows.forEach(function (o, idx) {
-          var x = o.x, it = x.it, done = false;
+          var x = o.x, it = x.it, done = false, key = g.shop.id + '|' + it.id;
+          if (addedMap[key]) return;   // already in the cart: it sits in the Added card at the top
           var portion = hasSizes(it) && !isWeightUnit(it.unit);   // portion items: the customer chooses the portion inside the shop
           var btn = document.createElement('button'); btn.type = 'button'; btn.className = 'nv-card'; btn.style.setProperty('--i', idx);
           if (it.image) {
@@ -32581,18 +32654,23 @@ body:has(#nv-ov.on) #nv-fab{display:none !important}
             var run = function () {
               if (done) return; done = true;
               try { manualAdd(g.shop, it, o.e); } catch (err) { done = false; return; }
-              ab.textContent = '\u2713 ചേർത്തു'; ab.style.opacity = '.6';
               added++; lastId = it.id;
               cb.textContent = '\uD83D\uDED2 കാർട്ട് തുറക്കുക (' + added + ')'; cb.style.display = 'block';
+              // it moves up into the Added card, and leaves the "still to add" list
+              addedMap[key] = { id: it.id, name: it.name, label: wantLabel(it, o.e), img: it.image || '', shop: g.shop };
+              if (addedOrder.indexOf(key) < 0) addedOrder.push(key);
+              renderAdded(b); left--; updTodo();
+              btn.style.transition = 'opacity .25s, transform .25s'; btn.style.opacity = '0'; btn.style.transform = 'translateX(30px)';
+              setTimeout(function () { if (btn.parentNode) btn.parentNode.removeChild(btn); }, 260);
             };
             if (typeof requireLocationThen === 'function') requireLocationThen(run); else run();
           };
           btn.appendChild(ab);
           if (!store) btn.onclick = function () { pickItem(x, false); };
-          b.appendChild(btn);
+          b.appendChild(btn); left++;
         });
-        b.appendChild(cb);
       });
+      updTodo();
       missing.forEach(function (e) {
         var d = document.createElement('div'); d.style.cssText = 'padding:5px 2px;font-weight:500;opacity:.8'; d.textContent = '\u2717 ' + e.name + ' \u00B7 കാണുന്നില്ല'; b.appendChild(d);
       });
@@ -32702,6 +32780,8 @@ body:has(#nv-ov.on) #nv-fab{display:none !important}
       });
     }
     function multiAdd(j) {
+      if (!j.keepAdded) { addedMap = {}; addedOrder = []; }
+      multiSess = { items: (j.items || []).slice(), spoken: String(j.spoken || ''), at: Date.now() };
       var sh = null, sc = null;
       try { sh = j.shop ? findShops(clean(j.shop)) : null; sc = sh && sh.length === 1 ? sh[0].r : null; } catch (e) {}
       var plain = function (x) { return !(hasSizes(x.it) && !isWeightUnit(x.it.unit)); };   // portion items need the customer to choose the portion
@@ -32725,7 +32805,7 @@ body:has(#nv-ov.on) #nv-fab{display:none !important}
       var isGroShop = function (x) { return x.r.businessType === 'groceries'; };
       var rows = (j.items || []).slice(0, 15).map(function (e) {
         var terms = [e.name].concat(e.alts || []), f = null, g = null;
-        try { f = termsSearch(terms, pool); } catch (x) {}
+        try { f = termsSearch(terms, pool); if (!(f && f.exact)) { var f2 = termsSearch(withCore(terms), pool.filter(function (y) { return y.r.businessType !== 'groceries'; })); if (f2 && f2.exact) f = f2; } } catch (x) {}
         var fl = (f && f.exact) ? f.list.slice(0, f.nExact || f.list.length) : [];
         var food = fl.filter(function (x) { return !x.closed && !isGroShop(x); });
         var gro = fl.filter(function (x) { return !x.closed && isGroShop(x); });
@@ -32816,6 +32896,7 @@ body:has(#nv-ov.on) #nv-fab{display:none !important}
       }
       var n = 0; groups.forEach(function (g) { n += g.rows.length; });
       var msg = 'ഇതാ, നിങ്ങൾ പറഞ്ഞ ' + nItems(n) + '. ' + (groups.length > 1 ? 'ഏറ്റവും അടുത്ത കട ആദ്യം. ' : '') + 'ഓരോന്നും ആഡ് ബട്ടൺ അമർത്തി ചേർക്കൂ.';
+      if (j.keepAdded) msg = 'ശരി, ഇതും ലിസ്റ്റിൽ ചേർത്തു. ഓരോന്നും ആഡ് ബട്ടൺ അമർത്തി ചേർക്കൂ.';
       if (missing.length) msg += ' ' + nItems(missing.length) + ' കാണുന്നില്ല.';
       speakReply(msg);
       showMulti(groups, missing);
@@ -32858,10 +32939,37 @@ body:has(#nv-ov.on) #nv-fab{display:none !important}
               }
             } catch (ge) {}
           }
+          // "പിന്നെ പച്ചമുളക് 1 കിലോ കൂടി" / "also ...": the new item joins the earlier list (the earlier sentence keeps its quantities)
+          try {
+            if (ADD_MORE.test(text) && multiSess.items.length && Date.now() - multiSess.at < 600000 && ['cart', 'orders', 'taxi', 'home', 'talk'].indexOf(j.action) < 0) {
+              var fresh = (j.items && j.items.length) ? j.items : ((j.terms && j.terms.length) ? [{ name: String(j.terms[0]).toLowerCase().replace(/[^a-z ]/g, ' ').replace(/\s+/g, ' ').trim(), alts: j.terms.slice(1, 3), qty: 1, unit: 'piece' }] : []);
+              if (fresh.length) {
+                var haveN = {}; multiSess.items.forEach(function (e) { haveN[e.name] = 1; });
+                j.items = multiSess.items.concat(fresh.filter(function (e) { return !haveN[e.name]; }));
+                j.action = 'add'; j.spoken = multiSess.spoken + ' ' + text; j.keepAdded = true;
+              }
+            }
+          } catch (me) {}
           if (multiWanted(j)) { rep.textContent = '…'; requestAnimationFrame(function () { setTimeout(function () { try { multiAdd(j); } catch (e) { try { speakReply('ക്ഷമിക്കണം, ഒന്നുകൂടി പറയാമോ?'); } catch (e2) {} } }, 0); }); return; }   // several items / quantities: listed shop by shop, added by hand
           if ((j.action === 'search' || j.action === 'add') && j.terms && j.terms.length) {
             var f = null, sh = null;
-            try { sh = j.shop ? findShops(clean(j.shop)) : null; scopeShop = sh && sh.length === 1 ? sh[0].r : null; f = termsSearch(j.terms, allItems()); } catch (e) {} finally { scopeShop = null; }
+            var fd = null, scoped = false;
+            try {
+              sh = j.shop ? findShops(clean(j.shop)) : null; scopeShop = sh && sh.length === 1 ? sh[0].r : null; scoped = !!scopeShop;
+              var allI = allItems();
+              // a dish the customer named is looked up among the restaurants FIRST (never a grocery masala packet for "chicken ...")
+              var foodI = allI.filter(function (x) { return x.r.businessType !== 'groceries'; });
+              fd = termsSearch(j.terms, foodI);
+              if (!(fd && fd.exact)) { var fc = termsSearch(withCore(j.terms), foodI); if (fc && fc.exact) fd = fc; }
+              f = (fd && fd.exact) ? fd : termsSearch(j.terms, allI);
+            } catch (e) {} finally { scopeShop = null; }
+            // grocery items (no restaurant dish matched): same list as manual grocery ordering - NESH Store, no shop name, Add +
+            if (f && f.list.length && !scoped && !(fd && fd.exact) && f.list.some(function (x) { return x.r.businessType === 'groceries'; })) {
+              try {
+                j.items = [{ name: String(j.terms[0]).toLowerCase().replace(/[^a-z ]/g, ' ').replace(/\s+/g, ' ').trim(), alts: j.terms.slice(1, 3), qty: 1, unit: 'piece' }];
+                multiAdd(j); return;
+              } catch (me) {}
+            }
             if (f && f.list.length) presentFound(f, j.action === 'add' ? 'add' : '');
             else speakReply('ക്ഷമിക്കണം, അത് ഇപ്പോൾ കാണുന്നില്ല.');
             return;
