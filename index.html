@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="en">
-<head><script id="nesh-old-host-redirect">try{if(location.hostname==="nesh-group.github.io"){location.replace("https://neshapp.in/"+location.search+location.hash);}}catch(e){}</script><link rel="canonical" href="https://neshapp.in/"><script id="nx-xmas-guard">(function(){try{var n=new Date(),m=n.getMonth(),d=n.getDate();window.__nxXmWin=function(t){t=t||new Date();return t.getMonth()===11;};window.__nxXmPref=function(){try{var n=new Date(),s=new Date(n.getFullYear(),11,18).getTime(),v=null,t=0;try{v=localStorage.getItem('nx_xm_pref');t=parseInt(localStorage.getItem('nx_xm_pref_t')||'0',10)||0;}catch(e){}if(n.getTime()>=s){return (v!==null&&t>=s)?v!=='0':true;}return v==='1';}catch(e){return false;}};window.__nxXmSet=function(on){try{localStorage.setItem('nx_xm_pref',on?'1':'0');localStorage.setItem('nx_xm_pref_t',String(Date.now()));}catch(e){}};/* Christmas window: 18 Dec - 31 Dec only (change 18 to move the start day). Before 18 Dec and from 1 Jan: fully OFF, nothing loads. */if(!window.__nxXmWin(n)){window.__nxXmasOff=true;var h=document.documentElement;h.classList.add('nx-xmas-gone');try{sessionStorage.removeItem('nx_xm_intro');sessionStorage.removeItem('nx_xm_bg');}catch(e){}}}catch(e){}})();</script><style id="nx-xmas-gone-css">html.nx-xmas-gone #nx-santa,html.nx-xmas-gone #nx-timer,html.nx-xmas-gone #nx-snow,html.nx-xmas-gone #nx-snow2,html.nx-xmas-gone #nx-led,html.nx-xmas-gone #nx-led3,html.nx-xmas-gone #nx-led4,html.nx-xmas-gone #nx-tree3,html.nx-xmas-gone #nx-peek,html.nx-xmas-gone .nx-cfx,html.nx-xmas-gone .nx-hl{display:none !important}</style><script>try{if(sessionStorage.getItem('nx_xm_intro')==='1'){sessionStorage.removeItem('nx_xm_intro');var _h=document.documentElement;_h.classList.add('nx-xi');var _s=document.createElement('style');_s.textContent='html.nx-xi::before{content:"";position:fixed;inset:0;z-index:99998;background:'+(function(){var c=sessionStorage.getItem('nx_xm_bg')||'#FFFBEF';return /^[#a-z0-9(),.\s%]+$/i.test(c)?c:'#FFFBEF';})()+'}';_h.appendChild(_s);}}catch(e){}</script>
+<head><script id="nesh-old-host-redirect">try{if(location.hostname==="nesh-group.github.io"){location.replace("https://neshapp.in/"+location.search+location.hash);}}catch(e){}</script><link rel="canonical" href="https://neshapp.in/"><script id="nx-xmas-guard">(function(){try{var n=new Date(),m=n.getMonth(),d=n.getDate();window.__nxXmWin=function(t){t=t||new Date();return t.getMonth()===11&&t.getDate()>=18;};window.__nxXmPref=function(){try{var n=new Date(),s=new Date(n.getFullYear(),11,18).getTime(),v=null,t=0;try{v=localStorage.getItem('nx_xm_pref');t=parseInt(localStorage.getItem('nx_xm_pref_t')||'0',10)||0;}catch(e){}if(n.getTime()>=s){return (v!==null&&t>=s)?v!=='0':true;}return v==='1';}catch(e){return false;}};window.__nxXmSet=function(on){try{localStorage.setItem('nx_xm_pref',on?'1':'0');localStorage.setItem('nx_xm_pref_t',String(Date.now()));}catch(e){}};/* Christmas window: 18 Dec - 31 Dec only (change 18 to move the start day). Before 18 Dec and from 1 Jan: fully OFF, nothing loads. */if(!window.__nxXmWin(n)){window.__nxXmasOff=true;var h=document.documentElement;h.classList.add('nx-xmas-gone');try{sessionStorage.removeItem('nx_xm_intro');sessionStorage.removeItem('nx_xm_bg');}catch(e){}}}catch(e){}})();</script><style id="nx-xmas-gone-css">html.nx-xmas-gone #nx-santa,html.nx-xmas-gone #nx-timer,html.nx-xmas-gone #nx-snow,html.nx-xmas-gone #nx-snow2,html.nx-xmas-gone #nx-led,html.nx-xmas-gone #nx-led3,html.nx-xmas-gone #nx-led4,html.nx-xmas-gone #nx-tree3,html.nx-xmas-gone #nx-peek,html.nx-xmas-gone .nx-cfx,html.nx-xmas-gone .nx-hl{display:none !important}</style><script>try{if(sessionStorage.getItem('nx_xm_intro')==='1'){sessionStorage.removeItem('nx_xm_intro');var _h=document.documentElement;_h.classList.add('nx-xi');var _s=document.createElement('style');_s.textContent='html.nx-xi::before{content:"";position:fixed;inset:0;z-index:99998;background:'+(function(){var c=sessionStorage.getItem('nx_xm_bg')||'#FFFBEF';return /^[#a-z0-9(),.\s%]+$/i.test(c)?c:'#FFFBEF';})()+'}';_h.appendChild(_s);}}catch(e){}</script>
 <script id="nesh-scroll-hub">(function(){try{
   /* ONE scroll dispatcher: every window/document 'scroll' listener is served by a single real listener per (target, capture).
      Handlers still run in the same event, same order, same event object - only the number of native listeners drops from 15 to 3. */
@@ -13914,7 +13914,7 @@ function showTaxiCandidateCard(rideKey, pickup, candidate, excludeIds) {
   taxiCandidateMetaEl.textContent = [candidate.vehicleNumber, candidate.distanceKm.toFixed(1) + ' km away'].filter(Boolean).join(' · ');
   const driverFallbackSvg = `<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="var(--muted-2)" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M4 21v-1a8 8 0 0 1 16 0v1"/></svg>`;
   document.getElementById('taxi-candidate-avatar').innerHTML = candidate.photo
-    ? `<img src="${candidate.photo}" alt="${candidate.name}" onerror="this.parentElement.innerHTML='${driverFallbackSvg.replace(/'/g, "\\'")}';" />`
+    ? `<img src="${String(candidate.photo==null?'':candidate.photo).replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;')}" alt="${String(candidate.name==null?'':candidate.name).replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;')}" onerror="this.parentElement.innerHTML='${driverFallbackSvg.replace(/'/g, "\\'")}';" />`
     : driverFallbackSvg;
   // Photos now live in their own node (driver_photos/{id}) instead of on the
   // driver record — fetch just this one driver's photo if it isn't inline.
@@ -13925,7 +13925,7 @@ function showTaxiCandidateCard(rideKey, pickup, candidate, excludeIds) {
       if (!photo || taxiCandidateNameEl.textContent !== candidate.name) return;
       candidate.photo = photo;
       document.getElementById('taxi-candidate-avatar').innerHTML =
-        '<img src="' + photo + '" alt="' + candidate.name + '" />';
+        '<img src="' + String(photo==null?'':photo).replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;') + '" alt="' + String(candidate.name==null?'':candidate.name).replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;') + '" />';
     }).catch(() => {});
   }
 
@@ -19166,7 +19166,7 @@ function neshOpenSizeSheet(it) {
     const total = Math.round(it.sizes.reduce((a, sz) => a + (draft[sz] || 0) * neshSizePrice(it, sz), 0) * 100) / 100;
     const label = count === 0 ? 'Select a portion' : `Done | ${count} ${count === 1 ? 'item' : 'items'} | ₹${total}`;
     sheet.innerHTML = `
-      <div class="nsz-head"><img src="${neshEsc(it.image || 'icon-192.png')}" alt="" onerror="this.onerror=null;this.src='icon-192.png'"><b>${neshEsc(it.name)}</b><button type="button" class="nsz-x" aria-label="Close">✕</button></div>
+      <div class="nsz-head"><img src="${neshEsc(it.image || 'icon-192.png')}" alt="" loading="lazy" decoding="async" onerror="this.onerror=null;this.src='icon-192.png'"><b>${neshEsc(it.name)}</b><button type="button" class="nsz-x" aria-label="Close">✕</button></div>
       <div class="nsz-body">
         <p class="nsz-sec">${hasP ? 'Select portion' : 'Select size'}</p><p class="nsz-sub">You can add more than one</p>
         <div class="nsz-list">${it.sizes.map(sz => { const n = draft[sz] || 0; return `<div class="nsz-row${n ? ' on' : ''}"><span class="n">${neshEsc(sz)}</span>${hasP ? `<span class="p">₹${neshSizePrice(it, sz)}${(it.sizeMrp && Number(it.sizeMrp[sz]) > neshSizePrice(it, sz)) ? `<s style="margin-left:6px;font-weight:500;font-size:12px;opacity:.55;">₹${neshEsc(it.sizeMrp[sz])}</s>` : ''}</span>` : ''}${n ? `<div class="nsz-mini"><button type="button" data-sz="${neshEsc(sz)}" data-d="-1">−</button><span>${n}</span><button type="button" data-sz="${neshEsc(sz)}" data-d="1">+</button></div>` : `<button type="button" class="nsz-add" data-sz="${neshEsc(sz)}" data-d="1">ADD</button>`}</div>`; }).join('')}</div>
@@ -23516,7 +23516,7 @@ function abRenderCart() {
     const row = document.createElement('div'); row.className = 'abc-row';
     const sizeLine = hasSizes(it) ? '<p class="abc-sub">' + (it.sizePrices ? 'Portion' : 'Size') + ': ' + escapeHtml(String(getSelectedSize(it))) + '</p>' : '';
     const priceLine = isWeightUnit(it.unit) ? '\u20B9' + up + ' (' + weightLabel(it) + ') \u00D7 ' + qty : '\u20B9' + up + ' \u00D7 ' + qty;
-    row.innerHTML = '<img class="abc-img" src="' + escapeHtml(it.image || '') + '" alt="" onerror="this.onerror=null;this.src=\'icon-192.png\';">'
+    row.innerHTML = '<img class="abc-img" loading="lazy" decoding="async" src="' + escapeHtml(it.image || '') + '" alt="" onerror="this.onerror=null;this.src=\'icon-192.png\';">'
       + '<div class="abc-mid"><p class="abc-name">' + escapeHtml(it.name || '') + '</p><p class="abc-sub">' + priceLine + '</p>' + sizeLine + '</div>'
       + '<div class="abc-right"><div class="qty-slot"></div><span class="abc-tot">\u20B9' + (Math.round(qty * up * 100) / 100) + '</span></div>';
     renderQtyControl(row.querySelector('.qty-slot'), it.id, qty, pSize || undefined);
@@ -23656,7 +23656,7 @@ function openOrderSummary() {
       const trow = document.createElement('div');
       trow.className = 'order-summary-row gift-row gift-locked';
       trow.innerHTML = `
-        <div class="gl-photo"><img src="${escapeHtml(fit.image || '')}" alt="" onerror="this.onerror=null;this.src='icon-192.png';" /><span class="gl-lock">🔒</span></div>
+        <div class="gl-photo"><img src="${escapeHtml(fit.image || '')}" alt="" loading="lazy" decoding="async" onerror="this.onerror=null;this.src='icon-192.png';" /><span class="gl-lock">🔒</span></div>
         <div class="gl-mid">
           <span class="fg-tag">🎁 FREE GIFT</span>
           <div class="gl-title">Add <b>₹${left}</b> more &amp; get</div>
@@ -27810,7 +27810,7 @@ window.neshOpenPay=async function(id){
     try{addExtraShopId(d.restId)}catch(e){}
     var t2=0,rest;await new Promise(function(ok){var iv=setInterval(function(){rest=(typeof RESTAURANTS!=='undefined'?RESTAURANTS:[]).find(function(x){return x.id===d.restId});if(rest||++t2>100){clearInterval(iv);ok()}},300)});
     if(!rest||!window.effUpi(rest)){body.innerHTML=stateCard('🏪','Shop unavailable','This shop can\'t take online payment right now.');$('pr-x').onclick=close;return}
-    var rows='';Object.keys(d.cart||{}).forEach(function(k){var q=d.cart[k];var it=(rest.items||[]).find(function(i){return i&&i.id===k});if(it&&q>0)rows+='<div class="prq-it">'+(/^https?:/.test(it.image||'')?'<img src="'+E(it.image)+'" alt="">':'<span class="prq-ph">🛍️</span>')+'<span class="prq-nm">'+E(it.name)+'</span><b>× '+q+'</b></div>'});
+    var rows='';Object.keys(d.cart||{}).forEach(function(k){var q=d.cart[k];var it=(rest.items||[]).find(function(i){return i&&i.id===k});if(it&&q>0)rows+='<div class="prq-it">'+(/^https?:/.test(it.image||'')?'<img src="'+E(it.image)+'" alt="" loading="lazy" decoding="async">':'<span class="prq-ph">🛍️</span>')+'<span class="prq-nm">'+E(it.name)+'</span><b>× '+q+'</b></div>'});
     var nm=E(d.fromName||'Your friend'),ini=E(((d.fromName||'F').trim().charAt(0)||'F').toUpperCase());
     body.innerHTML='<div class="prq-hero"><div class="prq-conf">🎉 ✨ 🎁 ✨ 🎉</div><div class="prq-ic">💌</div><span class="prq-badge">PAYMENT REQUEST</span><h2>'+nm+' needs your help to pay!</h2>'+(d.title?'<p class="prq-sub">'+E(d.title)+'</p>':'')+'</div>'
       +(d.msg?'<div class="prq-chat"><span class="prq-av">'+ini+'</span><div class="prq-bub">'+E(d.msg)+'</div></div>':'')
@@ -31554,7 +31554,7 @@ body:has(#nv-ov.on) #nv-fab{display:none !important}
 </style>
 <button id="nv-fab" type="button" aria-label="NESH AI"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="#2B2410" stroke-width="2.2" stroke-linecap="round"><path d="M3.5 10v4M7.5 7v10M11.5 4.5v15M15.5 8v8"/><path d="M19.5 2.5q.5 3 3 3.5-2.5.5-3 3.5-.5-3-3-3.5 2.5-.5 3-3.5z" fill="#2B2410" stroke="none"/><path d="M19.5 14v4M17.5 16h4" stroke-width="1.5"/></svg></button>
 <div id="nv-ov"><div id="nv-sheet">
-<div id="nv-head"><b>NESH സഹായി</b><button id="nv-x" type="button" aria-label="Close">×</button></div>
+<div id="nv-head"><span class="nv-hic">✨</span><span class="nv-ht"><b>NESH AI Assistant</b><small>നിങ്ങളുടെ AI സഹായി ഇവിടെ ചോദിക്കൂ</small></span><span class="nv-on">Online<i></i></span><button id="nv-x" type="button" aria-label="Close">×</button></div>
 <div id="nv-say"></div>
 <div id="nv-reply"></div>
 <button id="nv-mic" type="button" aria-label="Speak"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 14a3 3 0 0 0 3-3V6a3 3 0 0 0-6 0v5a3 3 0 0 0 3 3zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.92V21h2v-3.08A7 7 0 0 0 19 11h-2z"/></svg></button>
@@ -31657,7 +31657,7 @@ body:has(#nv-ov.on) #nv-fab{display:none !important}
     var sounds = [];   // every voice started, so that none can keep talking after close
     function newSound(url) { var a = new Audio(url); sounds.push(a); return a; }
     function stopClip() {
-      sounds.concat(clip || []).forEach(function (a) { try { a.onended = a.onplaying = null; a.pause(); a.muted = true; } catch (e) {} });
+      sounds.concat(clip || []).forEach(function (a) { try { a.onended = a.onplaying = null; a.pause(); a.muted = true; if (a._u) { URL.revokeObjectURL(a._u); a._u = null; } } catch (e) {} });
       sounds = []; clip = null;
     }
     function playClip(key, text) {
@@ -31759,8 +31759,9 @@ body:has(#nv-ov.on) #nv-fab{display:none !important}
           if (over || my !== ttsSeq) return;
           over = true;
           stopClip();
-          clip = newSound(URL.createObjectURL(b));
-          clip.onended = end;
+          var objUrl = URL.createObjectURL(b);
+          clip = newSound(objUrl); clip._u = objUrl;
+          clip.onended = function () { try { URL.revokeObjectURL(objUrl); clip._u = null; } catch (e) {} end(); };
           clip.onplaying = reveal;
           var pr = clip.play();
           if (pr && pr.catch) pr.catch(function () { reveal(); end(); });
@@ -31770,7 +31771,12 @@ body:has(#nv-ov.on) #nv-fab{display:none !important}
 
     function resume() {
       var my = ttsSeq;
-      setTimeout(function () { if (my === ttsSeq && !listening && ov.classList.contains('on') && document.activeElement !== inp) startRec(true); }, 400);
+      setTimeout(function () {
+        if (my !== ttsSeq || listening || !ov.classList.contains('on') || document.activeElement === inp) return;
+        // products / results are on screen: voice stays OFF until the customer taps NESH again
+        try { if (document.querySelector('#nv-list .nv-card')) { setPaused(true); return; } } catch (e) {}
+        startRec(true);
+      }, 400);
     }
     function classify(text) {
       rep.textContent = '…';
@@ -33361,6 +33367,7 @@ body:has(#nv-ov.on) #nv-fab{display:none !important}
       try { window.speechSynthesis && window.speechSynthesis.cancel(); } catch (e) {}
       stopRec(); ttsSeq++; stopClip();
       heard = ''; heardAlts = []; altsBase = ''; brFails = 0; listening = true; mic.classList.add('rec');
+      try { setPaused(false); } catch (e) {}
       hint.textContent = 'കേൾക്കുന്നു… സംസാരിക്കൂ'; if (keep !== true) { say.textContent = ''; rep.textContent = ''; clearList(); }
       if (NATSR) { arm(NOTHING_MS); var _nid = turn; Promise.resolve(natStopP).then(function () { return new Promise(function (ok) { setTimeout(ok, 350); }); }).then(function () { if (_nid === turn && listening) natRun(_nid); }); return; }   // the phone recogniser needs the old session fully closed before a new one opens
       if (REC_MODE) { recRun(turn); return; }
@@ -33377,12 +33384,26 @@ body:has(#nv-ov.on) #nv-fab{display:none !important}
     pill.innerHTML = '<span>NESH</span>';
     bar.appendChild(kb); bar.appendChild(pill); bar.appendChild(mic); bar.appendChild($('nv-x'));
     sheet.appendChild(bar);
-    sheet.insertBefore($('nv-row'), bar);
-    kb.onclick = function () { if (sheet.classList.toggle('typing')) { stopRec(); inp.focus(); } };
-    pill.onclick = function () { if (OLDNAT) { needUpdate(true); return; } if (!listening) startRec(); else if (heard || R.mr) finish(); };
+    bar.insertBefore($('nv-row'), $('nv-x'));   // typing field lives inside the bar; it swaps with the NESH pill
+    var KB_SVG = kb.innerHTML, MIC_SVG = '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 14a3 3 0 0 0 3-3V6a3 3 0 0 0-6 0v5a3 3 0 0 0 3 3zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.92V21h2v-3.08A7 7 0 0 0 19 11h-2z"/></svg>';
+    function setTyping(on, quiet) {   // typing mode <-> voice mode (the button on the left swaps its icon)
+      sheet.classList.toggle('typing', !!on);
+      kb.innerHTML = on ? MIC_SVG : KB_SVG; kb.setAttribute('aria-label', on ? 'Voice' : 'Type');
+      if (on) { stopRec(); setTimeout(function () { try { inp.focus(); } catch (e) {} }, 60); }
+      else { try { inp.blur(); } catch (e) {} if (!quiet && !OLDNAT) startRec(); }
+    }
+    var PILL_ON = '<span>NESH</span>', PILL_OFF = '<span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 14a3 3 0 0 0 3-3V6a3 3 0 0 0-6 0v5a3 3 0 0 0 3 3z" fill="currentColor" stroke="none"/><path d="M17 11a5 5 0 0 1-10 0M12 16v5M4 4l16 16"/></svg>സംസാരിക്കാൻ അമർത്തൂ</span>';
+    function setPaused(on) {   // voice is stopped: say so clearly and show a tap-to-speak button
+      sheet.classList.toggle('paused', !!on);
+      pill.innerHTML = on ? PILL_OFF : PILL_ON;
+      if (on) hint.textContent = 'വോയിസ് നിർത്തി \u00B7 വീണ്ടും പറയാൻ NESH അമർത്തൂ';
+    }
+    window.__nvSetTyping = setTyping;
+    kb.onclick = function () { setTyping(!sheet.classList.contains('typing')); };
+    pill.onclick = function () { if (OLDNAT) { needUpdate(true); return; } if (!listening) startRec(sheet.classList.contains('paused')); else if (heard || R.mr) finish(); };
     document.addEventListener('visibilitychange', function () { if (document.hidden && ov.classList.contains('on')) close(); });
     mic.addEventListener('click', function () { if (OLDNAT) { needUpdate(true); return; } if (listening) { if (heard || R.mr) finish(); else { stopRec(); stopClip(); } } else { startRec(); } });
-    fab.addEventListener('click', function () { ov.classList.add('on'); $('nv-sheet').classList.remove('typing'); say.textContent = ''; if (OLDNAT) needUpdate(false); else greet(); });
+    fab.addEventListener('click', function () { ov.classList.add('on'); setTyping(false, true); setPaused(false); say.textContent = ''; if (OLDNAT) needUpdate(false); else greet(); });
     function close() { clearTimeout(updTimer); ttsSeq++; stopRec(); stopClip(); try { window.speechSynthesis && window.speechSynthesis.cancel(); } catch (e) {} ov.classList.remove('on'); }
     $('nv-x').addEventListener('click', close);
     document.addEventListener('click', function (e) {   // the card is not a blocking layer: a tap on the app behind it closes the card and works as normal
@@ -33462,6 +33483,72 @@ body:has(#nesh-bnav.on) #nv-fab,body:has(#nesh-fnav.on) #nv-fab{bottom:calc(env(
 body:has(#nesh-bnav.nb-hide) #nv-fab,body:has(#nesh-fnav.nb-hide) #nv-fab{bottom:calc(env(safe-area-inset-bottom,0px) + 24px) !important}
 /* cart / order bars keep pushing it up, as before */
 html body:has(.cart-bar.visible) #nv-fab#nv-fab,html body:has(.home-cart-stack.on) #nv-fab#nv-fab,html body:has(.order-progress-bar.show) #nv-fab#nv-fab{bottom:calc(env(safe-area-inset-bottom,0px) + 160px) !important}
+</style>
+
+<style id="nv-glass-v2">
+/* ===== NESH AI glass layout (like the "New" design) =====
+   Home stays visible behind a frosted see-through layer. Panel is only as tall as its content:
+   few products = small, many products = grows, then the list scrolls. */
+#nv-ov{background:linear-gradient(to top,rgba(25,18,0,.55),rgba(25,18,0,.18) 55%,rgba(25,18,0,.08)) !important;
+  -webkit-backdrop-filter:blur(9px) saturate(1.25) !important;backdrop-filter:blur(9px) saturate(1.25) !important;pointer-events:auto !important}
+#nv-sheet{display:flex;flex-direction:column;max-height:calc(100vh - env(safe-area-inset-top,0px) - 28px) !important;overflow:hidden !important;
+  background:linear-gradient(165deg,rgba(255,236,150,.20),rgba(40,30,4,.38)) !important;
+  border:1px solid rgba(255,255,255,.30) !important;border-radius:28px !important;
+  box-shadow:0 18px 50px rgba(0,0,0,.35),inset 0 1px 0 rgba(255,255,255,.35) !important;padding:14px 14px 12px !important}
+#nv-sheet::before,#nv-sheet::after{display:none !important}
+/* header: icon · title · Online */
+#nv-head{display:flex !important;align-items:center;gap:10px;margin:0 0 10px;flex:none}
+#nv-head .nv-hic{flex:none;width:42px;height:42px;border-radius:14px;display:flex;align-items:center;justify-content:center;font-size:22px;background:rgba(255,255,255,.22);border:1px solid rgba(255,255,255,.35)}
+#nv-head .nv-ht{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+#nv-head .nv-ht b{font:800 16px/1.2 Poppins,Inter,sans-serif;color:#fff;text-shadow:0 1px 6px rgba(0,0,0,.35)}
+#nv-head .nv-ht small{font:600 11.5px/1.3 Inter,sans-serif;color:rgba(255,255,255,.8);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#nv-head .nv-on{flex:none;display:flex;align-items:center;gap:5px;font:700 11.5px/1 Inter,sans-serif;color:#2B2410;background:rgba(255,255,255,.88);padding:6px 10px;border-radius:999px}
+#nv-head .nv-on i{width:8px;height:8px;border-radius:50%;background:#22c55e;box-shadow:0 0 6px #22c55e}
+/* bubbles: user on the right, AI on the left */
+#nv-say{flex:none;align-self:flex-end;max-width:88%;margin:4px 0 !important;border-radius:20px 20px 6px 20px !important;background:rgba(255,255,255,.26) !important;border:1px solid rgba(255,255,255,.35) !important;color:#fff !important;font-weight:700;text-shadow:0 1px 4px rgba(0,0,0,.3)}
+#nv-sheet #nv-reply:not(:empty){flex:none;align-self:flex-start;max-width:92%;margin:6px 0 !important;border-radius:20px 20px 20px 6px !important;background:linear-gradient(135deg,rgba(255,243,196,.92),rgba(255,214,90,.86)) !important}
+/* list: content-sized, scrolls only when long */
+#nv-sheet #nv-list{flex:1 1 auto;min-height:0;max-height:none !important;overflow-y:auto;margin-top:4px;padding:2px 0 6px !important}
+#nv-list .nv-lh{display:inline-flex;margin:8px 0 10px;padding:7px 12px;border-radius:999px;background:rgba(255,255,255,.22);border:1px solid rgba(255,255,255,.3);color:#fff !important;text-shadow:0 1px 4px rgba(0,0,0,.35) !important}
+/* product cards: frosted white glass, bigger photo */
+#nv-sheet #nv-list button.nv-card{background:linear-gradient(135deg,rgba(255,255,255,.88),rgba(255,246,208,.80)) !important;border:1px solid rgba(255,255,255,.7) !important;border-radius:22px !important;margin:0 0 10px !important;box-shadow:0 6px 18px rgba(0,0,0,.18) !important}
+.nv-card .nv-img{width:84px !important;height:84px !important;border-radius:18px !important}
+/* many products: smaller photos so more fit on screen */
+#nv-sheet #nv-list:has(.nv-card:nth-of-type(5)) button.nv-card{padding:8px 10px 8px 8px !important;margin-bottom:8px !important}
+#nv-sheet #nv-list:has(.nv-card:nth-of-type(5)) .nv-img{width:62px !important;height:62px !important;border-radius:14px !important}
+#nv-sheet #nv-list:has(.nv-card:nth-of-type(5)) .nv-nm{font-size:15px !important}
+/* hint + bottom bar stay fixed under the list */
+#nv-hint{flex:none}
+#nv-row,#nv-bar{flex:none}
+#nv-bar button{background:rgba(255,255,255,.20) !important;border:1px solid rgba(255,255,255,.35) !important;color:#fff !important}
+#nv-bar #nv-pill{background:rgba(30,22,2,.55) !important}
+@media (max-height:620px){#nv-head .nv-ht small{display:none}}
+</style>
+
+<style id="nv-typing-v2">
+/* typing mode: the NESH pill is replaced by a glass text field with a round send button; left button becomes the mic */
+#nv-bar #nv-row{display:none !important;margin:0 !important;flex:1;min-width:0;align-items:center;gap:6px;height:54px;padding:0 6px 0 16px;border-radius:999px;
+  background:rgba(255,255,255,.88);border:1px solid rgba(255,255,255,.9);box-shadow:0 6px 18px rgba(0,0,0,.22),0 0 0 3px rgba(255,216,77,.35)}
+#nv-sheet.typing #nv-bar #nv-row{display:flex !important;animation:nvTypeIn .25s ease-out both}
+#nv-sheet.typing #nv-bar #nv-pill{display:none !important}
+#nv-sheet.typing #nv-hint{display:none}
+#nv-bar #nv-in{flex:1;min-width:0;border:0 !important;background:transparent !important;outline:0;padding:0 !important;font:600 15px/1.2 Inter,sans-serif;color:#2B2410 !important}
+#nv-bar #nv-in::placeholder{color:#8a7a3c;font-weight:500}
+#nv-bar #nv-go{flex:none;width:42px !important;height:42px;padding:0 !important;border-radius:50% !important;font-size:0 !important;background:linear-gradient(135deg,#FFD84D,#F2B705) !important;color:#2B2410 !important;border:0 !important;box-shadow:0 3px 10px rgba(242,183,5,.5) !important;position:relative}
+#nv-bar #nv-go::before{content:"";position:absolute;left:50%;top:50%;width:20px;height:20px;transform:translate(-50%,-50%);background:#2B2410;-webkit-mask:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><path d='M3 11.5 20.5 3.5 13 21l-2.2-7.3z'/></svg>") center/contain no-repeat;mask:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><path d='M3 11.5 20.5 3.5 13 21l-2.2-7.3z'/></svg>") center/contain no-repeat}
+#nv-sheet.typing #nv-bar > button:first-child{background:linear-gradient(135deg,#FFD84D,#F2B705) !important;color:#2B2410 !important;border:0 !important;box-shadow:0 4px 14px rgba(242,183,5,.5) !important}
+@keyframes nvTypeIn{from{opacity:0;transform:translateX(18px) scale(.96)}to{opacity:1;transform:none}}
+</style>
+
+<style id="nv-paused-v2">
+/* voice stopped (results on screen): calm grey pill with a crossed mic + clear text; tap it to listen again */
+#nv-sheet.paused #nv-bar #nv-pill{background:rgba(255,255,255,.16) !important;border:1px solid rgba(255,255,255,.5) !important;box-shadow:0 0 0 0 rgba(255,216,77,.5) !important;animation:nvTapHint 2s ease-out infinite}
+#nv-sheet.paused #nv-pill::before,#nv-sheet.paused #nv-pill::after{display:none !important}
+#nv-sheet.paused #nv-pill span{display:inline-flex;align-items:center;justify-content:center;gap:8px;letter-spacing:.2px;font:700 14px/1.2 Poppins,Inter,sans-serif;color:#fff}
+#nv-sheet.paused #nv-pill svg{width:20px;height:20px;flex:none;color:#FFD84D}
+#nv-sheet.paused #nv-hint{color:#FFE066;font-weight:700;opacity:1}
+@keyframes nvTapHint{0%{box-shadow:0 0 0 0 rgba(255,216,77,.45)}100%{box-shadow:0 0 0 12px rgba(255,216,77,0)}}
+@media (prefers-reduced-motion:reduce){#nv-sheet.paused #nv-bar #nv-pill{animation:none}}
 </style>
 
 </body>
