@@ -33026,7 +33026,7 @@ body:has(#nv-ov.on) #nv-fab{display:none !important}
 
     // Speech recognition (Malayalam)
     var SR = window.SpeechRecognition || window.webkitSpeechRecognition, rec = null, listening = false;
-    var NOTHING_MS = 30 * 60 * 1000, PAUSE_MS = 3500;   // no speech at all / silence after speaking (3.5 s: customer can pause and think mid-sentence; tap mic/NESH to send at once)
+    var NOTHING_MS = 30 * 60 * 1000, PAUSE_MS = 2200;   // no speech at all / silence after speaking (2.2 s: quick answer, still room for a short pause; tap mic/NESH to send at once)
     var turn = 0, quiet = null, heard = '';
 
     // ---- In-app (Android WebView) voice: WebView has no Web Speech API, so the voice is recorded with MediaRecorder
@@ -33039,7 +33039,7 @@ body:has(#nv-ov.on) #nv-fab{display:none !important}
     // older app builds do not have it and keep using the recording + server path below.
     var NS = null; try { NS = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.SpeechRecognition; } catch (e) {}
     var NATSR = !!(isNat && NS && NS.start);
-    var natBase = '', natId = -1, natFails = 0, natLis = false, natStopP = null, natAt = 0, natWd = 0;   // natStopP: the last NS.stop() (a new start waits for it); natAt: when the last session was started; natWd: watchdog timer
+    var brFails = 0, heardAlts = [], altsBase = '', natBase = '', natId = -1, natFails = 0, natLis = false, natStopP = null, natAt = 0, natWd = 0;   // natStopP: the last NS.stop() (a new start waits for it); natAt: when the last session was started; natWd: watchdog timer
     var REC_MODE = false;   // recording + server speech-to-text is switched off for good
     // Old app build (no speech plugin inside): voice cannot open the microphone there, so send the customer to Play Store to update.
     var OLDNAT = isNat && !NATSR, updTimer = 0;
@@ -33139,9 +33139,22 @@ body:has(#nv-ov.on) #nv-fab{display:none !important}
       try { rAbort(); } catch (e) {}
       try { if (NATSR) { clearInterval(natWd); var sp = NS.stop(); natStopP = (sp && sp.then) ? Promise.race([sp.then(function () {}, function () {}), new Promise(function (ok) { setTimeout(ok, 400); })]) : null; } } catch (e) {}
     }
+    // The phone gives a few possible spellings. If the first one is not a real menu item but another one is, use that one.
+    function bestHeard(text) {
+      try {
+        if (heardAlts.length < 2 || !allItems().length) return text;
+        var sure = function (t) { var f = search(clean(t)); return !!(f && f.exact && f.list.length); };
+        if (sure(text)) return text;
+        for (var i = 0; i < heardAlts.length; i++) {
+          var cand = (altsBase + ' ' + String(heardAlts[i] || '')).trim();
+          if (cand && sure(cand)) { say.textContent = cand; return cand; }
+        }
+      } catch (e) {}
+      return text;
+    }
     function finish() {
       if (REC_MODE && R.mr) { rFinish(); return; }
-      var text = heard.trim();
+      var text = bestHeard(heard.trim());
       stopRec();
       if (text) { handle(text); return; }
       close();
@@ -33194,9 +33207,10 @@ body:has(#nv-ov.on) #nv-fab{display:none !important}
     // The phone ends recognition at every small pause, so it is restarted until our own timer says "done".
     function run(id) {
       var base = heard, r = rec = new SR();
-      r.lang = 'ml-IN'; r.interimResults = true; r.continuous = true;
+      r.lang = 'ml-IN'; r.interimResults = true; r.continuous = true; try { r.maxAlternatives = 5; } catch (ma) {}
       r.onresult = function (e) {
         if (id !== turn) return;
+        brFails = 0;
         var s = '';
         for (var i = 0; i < e.results.length; i++) {   // some Android phones repeat the whole sentence in each result
           var p = e.results[i][0].transcript.trim();
@@ -33204,13 +33218,22 @@ body:has(#nv-ov.on) #nv-fab{display:none !important}
         }
         s = s.trim();
         if (!s) return;
+        try {   // the browser's other possible spellings of the last words (used by bestHeard)
+          var lastR = e.results[e.results.length - 1], lastP = String(lastR[0].transcript || '').trim(), al = [];
+          for (var q = 0; q < lastR.length && q < 5; q++) al.push(String(lastR[q].transcript || '').trim());
+          if (lastP && s.slice(-lastP.length) === lastP) { heardAlts = al; altsBase = (base + ' ' + s.slice(0, s.length - lastP.length)).trim(); }
+        } catch (ea2) {}
         var next = (base + ' ' + s).trim();
         if (next && next !== heard) { heard = next; say.textContent = next; arm(PAUSE_MS); }
       };
       r.onerror = function (e) {
-        if (id !== turn || (e.error !== 'not-allowed' && e.error !== 'service-not-allowed')) return;   // anything else: just keep listening
-        stopRec();
-        hint.textContent = e.error === 'not-allowed' ? 'മൈക്ക് അനുമതി നൽകൂ' : 'കേൾക്കാൻ പറ്റിയില്ല, ഒന്നുകൂടി ശ്രമിക്കൂ';
+        if (id !== turn) return;
+        var er = e && e.error;
+        if (er === 'not-allowed' || er === 'service-not-allowed') { stopRec(); hint.textContent = er === 'not-allowed' ? 'മൈക്ക് അനുമതി നൽകൂ' : 'കേൾക്കാൻ പറ്റിയില്ല, ഒന്നുകൂടി ശ്രമിക്കൂ'; return; }
+        if (er === 'audio-capture') { stopRec(); hint.textContent = 'മൈക്ക് കണ്ടെത്താൻ പറ്റിയില്ല'; return; }
+        if (er === 'language-not-supported') { stopRec(); hint.textContent = 'ഈ ബ്രൗസറിൽ മലയാളം വോയിസ് ഇല്ല, Chrome ഉപയോഗിക്കൂ'; return; }
+        if (er === 'network' && ++brFails >= 3) { stopRec(); hint.textContent = 'ഇന്റർനെറ്റ് പ്രശ്നം, ഒന്നുകൂടി ശ്രമിക്കൂ'; return; }
+        // no-speech / aborted: just keep listening (onend restarts it)
       };
       r.onend = function () { setTimeout(function () { if (id === turn && listening) run(id); }, 150); };
       try { r.start(); } catch (e) { stopRec(); }
@@ -33224,18 +33247,19 @@ body:has(#nv-ov.on) #nv-fab{display:none !important}
           var s = ((d && d.matches && d.matches[0]) || '').trim();
           if (!s) return;
           natFails = 0;
+          try { heardAlts = ((d && d.matches) || []).slice(0, 5); altsBase = natBase; } catch (ea) {}
           var next = (natBase + ' ' + s).trim();
           if (next && next !== heard) { heard = next; say.textContent = next; arm(PAUSE_MS); }
         });
         NS.addListener('listeningState', function (d) {
-          if (d && d.status === 'stopped' && natId === turn && listening && Date.now() - natAt > 700) { var id = natId; setTimeout(function () { if (id === turn && listening && Date.now() - natAt > 700) natStart(id); }, 250); }   // a 'stopped' that arrives right after a start belongs to the OLD session: ignore it
+          if (d && d.status === 'stopped' && natId === turn && listening && Date.now() - natAt > 700) { var id = natId; setTimeout(function () { if (id === turn && listening && Date.now() - natAt > 700) natStart(id); }, 120); }   // a 'stopped' that arrives right after a start belongs to the OLD session: ignore it
         });
       } catch (e) {}
     }
     function natStart(id) {
       natId = id; natBase = heard; natAt = Date.now();
       var p;
-      try { p = NS.start({ language: 'ml-IN', maxResults: 1, partialResults: true, popup: false }); } catch (e) { p = Promise.reject(e); }
+      try { p = NS.start({ language: 'ml-IN', maxResults: 5, partialResults: true, popup: false }); } catch (e) { p = Promise.reject(e); }
       if (p && p.catch) p.catch(function (e) {
         if (id !== turn || !listening) return;
         var m = String((e && (e.message || e.errorMessage)) || e || '');
@@ -33267,7 +33291,7 @@ body:has(#nv-ov.on) #nv-fab{display:none !important}
       if (!SR && !NATSR) { hint.textContent = 'ഈ ഫോണിൽ വോയിസ് ലഭ്യമല്ല, ടൈപ്പ് ചെയ്യൂ'; return; }
       try { window.speechSynthesis && window.speechSynthesis.cancel(); } catch (e) {}
       stopRec(); ttsSeq++; stopClip();
-      heard = ''; listening = true; mic.classList.add('rec');
+      heard = ''; heardAlts = []; altsBase = ''; brFails = 0; listening = true; mic.classList.add('rec');
       hint.textContent = 'കേൾക്കുന്നു… സംസാരിക്കൂ'; if (keep !== true) { say.textContent = ''; rep.textContent = ''; listBox().textContent = ''; }
       if (NATSR) { arm(NOTHING_MS); var _nid = turn; Promise.resolve(natStopP).then(function () { return new Promise(function (ok) { setTimeout(ok, 350); }); }).then(function () { if (_nid === turn && listening) natRun(_nid); }); return; }   // the phone recogniser needs the old session fully closed before a new one opens
       if (REC_MODE) { recRun(turn); return; }
