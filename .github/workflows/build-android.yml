@@ -756,7 +756,8 @@ jobs:
               "plugins": {
                   "SystemBars": {"insetsHandling": "disable"},
                   "SplashScreen": {"launchShowDuration": 0, "launchAutoHide": False, "backgroundColor": "#F2B705", "showSpinner": False},
-                  "FirebaseAuthentication": {"providers": ["phone"]}
+                  "FirebaseAuthentication": {"providers": ["phone"]},
+                  "LocalNotifications": {"smallIcon": "ic_stat_icon_config_sample", "iconColor": "#F2B705"}
               }
           }
           url = os.environ.get("OTA_UPDATE_URL", "").strip()
@@ -1902,6 +1903,12 @@ jobs:
                   if (small == 0) small = c.getApplicationInfo().icon;
 
                   Bitmap logoRaw = fetch(d.get("shop_logo"));
+                  if (logoRaw == null) {   // normal NESH push (no shop logo in it): use the bundled full-colour NESH logo, so every rich notification carries the logo
+                      try {
+                          int lr = rid(c, "drawable", "nesh_notif_logo");
+                          if (lr != 0) logoRaw = BitmapFactory.decodeResource(c.getResources(), lr);
+                      } catch (Throwable t) { logoRaw = null; }
+                  }
                   Bitmap logo = logoRaw != null ? circle(fit(logoRaw, 160)) : null;
                   Bitmap picRaw = fetch(d.get("image"));
 
@@ -2033,6 +2040,92 @@ jobs:
           fi
           sed -i 's#<uses-permission android:name="android.permission.INTERNET" />#<uses-permission android:name="android.permission.INTERNET" />\n    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" tools:node="remove" />#' "$MANIFEST"
           cat "$MANIFEST"
+
+      # NOTIFICATION SMALL ICON. Without a proper small icon Android shows its generic grey "i" circle in the notification
+      # (many phones, e.g. Realme/Oppo/Xiaomi) or a white blob. A status-bar icon must be a WHITE shape on a transparent
+      # background (Android colours it itself), so the full-colour launcher icon cannot be used.
+      # This draws a white NESH silhouette (from the in-app splash logo; if that logo is a solid block, a bold white "N"),
+      # saves it as drawable "ic_stat_icon_config_sample" in all densities (the name the rich-notification service and
+      # the Capacitor local-notification plugin already look for) and sets it as the default icon + colour for FCM pushes
+      # that the system draws itself (app closed). It is a NATIVE change: it reaches phones only with a new Play Store build.
+      - name: Notification icon (white NESH silhouette) + default FCM icon and colour
+        run: |
+          pip install pillow -q
+          python3 - << 'PYEOF'
+          import re, base64, io, os
+          from PIL import Image, ImageDraw, ImageFont
+          RES = "android/app/src/main/res"
+          SIZES = {"mdpi": 24, "hdpi": 36, "xhdpi": 48, "xxhdpi": 72, "xxxhdpi": 96}
+
+          def from_logo():
+              html = open("index.html", encoding="utf-8").read()
+              m = re.search(r'<div class="sp-logo">\s*<img[^>]*src="data:image/(?:webp|png);base64,([^"]+)"', html)
+              assert m, "splash logo not found in index.html"
+              a = Image.open(io.BytesIO(base64.b64decode(m.group(1)))).convert("RGBA").getchannel("A")
+              bb = a.point(lambda v: 255 if v > 20 else 0).getbbox()
+              assert bb, "logo is fully transparent"
+              a = a.crop(bb)
+              fill = sum(1 for v in a.point(lambda v: 255 if v > 20 else 0).getdata() if v) / float(a.width * a.height)
+              print("logo fill ratio:", round(fill, 2))
+              assert fill < 0.70, "logo is a solid block - its silhouette would be a blob"
+              return a
+
+          def letter_n():
+              S = 512
+              im = Image.new("L", (S, S), 0)
+              f = None
+              for fp in ("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", "/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf"):
+                  if os.path.exists(fp):
+                      f = ImageFont.truetype(fp, 420)
+                      break
+              assert f, "no bold font on the runner"
+              ImageDraw.Draw(im).text((S / 2, S / 2), "N", font=f, fill=255, anchor="mm")
+              return im.crop(im.getbbox())
+
+          try:
+              mask = from_logo()
+              print("notification icon: NESH logo silhouette")
+          except Exception as e:
+              print("::warning::logo silhouette skipped (" + str(e) + ") - using a white N")
+              mask = letter_n()
+
+          for dn, px in SIZES.items():
+              m = mask.copy()
+              inner = int(px * 0.86)
+              m.thumbnail((inner, inner), Image.LANCZOS)
+              out = Image.new("RGBA", (px, px), (255, 255, 255, 0))
+              out.paste(Image.new("RGBA", m.size, (255, 255, 255, 255)), ((px - m.width) // 2, (px - m.height) // 2), m)
+              d = RES + "/drawable-" + dn
+              os.makedirs(d, exist_ok=True)
+              out.save(d + "/ic_stat_icon_config_sample.png")
+
+          # full-colour NESH logo (the launcher icon) for rich notifications that have no shop logo of their own
+          try:
+              big = Image.open("icon-1024.png").convert("RGBA").resize((192, 192), Image.LANCZOS)
+              os.makedirs(RES + "/drawable-nodpi", exist_ok=True)
+              big.save(RES + "/drawable-nodpi/nesh_notif_logo.png")
+              print("nesh_notif_logo.png written")
+          except Exception as e:
+              print("::warning::nesh_notif_logo skipped (" + str(e) + ") - rich notifications without a shop logo show no logo")
+
+          os.makedirs(RES + "/values", exist_ok=True)
+          open(RES + "/values/nesh_notif_colors.xml", "w").write('<?xml version="1.0" encoding="utf-8"?>\n<resources>\n    <color name="nesh_notif_color">#F2B705</color>\n</resources>\n')
+
+          M = "android/app/src/main/AndroidManifest.xml"
+          s = open(M).read()
+          if "xmlns:tools=" not in s:
+              s = s.replace("<manifest ", '<manifest xmlns:tools="http://schemas.android.com/tools" ', 1)
+          if "default_notification_icon" not in s:
+              meta = (
+                  '\n        <meta-data android:name="com.google.firebase.messaging.default_notification_icon" android:resource="@drawable/ic_stat_icon_config_sample" tools:replace="android:resource" />'
+                  '\n        <meta-data android:name="com.google.firebase.messaging.default_notification_color" android:resource="@color/nesh_notif_color" tools:replace="android:resource" />'
+              )
+              s, n = re.subn(r'(<application\b[^>]*>)', lambda m: m.group(1) + meta, s, count=1)
+              assert n == 1, "<application> tag not found"
+          open(M, "w").write(s)
+          PYEOF
+          ls -l android/app/src/main/res/drawable-*/ic_stat_icon_config_sample.png
+          grep -n "default_notification" android/app/src/main/AndroidManifest.xml
 
       - name: Sync web assets into Android project
         run: npx cap sync android
