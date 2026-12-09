@@ -32172,6 +32172,7 @@ body:has(#nv-ov.on) #nv-fab{display:none !important}
             ev.stopPropagation();
             if (window.__neshAddBusy) return;   // double tap would add twice
             window.__neshAddBusy = true; setTimeout(function () { window.__neshAddBusy = false; }, 900);
+            trackAdded(x);
             pickItem(x, true);
           };
           btn.appendChild(ab);
@@ -32558,29 +32559,95 @@ body:has(#nv-ov.on) #nv-fab{display:none !important}
     // addedMap holds what the customer already put in the cart from this list; it is shown at the top, in its own card.
     var multiSess = { items: [], spoken: '', at: 0 }, addedMap = {}, addedOrder = [], lastMulti = null;
     var ADD_MORE = /കൂടി|കൂടെ|ഇതിനൊപ്പം|വേറെ|\b(also|plus|more|another|too)\b/i;
-    function renderAdded(b) {
-      var keys = addedOrder.filter(function (k) { return addedMap[k]; });
-      var a = document.getElementById('nv-added');
-      if (!keys.length) { if (a && a.parentNode) a.parentNode.removeChild(a); return; }
+    // ---- "Added by AI" card: lives OUTSIDE the result list, so a new request never wipes it ----
+    // It only shows what is REALLY in the cart right now (checked against the live cart / saved carts), with the live quantity,
+    // and a clear total: "ആകെ N ഐറ്റംസ്". Tap its header to fold / unfold it.
+    var addedOpen = true, addedShownN = 0;
+    function cartOf(shopId) {
+      try {
+        var sr = state.selectedRestaurant;
+        if (sr && sr.id === shopId && state.cart) return { cart: state.cart, grams: state.cartGrams || {} };
+        var m = (window.neshSavedCarts && window.neshSavedCarts()) || {}, d = m[shopId];
+        return d && d.cart ? { cart: d.cart, grams: d.grams || {} } : null;
+      } catch (e) { return null; }
+    }
+    function addedLive(k) {
+      var r = addedMap[k]; if (!r) return false;
+      if (!r.shop) return true;
+      var c = cartOf(r.shop.id);
+      return !!(c && Number(c.cart[r.id]) > 0);
+    }
+    function liveLabel(r) {   // quantity as it is in the cart now (the customer may have changed it inside the shop)
+      try {
+        var c = (r.shop && r.it) ? cartOf(r.shop.id) : null;
+        if (!c) return r.label || '';
+        var q = Number(c.cart[r.id]) || 0; if (!q) return r.label || '';
+        if (isWeightUnit(r.it.unit) && Number(c.grams[r.id]) > 0) {
+          var g = Math.round(q * Number(c.grams[r.id]));
+          return g >= 1000 ? (Math.round(g / 10) / 100) + ' kg' : g + ' g';
+        }
+        return '\u00D7 ' + q;
+      } catch (e) { return r.label || ''; }
+    }
+    // single dish listed with its own "Add +": remember it too (the card still shows it only if it is really in the cart)
+    function trackAdded(x) {
+      try {
+        var it = x && x.it; if (!it || !x.r) return;
+        if (hasSizes(it) && !isWeightUnit(it.unit)) return;   // portion items: chosen inside the shop
+        var key = x.r.id + '|' + it.id;
+        addedMap[key] = { id: it.id, name: it.name, label: '\u00D7 1', img: it.image || '', shop: x.r, it: it };
+        if (addedOrder.indexOf(key) < 0) addedOrder.push(key);
+      } catch (e) {}
+    }
+    // every place that used to wipe the list now goes through here: the list is cleared, the Added card is kept and refreshed
+    function clearList() {
+      lastMulti = null;
+      listBox().textContent = '';
+      try { renderAdded(); } catch (e) {}
+    }
+    function addWrap() {
+      var b = listBox(), a = document.getElementById('nv-added');
       if (!a) {
         a = document.createElement('div'); a.id = 'nv-added';
-        a.style.cssText = 'margin:2px 0 12px;padding:12px 12px 6px;border-radius:18px;background:linear-gradient(135deg,#ecfdf5,#fef9c3);border:1.5px solid #34d399;box-shadow:0 8px 22px rgba(16,185,129,.28);color:#065f46;transition:transform .35s cubic-bezier(.2,1.4,.4,1),opacity .3s;transform:scale(.94);opacity:0';
-        b.insertBefore(a, b.firstChild);
-        requestAnimationFrame(function () { requestAnimationFrame(function () { a.style.transform = 'scale(1)'; a.style.opacity = '1'; }); });
+        a.style.cssText = 'margin:2px 0 10px;border-radius:18px;background:linear-gradient(135deg,#ecfdf5,#fef9c3);border:1.5px solid #34d399;box-shadow:0 8px 22px rgba(16,185,129,.28);color:#065f46;overflow:hidden;animation:nvAddedIn .3s ease-out';
       }
-      a.textContent = '';
-      var hd = document.createElement('div'); hd.style.cssText = 'display:flex;align-items:center;gap:8px;font-weight:800;font-size:14px;margin-bottom:8px';
-      var ck = document.createElement('span'); ck.textContent = '\u2713'; ck.style.cssText = 'display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;border-radius:50%;background:#10b981;color:#fff;font-size:13px';
-      var ht = document.createElement('span'); ht.textContent = 'കാർട്ടിൽ ചേർത്തത്';
-      var cn = document.createElement('span'); cn.textContent = keys.length; cn.style.cssText = 'margin-left:auto;background:#065f46;color:#fff;border-radius:999px;padding:1px 10px;font-size:12px';
-      hd.appendChild(ck); hd.appendChild(ht); hd.appendChild(cn); a.appendChild(hd);
+      if (a.parentNode !== b.parentNode || a.nextSibling !== b) b.parentNode.insertBefore(a, b);
+      return a;
+    }
+    function renderAdded() {
+      var keys = addedOrder.filter(addedLive);
+      var a = document.getElementById('nv-added');
+      if (!keys.length) { if (a && a.parentNode) a.parentNode.removeChild(a); addedShownN = 0; return; }
+      if (!document.getElementById('nv-added-style')) {
+        var st = document.createElement('style'); st.id = 'nv-added-style';
+        st.textContent = '@keyframes nvAddedIn{from{opacity:0;transform:scale(.96)}}@keyframes nvPop{40%{transform:scale(1.3)}}' +
+          '#nv-added .nv-pill.pop{animation:nvPop .5s ease-out}#nv-added .nv-rows{scrollbar-width:none;overscroll-behavior:contain}#nv-added .nv-rows::-webkit-scrollbar{display:none}' +
+          '#nv-sheet:has(#nv-added) #nv-list{max-height:30vh !important}';
+        document.head.appendChild(st);
+      }
+      var grew = addedShownN > 0 && keys.length > addedShownN; addedShownN = keys.length;
+      a = addWrap(); a.textContent = '';
+      var hd = document.createElement('div'); hd.setAttribute('role', 'button');
+      hd.style.cssText = 'display:flex;align-items:center;gap:8px;font-weight:800;font-size:14px;padding:10px 12px;cursor:pointer;-webkit-tap-highlight-color:transparent';
+      var ck = document.createElement('span'); ck.textContent = '\u2713'; ck.style.cssText = 'display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;border-radius:50%;background:#10b981;color:#fff;font-size:13px;flex:none';
+      var ht = document.createElement('span'); ht.textContent = 'കാർട്ടിൽ ചേർത്തത്'; ht.style.cssText = 'flex:1;min-width:0';
+      var cn = document.createElement('span'); cn.className = 'nv-pill' + (grew ? ' pop' : ''); cn.textContent = 'ആകെ ' + keys.length + ' ഐറ്റംസ്';
+      cn.style.cssText = 'flex:none;background:#065f46;color:#fff;border-radius:999px;padding:3px 11px;font-size:12px;font-weight:800';
+      var ch = document.createElement('span'); ch.textContent = addedOpen ? '\u25B4' : '\u25BE'; ch.style.cssText = 'flex:none;font-size:14px;opacity:.7';
+      hd.appendChild(ck); hd.appendChild(ht); hd.appendChild(cn); hd.appendChild(ch);
+      hd.onclick = function () { addedOpen = !addedOpen; renderAdded(); };
+      a.appendChild(hd);
+      if (!addedOpen) return;
+      var body = document.createElement('div'); body.style.cssText = 'padding:0 12px 6px';
+      var rows = document.createElement('div'); rows.className = 'nv-rows'; rows.style.cssText = 'max-height:20vh;overflow-y:auto;-webkit-overflow-scrolling:touch';
       keys.forEach(function (k) {
         var r = addedMap[k];
         var row = document.createElement('div'); row.style.cssText = 'display:flex;align-items:center;gap:8px;padding:6px 8px;margin-bottom:6px;border-radius:12px;background:rgba(255,255,255,.8)';
         if (r.img) { var im = document.createElement('img'); im.src = r.img; im.alt = ''; im.style.cssText = 'width:32px;height:32px;border-radius:8px;object-fit:cover;flex:none'; im.onerror = function () { im.style.display = 'none'; }; row.appendChild(im); }
         var nm = document.createElement('span'); nm.textContent = r.name; nm.style.cssText = 'flex:1;font-weight:700;font-size:13.5px;line-height:1.25';
         row.appendChild(nm);
-        if (r.label) { var lb = document.createElement('span'); lb.textContent = r.label; lb.style.cssText = 'flex:none;font-weight:800;font-size:12px;background:#10b981;color:#fff;border-radius:999px;padding:2px 10px'; row.appendChild(lb); }
+        var lbt = liveLabel(r);
+        if (lbt) { var lb = document.createElement('span'); lb.textContent = lbt; lb.style.cssText = 'flex:none;font-weight:800;font-size:12px;background:#10b981;color:#fff;border-radius:999px;padding:2px 10px'; row.appendChild(lb); }
         var sr0 = null; try { sr0 = state.selectedRestaurant; } catch (e) {}
         if (r.shop && sr0 && sr0.id === r.shop.id) {   // wrong item? tap x to take it out of the cart again
           var ux = document.createElement('span'); ux.setAttribute('role', 'button'); ux.textContent = '\u2715'; ux.title = 'ഒഴിവാക്കുക';
@@ -32592,12 +32659,13 @@ body:has(#nv-ov.on) #nv-fab{display:none !important}
               try { persistCart(); } catch (e1) {} try { updateCartBar(); } catch (e2) {}
             } catch (e3) { return; }
             delete addedMap[k]; addedOrder = addedOrder.filter(function (z) { return z !== k; });
-            if (lastMulti) showMulti(lastMulti.groups, lastMulti.missing); else renderAdded(b);
+            if (lastMulti) showMulti(lastMulti.groups, lastMulti.missing); else renderAdded();
           };
           row.appendChild(ux);
         }
-        a.appendChild(row);
+        rows.appendChild(row);
       });
+      body.appendChild(rows);
       var shopsIn = {};
       keys.forEach(function (k) { var r = addedMap[k]; if (!r.shop) return; var o = shopsIn[r.shop.id] || (shopsIn[r.shop.id] = { shop: r.shop, n: 0, last: r.id }); o.n++; o.last = r.id; });
       Object.keys(shopsIn).forEach(function (sid) {
@@ -32605,8 +32673,9 @@ body:has(#nv-ov.on) #nv-fab{display:none !important}
         cbn.textContent = '\uD83D\uDED2 ' + (sid === 'NESH_STORE' ? 'കാർട്ട്' : o.shop.name + ' \u00B7 കാർട്ട്') + ' തുറക്കുക (' + o.n + ')';
         cbn.style.cssText = 'width:100%;margin:2px 0 8px;padding:12px 14px;border-radius:12px;border:0;background:#065f46;color:#fff;font:inherit;font-weight:800;box-shadow:0 4px 12px rgba(6,95,70,.35)';
         cbn.onclick = function () { openShopCart(o.shop, o.last); };
-        a.appendChild(cbn);
+        body.appendChild(cbn);
       });
+      a.appendChild(body);
     }
     function showMulti(groups, missing) {
       lastMulti = { groups: groups, missing: missing };
@@ -32616,19 +32685,19 @@ body:has(#nv-ov.on) #nv-fab{display:none !important}
       td.textContent = '\uD83D\uDC47 ഇനി ചേർക്കാനുള്ളത് \u00B7 Add + അമർത്തൂ';
       td.style.cssText = 'display:none;margin:4px 2px 8px;font-weight:800;font-size:13px;opacity:.95';
       b.appendChild(td);
-      var updTodo = function () { td.style.display = (left > 0 && addedOrder.some(function (k) { return addedMap[k]; })) ? 'block' : 'none'; };
-      renderAdded(b);
+      var updTodo = function () { td.style.display = (left > 0 && addedOrder.some(addedLive)) ? 'block' : 'none'; };
+      renderAdded();
       groups.forEach(function (g) {
         var store = g.shop.id === 'NESH_STORE';
         var cb = document.createElement('button'); cb.type = 'button';
         cb.style.cssText = 'display:none;width:100%;margin:6px 0 10px;padding:13px 14px;border-radius:12px;border:0;background:var(--primary,#F2B705);color:#2B2410;font:inherit;font-weight:800';
         var added = 0, lastId = null;
-        addedOrder.forEach(function (k) { if (addedMap[k] && k.indexOf(g.shop.id + '|') === 0) { added++; lastId = addedMap[k].id; } });
+        addedOrder.forEach(function (k) { if (addedLive(k) && k.indexOf(g.shop.id + '|') === 0) { added++; lastId = addedMap[k].id; } });
         if (added) { cb.textContent = '\uD83D\uDED2 കാർട്ട് തുറക്കുക (' + added + ')'; cb.style.display = 'block'; }
         cb.onclick = function () { openShopCart(g.shop, lastId); };
         g.rows.forEach(function (o, idx) {
           var x = o.x, it = x.it, done = false, key = g.shop.id + '|' + it.id;
-          if (addedMap[key]) return;   // already in the cart: it sits in the Added card at the top
+          if (addedLive(key)) return;   // already in the cart: it sits in the Added card above the list
           var portion = hasSizes(it) && !isWeightUnit(it.unit);   // portion items: the customer chooses the portion inside the shop
           var btn = document.createElement('button'); btn.type = 'button'; btn.className = 'nv-card'; btn.style.setProperty('--i', idx);
           if (it.image) {
@@ -32657,9 +32726,9 @@ body:has(#nv-ov.on) #nv-fab{display:none !important}
               added++; lastId = it.id;
               cb.textContent = '\uD83D\uDED2 കാർട്ട് തുറക്കുക (' + added + ')'; cb.style.display = 'block';
               // it moves up into the Added card, and leaves the "still to add" list
-              addedMap[key] = { id: it.id, name: it.name, label: wantLabel(it, o.e), img: it.image || '', shop: g.shop };
+              addedMap[key] = { id: it.id, name: it.name, label: wantLabel(it, o.e), img: it.image || '', shop: g.shop, it: it };
               if (addedOrder.indexOf(key) < 0) addedOrder.push(key);
-              renderAdded(b); left--; updTodo();
+              renderAdded(); left--; updTodo();
               btn.style.transition = 'opacity .25s, transform .25s'; btn.style.opacity = '0'; btn.style.transform = 'translateX(30px)';
               setTimeout(function () { if (btn.parentNode) btn.parentNode.removeChild(btn); }, 260);
             };
@@ -32780,7 +32849,7 @@ body:has(#nv-ov.on) #nv-fab{display:none !important}
       });
     }
     function multiAdd(j) {
-      if (!j.keepAdded) { addedMap = {}; addedOrder = []; }
+      // the Added card is kept between requests (it is checked against the real cart every time it is drawn)
       multiSess = { items: (j.items || []).slice(), spoken: String(j.spoken || ''), at: Date.now() };
       var sh = null, sc = null;
       try { sh = j.shop ? findShops(clean(j.shop)) : null; sc = sh && sh.length === 1 ? sh[0].r : null; } catch (e) {}
@@ -32996,7 +33065,7 @@ body:has(#nv-ov.on) #nv-fab{display:none !important}
       if (!text) return;
       say.textContent = text;
       rep.textContent = '';
-      listBox().textContent = '';
+      clearList();
       ttsSeq++; stopClip();
       var t = clean(text);
       // technical questions, cancel / support / tracking keep their fixed, safe in-app answers
@@ -33187,11 +33256,11 @@ body:has(#nv-ov.on) #nv-fab{display:none !important}
     function greetedRecently() { try { var a = Number(localStorage.getItem(GREET_KEY)) || 0; return a > 0 && Date.now() - a >= 0 && Date.now() - a < GREET_GAP; } catch (e) { return false; } }
     function greet() {
       stopRec(); ttsSeq++; stopClip();
-      if (greetedRecently()) { say.textContent = ''; listBox().textContent = ''; rep.textContent = 'വേറെ എന്ത് സഹായമാണ് വേണ്ടത്?'; startRec(true); return; }   // already greeted: just ask what else, text only, mic opens at once
+      if (greetedRecently()) { say.textContent = ''; clearList(); rep.textContent = 'വേറെ എന്ത് സഹായമാണ് വേണ്ടത്?'; startRec(true); return; }   // already greeted: just ask what else, text only, mic opens at once
       try { localStorage.setItem(GREET_KEY, String(Date.now())); } catch (e) {}
       var id = turn, done = false;
       var per = istPeriod();
-      say.textContent = ''; listBox().textContent = ''; rep.textContent = helloText(per);
+      say.textContent = ''; clearList(); rep.textContent = helloText(per);
       hint.textContent = 'സംസാരിക്കാൻ നെഷ് അമർത്താം';
       function over() { if (done) return; done = true; clearTimeout(max); if (id === turn && ov.classList.contains('on')) { stopClip(); startRec(); } }
       var max = setTimeout(over, 7000);
@@ -33292,7 +33361,7 @@ body:has(#nv-ov.on) #nv-fab{display:none !important}
       try { window.speechSynthesis && window.speechSynthesis.cancel(); } catch (e) {}
       stopRec(); ttsSeq++; stopClip();
       heard = ''; heardAlts = []; altsBase = ''; brFails = 0; listening = true; mic.classList.add('rec');
-      hint.textContent = 'കേൾക്കുന്നു… സംസാരിക്കൂ'; if (keep !== true) { say.textContent = ''; rep.textContent = ''; listBox().textContent = ''; }
+      hint.textContent = 'കേൾക്കുന്നു… സംസാരിക്കൂ'; if (keep !== true) { say.textContent = ''; rep.textContent = ''; clearList(); }
       if (NATSR) { arm(NOTHING_MS); var _nid = turn; Promise.resolve(natStopP).then(function () { return new Promise(function (ok) { setTimeout(ok, 350); }); }).then(function () { if (_nid === turn && listening) natRun(_nid); }); return; }   // the phone recogniser needs the old session fully closed before a new one opens
       if (REC_MODE) { recRun(turn); return; }
       arm(NOTHING_MS);
