@@ -31586,6 +31586,23 @@ body:has(#nv-ov.on) #nv-fab{display:none !important}
     var $ = function (i) { return document.getElementById(i); };
     var fab = $('nv-fab'), ov = $('nv-ov'), say = $('nv-say'), rep = $('nv-reply'), mic = $('nv-mic'), hint = $('nv-hint'), inp = $('nv-in');
     if (!fab || !ov) return;
+    // AI status line (small, under the reply): shows whether the Cloudflare AI really answered, or the phone did.
+    var aiSt = null;
+    function setAi(kind, txt) {
+      try {
+        if (!aiSt) {
+          aiSt = document.createElement('div');
+          aiSt.id = 'nv-ai-status';
+          aiSt.style.cssText = 'font:600 11px/1.4 system-ui,sans-serif;margin:6px 0 0;padding:2px 8px;border-radius:8px;display:inline-block;opacity:.9';
+          rep.parentNode.insertBefore(aiSt, rep.nextSibling);
+        }
+        try { console.log('[nesh voice AI]', kind, txt); } catch (e) {}   // details only in the browser console
+        if (kind === 'ok') {   // the AI really answered: just the word "AI"
+          aiSt.style.color = '#166534'; aiSt.style.background = '#dcfce7';
+          aiSt.textContent = 'AI'; aiSt.style.display = 'inline-block';
+        } else { aiSt.textContent = ''; aiSt.style.display = 'none'; }   // phone answered / waiting / failed: nothing shown
+      } catch (e) {}
+    }
 
     // Replies are pre-written in correct Malayalam (the AI only classifies the request).
     var REPLY = {
@@ -32808,15 +32825,27 @@ body:has(#nv-ov.on) #nv-fab{display:none !important}
       var my = ttsSeq, done = false;
       if (Date.now() - histAt > 600000) hist = [];
       rep.textContent = '…';
-      function fallback() { if (done) return; done = true; clearTimeout(timer); if (my !== ttsSeq) return; try { if (localAnswer(text)) return; } catch (e) {} show('slow'); }
+      var t0 = Date.now();
+      setAi('wait', 'AI: വിളിക്കുന്നു…');
+      function fallback(why) {
+        if (done) return; done = true; clearTimeout(timer); if (my !== ttsSeq) return;
+        var r = (why && why.message) ? why.message : (typeof why === 'string' ? why : 'സമയം കഴിഞ്ഞു (13 സെക്കൻഡ്)');
+        setAi('bad', 'AI ✗ പരാജയം: ' + r + ' → ഫോൺ ഉത്തരം');
+        try { if (localAnswer(text)) return; } catch (e) {} show('slow');
+      }
       var timer = setTimeout(fallback, 13000);
       fetch(WORKER, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text: text, agent: true, history: hist, ctx: { taxi: taxiOk() } }) })
-        .then(function (r) { if (!r.ok) throw new Error('ai'); return r.json(); })
+        .then(function (r) { if (!r.ok) throw new Error('Worker HTTP ' + r.status); return r.json(); })
         .then(function (j) {
           if (done) return;
           if (my !== ttsSeq) { done = true; clearTimeout(timer); return; }
-          if (!j || !j.action) { fallback(); return; }
+          if (!j || !j.action) { fallback('AI മറുപടി ശരിയല്ല'); return; }
           done = true; clearTimeout(timer);
+          try {
+            var dbg = j.dbg || {};
+            setAi('ok', 'AI ✓ ' + ((Date.now() - t0) / 1000).toFixed(1) + 's · ' + j.action +
+              (dbg.think ? ' · thinking: ' + dbg.think : '') + (j.meaning ? ' · ' + j.meaning : ''));
+          } catch (e) {}
           remember(text, JSON.stringify(j));
           j.spoken = text;
           // Two or more grocery names said in one sentence: always a list, whatever the AI called it.
@@ -32863,9 +32892,9 @@ body:has(#nv-ov.on) #nv-fab{display:none !important}
       ttsSeq++; stopClip();
       var t = clean(text);
       // technical questions, cancel / support / tracking keep their fixed, safe in-app answers
-      if (techBlocked(t)) { localAnswer0(text); return; }
+      if (techBlocked(t)) { setAi('app', 'ഫോൺ ഉത്തരം (AI വിളിച്ചില്ല): സുരക്ഷാ നിയമം'); localAnswer0(text); return; }
       var fixed = [reasonAnswer, lastCallAnswer, supportAnswer, trackAnswer];
-      for (var i = 0; i < fixed.length; i++) { try { if (fixed[i](t)) { remember(text, 'handled by app'); return; } } catch (e) {} }
+      for (var i = 0; i < fixed.length; i++) { try { if (fixed[i](t)) { setAi('app', 'ഫോൺ ഉത്തരം (AI വിളിച്ചില്ല): സപ്പോർട്ട്/ട്രാക്ക് നിയമം'); remember(text, 'handled by app'); return; } } catch (e) {} }
       if (!LISTY.test(text) && fastSearch(text, t)) return;   // numbers / kilo / several items: always the AI, which splits the list
       aiAgent(text);
     }
@@ -32881,6 +32910,7 @@ body:has(#nv-ov.on) #nv-fab{display:none !important}
         var f = search(t);
         if (!f || !f.exact || !f.list.length) return false;
         remember(text, JSON.stringify({ meaning: 'customer searched for ' + t, action: 'search', terms: [t] }));
+        setAi('app', 'ഫോൺ മെനു തിരച്ചിൽ (AI വിളിച്ചില്ല)');
         presentFound(f, t);
         return true;
       } catch (e) { return false; }
