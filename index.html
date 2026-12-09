@@ -17179,6 +17179,439 @@ document.addEventListener('click', function (e) {
 
 (function () { const _rl = renderRestaurantList; renderRestaurantList = function () { try { return _rl.apply(this, arguments); } finally { try { renderAbroadHome(); } catch (e) {} } }; })();
 
+// ===== NESH smart item search: Malayalam / Manglish / English words that mean the same thing find the same items =====
+// Works on the item NAME + its Malayalam description line, so renaming an item slightly still finds it.
+// To teach it more words, add them to a line of NSG below (or add a new line).
+var neshItemMatch = (function () {
+  // One line = one idea. Words separated by | (Malayalam, Manglish, English, common spellings). First word = name of the idea.
+  // ">a,b;" at the start = this idea also counts as a, b (e.g. shallot also counts as onion). Add a word to a line to teach the search a new spelling.
+  var NSG = [
+  // ---- vegetables ----
+  '>veg;onion|ഉള്ളി|സവാള|സവാല|സവോള|സവാളയും|savala|savola|sawala|ulli|onions|പെരിയ ഉള്ളി|വലിയ ഉള്ളി|ബിഗ് ഉള്ളി|big onion|periya ulli|pyaz|bellary|ബല്ലാരി',
+  '>onion,veg;shallot|shallots|small onion|onion small|ചെറിയ ഉള്ളി|ചെറിയുള്ളി|ചെറുള്ളി|ചുവന്നുള്ളി|ചുവന്ന ഉള്ളി|കൊച്ചുള്ളി|cheriya ulli|cheriyulli|cherulli|chuvannulli|kochulli|sambar onion|സാമ്പാർ ഉള്ളി',
+  '>veg;garlic|വെളുത്തുള്ളി|വെള്ളുള്ളി|വെളുത്തുളളി|velluthulli|veluthulli|velluli|vellulli|lasun|lehsun',
+  '>veg;tomato|തക്കാളി|ടൊമാറ്റോ|ടൊമാട്ടോ|ടോമാറ്റോ|tomatoes|takkali|thakkali|tomoto',
+  '>veg;potato|ഉരുളക്കിഴങ്ങ്|ഉരുളൻ കിഴങ്ങ്|പൊട്ടറ്റോ|പൊട്ടേറ്റോ|potatoes|urulakizhangu|urulakkizhangu|uralakizhangu|aloo|alu|batata|ഉരുളക്കിഴങ്ങു',
+  '>veg;sweet potato|മധുരക്കിഴങ്ങ്|ചക്കരക്കിഴങ്ങ്|madhurakizhangu|madhurakkizhangu|shakarkandi|sweetpotato',
+  '>veg;tapioca|കപ്പ|മരച്ചീനി|കൊള്ളി|kappa|cassava|maracheeni|marachini|kolli',
+  '>veg;yam|ചേന|chena|elephant yam|suran',
+  '>veg;colocasia|ചേമ്പ്|chembu|taro|arbi',
+  '>veg;kachil|കാച്ചിൽ|kachil|greater yam',
+  '>veg;koorka|കൂർക്ക|koorka|chinese potato|kurka',
+  '>veg;carrot|കാരറ്റ്|ക്യാരറ്റ്|ക്യാരട്ട്|കാരെറ്റ്|carrots|gajar|karat',
+  '>veg;beetroot|ബീറ്റ്റൂട്ട്|ബീറ്റ് റൂട്ട്|ബീട്രൂട്ട്|beet root|beet|beatroot',
+  '>veg;cabbage|കാബേജ്|കോസ്|kabeej|cabbagee',
+  '>veg;cauliflower|കോളിഫ്ലവർ|കോളി ഫ്ലവർ|ഗോബി|ഗോപി|gobi|gobhi|cauli flower',
+  '>veg;brinjal|വഴുതനങ്ങ|വഴുതന|വഴുതനങ|eggplant|egg plant|aubergine|vazhuthananga|vazhuthana|baingan',
+  '>veg;okra|വെണ്ടയ്ക്ക|വെണ്ടക്ക|വെണ്ട|ladies finger|lady finger|ladyfinger|vendakka|vendaikka|bhindi',
+  '>veg;bitter gourd|പാവയ്ക്ക|പാവക്ക|കൈപ്പക്ക|bittergourd|karela|pavakka|pavaykka|kaippakka',
+  '>veg;ash gourd|കുമ്പളങ്ങ|കുമ്പളം|ashgourd|white pumpkin|kumbalanga|kumbalam',
+  '>veg;pumpkin|മത്തങ്ങ|മത്തൻ|mathanga|mathan|maththanga',
+  '>veg;bottle gourd|ചുരയ്ക്ക|ചുരക്ക|bottlegourd|churakka|lauki|dudhi',
+  '>veg;cucumber|വെള്ളരിക്ക|വെള്ളരി|കക്കരി|കക്കരിക്ക|കക്കിരി|കുക്കുമ്പർ|vellarikka|vellari|kakkari|kakkarikka|kakri|kheera',
+  '>veg;snake gourd|പടവലങ്ങ|പടവലം|snakegourd|padavalanga|padavalam|chichinga',
+  '>veg;ridge gourd|പീച്ചിങ്ങ|പീച്ചിൽ|ridgegourd|peechinga|peechil|turai|luffa',
+  '>veg;ivy gourd|കോവയ്ക്ക|കോവക്ക|ivygourd|kovakka|kovaykka|tindora',
+  '>veg;drumstick|മുരിങ്ങക്ക|മുരിങ്ങക്കായ|മുരിങ്ങയ്ക്ക|മുരിങ്ങ|drumsticks|muringakka|muringa|moringa',
+  '>veg;raw banana|പച്ചക്കായ|പച്ചക്കായ|കായ|rawbanana|raw plantain|pachakaya|kaya|green banana',
+  '>veg;radish|മുള്ളങ്കി|mullanki|mooli|muli|റാഡിഷ്',
+  '>veg;beans|ബീൻസ്|french beans|ഫ്രഞ്ച് ബീൻസ്|beens|bean',
+  '>veg;cluster beans|കൊത്തമര|കൊത്തവര|ഗവാർ|kothamara|guar|gavar',
+  '>veg;capsicum|കാപ്സിക്കം|കാപ്സികം|ക്യാപ്സിക്കം|bell pepper|shimla mirch|capsicum|capsicums',
+  '>veg;spinach|ചീര|ചീരയില|ചീരയും|amaranth|amaranth leaves|cheera|palak|പാലക്|പാലക്ക്|keerai|spinach leaves',
+  '>veg;mushroom|കൂൺ|മഷ്റൂം|മഷ്രൂം|koon|mushrooms',
+  '>veg;corn|ചോളം|cholam|sweet corn|സ്വീറ്റ് കോൺ|sweetcorn|corn|കോൺ',
+  '>veg;curry leaves|കറിവേപ്പില|കറിവേപ്പ്|karivepila|karivepilla|kariveppila|curry leaf|curryleaves',
+  '>veg;coriander leaves|മല്ലിയില|malliyila|dhaniya patta|cilantro|coriander leaf|kothamalli',
+  '>veg;mint|പുതിന|പൊതീന|പൊതിന|puthina|pudina|pothina|mint leaves|പുതിനയില',
+  'tulsi|തുളസി|thulasi|basil',
+  'veg|വെജ്|vegetarian|vegetable|vegetables|veggies|വെജിറ്റേറിയൻ|വെജിറ്റബിൾ|പച്ചക്കറി|പച്ചക്കറികൾ|pachakkari|pachakari|vegitable|പച്ചക്കറിയും',
+  // ---- fruits ----
+  'fruit|fruits|ഫ്രൂട്ട്|ഫ്രൂട്ട്സ്|പഴങ്ങൾ|pazhangal|പഴവർഗ്ഗങ്ങൾ',
+  '>fruit;apple|ആപ്പിൾ|ആപ്പിള്|apples|appil',
+  '>fruit;banana|വാഴപ്പഴം|പഴം|നേന്ത്രപ്പഴം|നേന്ത്രപഴം|നേന്ത്രം|ഏത്തപ്പഴം|ഏത്തക്ക|bananas|pazham|nendrapazham|nendran|ethapazham|poovan|പൂവൻ|ഞാലിപ്പൂവൻ|njalipoovan|കദളി|kadali|മൈസൂർ പഴം|mysore pazham|mysoor banana|റോബസ്റ്റ്|റോബസ്റ്റ|robusta|rebost|palayankodan|പാളയംകോടൻ',
+  '>banana;pazhampori|പഴംപൊരി|pazham pori|banana fry|ethakka appam|ഏത്തക്കാപ്പം',
+  '>fruit;mango|മാങ്ങ|മാങ്ങാ|മാമ്പഴം|മാംഗോ|mangoes|manga|mambazham|maambazham|mampazham|alphonso|ആൽഫോൻസോ',
+  '>mango;raw mango|പച്ചമാങ്ങ|പച്ച മാങ്ങ|pacha manga|pachamanga|green mango',
+  '>fruit;custard apple|സീതപ്പഴം|സീതാഫൽ|ആത്തച്ചക്ക|കസ്റ്റാർഡ് ആപ്പിൾ|sitaphal|seethappazham|seethapazham|sitafal|athachakka|seethapazham',
+  '>fruit;orange|ഓറഞ്ച്|oranges|orenj|കമല|kamala',
+  '>fruit;mosambi|മുസംബി|മുസമ്പി|ബുർത്തുകാൽ|ബത്തുകാൽ|musambi|sweet lime|citrus|സിട്രസ്|burthukal',
+  '>fruit;lemon|നാരങ്ങ|നാരങ്ങാ|ലെമൺ|ലൈം|lime|limes|naranga|narangaa|നാരങ്ങവെള്ളം|നാരങ്ങാവെള്ളം|lemonade|fresh lime|lemon juice',
+  '>fruit;grapes|മുന്തിരി|munthiri|grape|angoor|മുന്തിരിങ്ങ',
+  '>fruit;raisins|ഉണക്കമുന്തിരി|ഉണക്ക മുന്തിരി|unakkamunthiri|raisin|kismis|kishmish',
+  '>fruit;pomegranate|മാതളം|മാതളനാരങ്ങ|അനാർ|mathalam|anar|mathalanaranga',
+  '>fruit;watermelon|തണ്ണിമത്തൻ|തണ്ണീർമത്തൻ|വത്തക്ക|thannimathan|vathakka|water melon|tharbooz|kiran',
+  '>fruit;muskmelon|ഷമാം|shamam|musk melon|melon|kharbuja',
+  '>fruit;papaya|പപ്പായ|കപ്പളങ്ങ|കപ്പളം|ഓമക്ക|pappaya|omakka|kappalanga|papaw',
+  '>fruit;pineapple|പൈനാപ്പിൾ|കൈതച്ചക്ക|pine apple|kaithachakka|annasi',
+  '>fruit;jackfruit|ചക്ക|ചക്കപ്പഴം|ജാക്ക്ഫ്രൂട്ട്|ജാക്ക് ഫ്രൂട്ട്|jack fruit|chakka|chakkapazham|jack',
+  '>fruit;guava|പേരയ്ക്ക|പേരക്ക|ഗുവ|perakka|gua|peara|guava',
+  '>fruit;kiwi|കിവി',
+  '>fruit;lychee|ലിച്ചി|litchi|lichi',
+  '>fruit;avocado|അവക്കാഡോ|avacado|avokado|avakado|butter fruit|ബട്ടർ ഫ്രൂട്ട്|butterfruit',
+  '>fruit;chikku|ചിക്കു|ചിക്കൂ|chikoo|sapota|സപ്പോട്ട|chiku|sapodilla',
+  '>fruit;strawberry|സ്ട്രോബെറി|strawberi|strawbery|strawberries',
+  '>fruit;blueberry|ബ്ലൂബെറി|blue berry',
+  '>fruit;blackberry|ബ്ലാക്ക്ബെറി|black berry',
+  '>fruit;jamun|ഞാവൽപ്പഴം|ഞാവൽ|njavalpazham|java plum|njaval',
+  '>fruit;passion fruit|പാഷൻ ഫ്രൂട്ട്|passionfruit|passion',
+  '>fruit;fig|അത്തിപ്പഴം|അത്തി|ഫിഗ്|athipazham|figs|anjeer|anjir|അൻജീർ',
+  '>fruit;dates|ഈന്തപ്പഴം|ഈത്തപ്പഴം|ഈത്തപഴം|ഡേറ്റ്സ്|eenthapazham|date|kharjoor|arabian dates|അറേബ്യൻ ഡേറ്റ്സ്|ഈന്തപഴം',
+  '>fruit,salad;fruit salad|ഫ്രൂട്ട് സാലഡ്|ഫ്രൂട്ട് സലാഡ്|fruitsalad|fruit salad',
+  // ---- nuts and dry fruits ----
+  'dry fruits|ഡ്രൈ ഫ്രൂട്ട്സ്|ഡ്രൈഫ്രൂട്ട്സ്|ഡ്രൈ ഫ്രൂട്ട്|dryfruits|dry fruit|dryfruit|nuts|നട്ട്സ്|നട്ട്|mixed nuts|loaded nuts',
+  '>dry fruits;cashew|കശുവണ്ടി|അണ്ടിപ്പരിപ്പ്|അണ്ടിപരിപ്പ്|കാഷ്യു|കാഷ്യൂ|cashews|cashew nut|kashu|kasuvandi|andipparippu|kaju|cashews and raisins',
+  '>dry fruits;almond|ബദാം|ആൽമണ്ട്|badam|almonds|badaam|roasted badam',
+  '>dry fruits;pista|പിസ്ത|pistachio|pistachios|pista nuts',
+  '>dry fruits;peanut|നിലക്കടല|കപ്പലണ്ടി|nilakkadala|kappalandi|groundnut|ground nut|peanuts|peanut butter',
+  // ---- grains, flour, pulses ----
+  'rice|അരി|അരിയും|ari|riice|ചോറ്|ചോർ|choru|chor|ഗീ റൈസ്|ghee rice|നെയ്ച്ചോറ്|നെയ്ച്ചോർ|neychor|neychoru|neichoru|nei choru|ney choru|റൈസ്',
+  '>rice;matta rice|മട്ട അരി|മട്ട|matta|matta ari|rose matta|kerala matta|pavizham|പവിഴം|പാലക്കാടൻ മട്ട',
+  '>rice;kuruva rice|കുറുവ|kuruva|kuruva ari',
+  '>rice;pacha ari|പച്ച അരി|pachari|pacha ari|raw rice|പച്ചരി',
+  '>rice;basmati|ബസുമതി|ബാസ്മതി|basumathi|basmathi|basumati|basmati',
+  '>rice;fried rice|ഫ്രൈഡ് റൈസ്|ഫ്രൈഡ്റൈസ്|friedrice|fry rice|schezwan rice|chinese rice',
+  '>rice;curd rice|തൈര് സാദം|curdrice|thayir sadam|തൈര്‌ ചോറ്',
+  'rice flour|അരിപ്പൊടി|ari podi|arippodi|puttu podi|പുട്ടുപൊടി|puttupodi',
+  'wheat|ഗോതമ്പ്|gothambu|ഗോതമ്പുപൊടി|wheat flour|atta|ആട്ട|ആട്ടാ|ഗോതമ്പ് പൊടി',
+  'maida|മൈദ|മൈദാ|all purpose flour',
+  'rava|റവ|ravva|sooji|semolina|സൂജി|rawa',
+  'ragi|റാഗി|മുത്താറി|muthari|ragi powder|finger millet',
+  'semiya|സേമിയ|vermicelli|sevai|semia',
+  'avil|അവിൽ|അവൽ|aval|poha|rice flakes|avil rice flakes',
+  'oats|ഓട്സ്|ഓട്ട്സ്|oat|quaker',
+  'cornflakes|കോൺ ഫ്ലേക്സ്|corn flakes|kelloggs|muesli',
+  'bread|ബ്രെഡ്|ബ്രഡ്|ബ്രഡ്ഡ്|bred|റൊട്ടി|റൊട്ടീ|toast|ടോസ്റ്റ്|loaf|sliced bread|bun|ബൺ|ബൺസ്|pav|പാവ്|rusk|റസ്ക്|buns',
+  'poori|പൂരി|puri|poori set',
+  '>pulses;dal|പരിപ്പ്|paripp|parippu|dhal|daal|paruppu',
+  '>dal;toor dal|തുവരപ്പരിപ്പ്|തുവര|thuvara parippu|tur dal|arhar|toordal|thuvaraparippu',
+  '>dal;moong dal|ചെറുപയർ പരിപ്പ്|moongdal|moong|mung|cherupayar parippu',
+  '>pulses;green gram|പയർ|ചെറുപയർ|payar|payaru|cherupayar|cheru payar|greengram|payar thoran',
+  '>pulses;urad|ഉഴുന്ന്|ഉഴുന്ന|uzhunnu|urad dal|black gram|ഉഴുന്ന് പരിപ്പ്|uzhunnu parippu',
+  '>pulses;chickpea|കടല|കടലയും|kadala|chana|black chickpea|കറുത്ത കടല|kala chana|വെള്ളക്കടല|chole|chana masala|kadala curry|കടല കറി',
+  '>dal;chana dal|കടലപ്പരിപ്പ്|kadala parippu|kadalaparippu',
+  '>pulses;peas|പട്ടാണി|പട്ടാണിക്കടല|ഉണക്ക പട്ടാണി|ഗ്രീൻ പീസ്|green peas|dry peas|pattani|matar|vattana|വട്ടാണി',
+  '>pulses;soya|സോയ|soya chunks|soy|സോയ ചങ്ക്സ്|meal maker|soyabean|soybean|soya beans',
+  'pulses|പയറുവർഗ്ഗങ്ങൾ|payaruvarggam|lentils|dals',
+  // ---- spices and basics ----
+  'salt|ഉപ്പ്|ഉപ്പു|uppu|uppe|ഇന്തുപ്പ്|induppu|rock salt|crystal salt|tata salt',
+  'sugar|പഞ്ചസാര|panchasara|panjasara|ഷുഗർ|chini|sugr',
+  'jaggery|ശർക്കര|sharkkara|sharkara|sarkkara|ജാഗറി|karupetti|കരുപ്പട്ടി|കരുപ്പെട്ടി|gur|jaggary',
+  'turmeric|മഞ്ഞൾ|manjal|haldi|മഞ്ഞള്',
+  '>turmeric,powder;turmeric powder|മഞ്ഞൾപ്പൊടി|മഞ്ഞൾ പൊടി|manjalpodi|manjal podi|haldi powder',
+  'powder|പൊടി|പൊടീ|പൗഡർ|podi|pudi|പൗഡര്',
+  '>veg,chilli;green chilli|പച്ചമുളക്|പച്ച മുളക്|pachamulaku|pacha mulaku|green chili|green chilly',
+  'chilli|മുളക്|മുളകു|chili|chilly|mulaku|mulak|ഉണക്കമുളക്|unakkamulaku|dry chilli|red chilli|വറ്റൽമുളക്|vattal mulaku|കാന്താരി|kanthari|കാന്താരി മുളക്|bird eye chilli',
+  '>chilli,powder;chilli powder|മുളക് പൊടി|മുളകുപൊടി|മുളക്പൊടി|mulakupodi|mulaku podi|chili powder|chilly powder|red chilli powder',
+  'coriander|മല്ലി|malli|dhania|മല്ലിവിത്ത്|coriander seeds',
+  '>coriander,powder;coriander powder|മല്ലിപ്പൊടി|മല്ലി പൊടി|mallipodi|malli podi|dhania powder',
+  'cumin|ജീരകം|jeerakam|jeeragam|jeera|cumin seeds|ചീരകം',
+  'fennel|പെരുംജീരകം|പെരുഞ്ചീരകം|perumjeerakam|saunf|perunjeerakam',
+  'mustard|കടുക്|kaduku|mustard seeds|rai',
+  'fenugreek|ഉലുവ|uluva|methi',
+  'pepper|കുരുമുളക്|കുരുമുളകു|kurumulaku|black pepper|miris|കുരുമുളകുപൊടി|pepper powder',
+  'cardamom|ഏലക്ക|ഏലയ്ക്ക|ഏലം|elakka|elakkai|elakai|elaichi|elam|elaka|elakkai bulk',
+  'clove|ഗ്രാമ്പൂ|കരയാമ്പൂ|grambu|cloves|karayampoovu',
+  'cinnamon|കറുവപ്പട്ട|കറുവാപ്പട്ട|karuvapatta|pattai|dalchini',
+  'bay leaf|വയനയില|vayanayila|bayleaf|tej patta',
+  'star anise|തക്കോലം|thakkolam|staranise|anise',
+  'asafoetida|കായം|kayam|hing|ഹിംഗ്',
+  'tamarind|പുളി|puli|വാളൻപുളി|valanpuli|imli',
+  'kudampuli|കുടംപുളി|garcinia|gambooge|മീൻപുളി|meenpuli',
+  'nutmeg|ജാതിക്ക|ജാതിപത്രി|jathikka|mace|jathipathri',
+  'sesame|എള്ള്|ellu|til|gingelly|എള്ളെണ്ണ|നല്ലെണ്ണ|nallenna|sesame oil|ellenna',
+  'ginger|ഇഞ്ചി|inji|injee|adrak|dry ginger|chukku|ചുക്ക്|sukku|ഇഞ്ചി ചായ',
+  'masala|മസാല|masaala|garam masala|ഗരം മസാല|ഗരംമസാല|chicken masala|meat masala|biriyani masala|spice|spices|മസാലപ്പൊടി',
+  'sambar|സാമ്പാർ|sambaar|sambhar|sambar powder|sambar podi|സാമ്പാർപൊടി|സാമ്പാർ പൊടി',
+  'rasam|രസം|rasa podi|rasam powder|രസം പൊടി',
+  'pickle|അച്ചാർ|അച്ചാറ്|achar|achaar|pickles|ഉപ്പിലിട്ടത്|uppilittathu|achaaru',
+  'pappadam|പപ്പടം|pappadom|papad|appalam|papadam|pappad|pappadum',
+  'jam|ജാം|jams|jelly|jam spread',
+  'sauce|സോസ്|ketchup|കെച്ചപ്പ്|tomato sauce|ടൊമാറ്റോ സോസ്|chilli sauce|ചില്ലി സോസ്|soya sauce|sauces|ketchap|soss',
+  'mayonnaise|മയോണൈസ്|mayo|മയോ|mayones|mayyonnaise',
+  // ---- oil, dairy, eggs ----
+  'oil|എണ്ണ|ഓയിൽ|enna|oyil|cooking oil|refined oil|റിഫൈൻഡ് ഓയിൽ|എണ്ണയും',
+  '>oil;coconut oil|വെളിച്ചെണ്ണ|velichenna|velichenna oil|kerafed|kera oil|virgin coconut oil|വെളിച്ചെണ്ണ',
+  '>oil;sunflower oil|സൺഫ്ലവർ ഓയിൽ|സൺഫ്ലവർ|sunflower|sunflower oil',
+  '>oil;palm oil|പാമോയിൽ|പാമോലിൻ|palmolein|palm|palmoil|പാം ഓയിൽ',
+  '>oil;vanaspati|വനസ്പതി|dalda|ഡാൽഡ|dalda vanaspati',
+  'ghee|നെയ്യ്|നെയ്യ|nei|neyyu|neyy|ഗീ|rkg|nei ghee|neyyi',
+  'butter|വെണ്ണ|ബട്ടർ|venna|amul butter|ബട്ടര്|amul',
+  'cheese|ചീസ്|cheez|ചീസി|cheesy|processed cheese|cheeze',
+  'paneer|പനീർ|പനീര്|panir|panner|cottage cheese',
+  'milk|പാൽ|പാല്|paal|pal|milma|മിൽമ|milma milk|dairy|പാലും',
+  '>milk;milk powder|പാൽപ്പൊടി|പാൽപൊടി|milk powder|dairy whitener|whitener|paalpodi|milkpowder',
+  'curd|തൈര്|തൈരു|yogurt|yoghurt|thair|thayir|dahi|തൈരും',
+  'buttermilk|മോര്|മോരു|moru|butter milk|sambaram|സംഭാരം|chaas|lassi|ലസ്സി|lassy',
+  '>egg;egg|മുട്ട|മുട്ടയും|eggs|mutta|muttai|കോഴിമുട്ട|kozhimutta|kozhi mutta|kozhimuttai|മുട്ടയുടെ',
+  '>egg,quail;quail egg|കാടമുട്ട|മുട്ട കാട|kada mutta|kadamutta|quail egg|kaada mutta|കാട മുട്ട',
+  // ---- meat and fish ----
+  'meat|ഇറച്ചി|ഇറച്ചീ|irachi|mamsam|മാംസം|non veg|nonveg|നോൺ വെജ്|nonvegetarian|ഇറച്ചിയും',
+  '>meat;chicken|ചിക്കൻ|കോഴി|കോഴിയിറച്ചി|കോഴി ഇറച്ചി|chiken|chikken|chickens|kozhi|koli|kozhiyirachi|broiler|ബ്രോയിലർ|chicken broiler|boneless chicken|boneless|ചിക്കന്|kozhi irachi',
+  '>chicken;country chicken|നാടൻ കോഴി|നാടൻകോഴി|അണ്ണാച്ചി കോഴി|naadan kozhi|nadan kozhi|country chicken|desi chicken|annachi kozhi|lagoon chicken|lagoon',
+  '>meat;beef|ബീഫ്|മാട്ടിറച്ചി|പോത്ത്|പോത്തിറച്ചി|beaf|biff|bef|buffalo|maattirachi|mattirachi|pothu|pothirachi|ബീഫും',
+  '>meat;mutton|മട്ടൻ|ആട്ടിറച്ചി|ആട്|matton|goat|aadu|attirachi|lamb|ആടിന്റെ ഇറച്ചി|mutton curry',
+  '>meat;pork|പന്നി|പന്നിയിറച്ചി|പോർക്ക്|panni|pannirachi',
+  'fish|മീൻ|മത്സ്യം|meen|meenu|matsyam|മീനും|ഫിഷ്|ഫിഷ്|fishes|meen curry',
+  '>fish;sardine|മത്തി|ചാള|mathi|chala|chaala|sardines|mathy',
+  '>fish;mackerel|അയല|ayala|ayila|mackerels|ayalla',
+  '>fish;kingfish|നെയ്മീൻ|അയക്കൂറ|neymeen|ayakoora|ayakura|seer fish|king fish|surmai|seerfish',
+  '>fish;tuna|ചൂര|choora|choorai',
+  '>fish;pomfret|ആവോലി|avoli|pompret|aavoli',
+  '>fish;karimeen|കരിമീൻ|pearl spot|pearlspot|karimeen pollichathu',
+  '>fish;anchovy|നത്തോലി|natholi|netholi|anchovies',
+  '>fish;squid|കണവ|kanava|calamari|cuttlefish|kanava fry',
+  '>fish;prawn|ചെമ്മീൻ|ചെമ്മീന്|ചെമ്മിൻ|chemmeen|prawns|shrimp|konchu|കൊഞ്ച്|chemmin|chemeen',
+  '>fish;crab|ഞണ്ട്|njandu|nandu|ക്രാബ്|crabs|crab claw',
+  '>fish;mussels|കല്ലുമ്മക്കായ|കല്ലുമ്മക്കായ|kallummakkaya|mussel|കക്ക|kakka|clam|clams',
+  'quail|കാട|kada|kaada|kaadha|broasted kada',
+  // ---- dishes (food) ----
+  'biryani|ബിരിയാണി|ബിരിയാനി|ബിര്യാണി|ബിരിയാണീ|biriyani|biriani|biriyaani|briyani|biriyanee|biriyaniy|dum biryani|dum biriyani|ദം ബിരിയാണി|biryaani|beriyani',
+  'mandi|മന്തി|മന്തീ|മന്ധി|മാന്തി|mandhi|manthi|mandy|mandee|kuzhimandi|കുഴിമന്തി|kuzhi mandi|kuzhimanthi|kuzhi manthi|mandi rice|മന്തി റൈസ്|mandiii|ബുഖാരി|bukhari|സബീ|sabee',
+  'alfaham|അൽഫാം|അൽഫഹം|ആൽഫഹം|ആൽ ഫഹം|അൽ ഫഹം|അൽഫഹാം|alfam|al faham|alfaaham|alpham|alfahm|alphaham|alfaam|ആൽഫാം|അൽഫഹാം|alfahamm|ഫഹം',
+  'shawarma|ഷവർമ|ഷവർമ്മ|ഷവാർമ|ശവർമ|ഷാവർമ|shawurma|shavarma|shwarma|sawarma|shaverma|shavurma|shawarmaa|ഷവർമയും|shawarama',
+  'shawaya|ഷവായ|ഷവായി|shavaya|shawayi|shuwaya|shawai|ഷവായയും',
+  'kuboos|കുബ്ബൂസ്|കുബൂസ്|കുബ്ബൂസ|kubboos|kubus|khubz|khuboos|kubbus|kubos',
+  'madhooth|മദ്ഹൂത്ത്|മദ്ഹൂത്|മദ്ഹൂദ്|madhuth|mazhooth|madhoot|madfoon|madhuuth',
+  'tandoori|തന്തൂരി|തന്തൂരി ചിക്കൻ|thandoori|tandoor|tanduri|thanthoori|tandori|tandoori chicken',
+  'barbeque|ബാർബിക്യൂ|ബാർബിക്യു|ബാർബി ക്യൂ|barbecue|bbq|bar b q|ബാർബെക്യൂ|barbique',
+  'grill|ഗ്രിൽ|ഗ്രിൽഡ്|grilled|grill chicken|grilled chicken',
+  'broast|ബ്രോസ്റ്റ്|ബ്രോസ്റ്റഡ്|broasted|brost|bruoast|ബ്രോസ്റ്റ്ഡ്|broste',
+  '>chicken;fried chicken|ഫ്രൈഡ് ചിക്കൻ|friedchicken|kfc|കോഴി പൊരിച്ചത്|kozhi porichathu|പൊരിച്ച കോഴി|chicken fry|ചിക്കൻ ഫ്രൈ|crispy chicken|ക്രിസ്പി ചിക്കൻ|chicken fried',
+  'fry|ഫ്രൈ|fried|varuthathu|varuthath|വറുത്തത്|porichathu|പൊരിച്ചത്|poricha|പൊരിച്ച|varutha|വറുത്ത|frys',
+  'roast|റോസ്റ്റ്|roasted|varattiyathu|വരട്ടിയത്|varattu|varuval|വരുവൽ|ularthiyathu|ഉലർത്തിയത്|ularthu|ghee roast|നെയ്യ് റോസ്റ്റ്|roastu',
+  'pollichathu|പൊള്ളിച്ചത്|പൊളിച്ചത്|polichathu|pollichath|pollichadu|polichath|pollichatu|polichathe|പൊള്ളിച്ച',
+  'kondattam|കൊണ്ടാട്ടം|kondaattam|kondatam|kondattom',
+  'curry|കറി|kari|curries|കറികൾ|kuzhambu|കറിയും|gravy|ഗ്രേവി',
+  'kurma|കുറുമ|കുറുമാ|korma|kuruma|kurma masala',
+  'chilli fry|ചില്ലി ഫ്രൈ|chilli chicken|ചില്ലി ചിക്കൻ|chili chicken|chilly chicken|chicken chilli',
+  'manchurian|മഞ്ചൂരിയൻ|manchuriyan|manchurian dry|gobi manchurian|manchuria',
+  'tikka|ടിക്ക|tikka masala|tika|chicken tikka',
+  'kebab|കബാബ്|kabab|kebap|kabaab',
+  'parotta|പൊറോട്ട|പൊറാട്ട|പറോട്ട|പൊറൊട്ട|പൊറോട്ടാ|പൊറോട്|porotta|paratha|barotta|barota|parota|paroota|porota|പറാട്ട|ബറോട്ട|ബൊറോട്ട|coin parotta|wheat parotta',
+  '>parotta;nool parotta|നൂൽ പൊറോട്ട|noolparotta|nool porotta|nool paratha|നൂൽപൊറോട്ട',
+  'chapati|ചപ്പാത്തി|ചപ്പാതി|ചപ്പാത്തീ|chappathi|chapathi|chapathy|chappati|roti|റോട്ടി|phulka|ഫുൽക്ക|tandoori roti|butter roti|rumali roti|chappathy',
+  'naan|നാൻ|നാന്|nan|butter naan|garlic naan|butter garlic naan',
+  'kulcha|കുൽച്ച|kulchaa|butter kulcha',
+  'dosa|ദോശ|ദോശയും|dosai|dosha|thattu dosa|തട്ട് ദോശ|masala dosa|മസാല ദോശ|plain dosa|dosaa',
+  'idli|ഇഡ്ഡലി|ഇഡലി|ഇഡ്ഢലി|iddli|idly|iddly|idali|idlee',
+  'puttu|പുട്ട്|പുട്ടു|putt|puttoo|puttum|nool puttu',
+  'appam|അപ്പം|അപ്പവും|appem|palappam|പാലപ്പം|vellayappam|വെള്ളയപ്പം|വെള്ളപ്പം|vellappam|appom',
+  'idiyappam|ഇടിയപ്പം|idiappam|idiyapam|നൂലപ്പം|noolappam|string hopper|stringhoppers|idiyappom',
+  'pathiri|പത്തിരി|nice pathiri|നൈസ് പത്തിരി|അരിപ്പത്തിരി|ari pathiri|chattipathiri|ചട്ടിപ്പത്തിരി|pathiry|pathiri chicken',
+  'ada|ഇലയട|elayada|ela ada|അട|elanji|ഇലഞ്ചി|എലഞ്ചി',
+  'meals|ഊണ്|ഊണു|oonu|unu|ഊണ് |meal|thali|താലി|lunch|ലഞ്ച്|ഊൺ',
+  'breakfast|ബ്രേക്ക്ഫാസ്റ്റ്|ബ്രേക്ഫാസ്റ്റ്|പ്രഭാതഭക്ഷണം|രാവിലത്തെ|break fast|morning food',
+  'burger|ബർഗർ|ബർഗ്ഗർ|ബർഗര്|ബർഗെർ|ബെർഗർ|burgur|burgar|berger|hamburger|burgers',
+  'zinger|സിംഗർ|സിങ്ങർ|zingar|zinger burger',
+  'sandwich|സാൻഡ്‌വിച്ച്|സാൻഡ്വിച്ച്|സാൻവിച്ച്|സാന്റ്വിച്ച്|സാൻഡ് വിച്ച്|sandwhich|sandwitch|sandvich|sanwich|sandwiches|സാൻഡ്വിച്|samoon|സമൂൺ',
+  'pizza|പിസ്സ|പിസ|പിസാ|പിസ്സാ|piza|pizzas|pizzaa',
+  'pasta|പാസ്ത|പാസ്താ|spaghetti|സ്പഗെട്ടി|macaroni|മാക്രോണി|penne|പെന്നെ|alfredo|ആൽഫ്രെഡോ|pesto|പെസ്റ്റോ',
+  'noodles|നൂഡിൽസ്|നൂഡിൽ|നൂഡിൽസ|ന്യൂഡിൽസ്|ന്യൂഡിൽ|nudils|nodles|noodle|chowmein|chow mein|ചൗമീൻ|ചൗമിൻ|hakka|yippee|യിപ്പി|maggi|മാഗി|ramen|noodils',
+  'momos|മോമോസ്|മോമോ|momo|momoz|dumpling|dimsum|dim sum|മോമോസ',
+  'fries|ഫ്രൈസ്|ഫ്രൈസ|french fries|ഫ്രഞ്ച് ഫ്രൈസ്|finger chips|ഫിംഗർ ചിപ്സ്|loaded fries|potato smiley|സ്മൈലി|frys',
+  'chips|ചിപ്സ്|ചിപ്പ്സ്|chip|potato chips|പൊട്ടറ്റോ ചിപ്സ്|lays|ലെയ്സ്|kurkure|കുർകുറെ',
+  'banana chips|ഉപ്പേരി|upperi|nendran chips|ബനാന ചിപ്സ്|കായ വറുത്തത്|kaya varuthathu|sharkara upperi|ശർക്കര ഉപ്പേരി|sharkaraupperi',
+  'wrap|റാപ്|റാപ്പ്|wraps|റാപ്സ്|fajita|ഫഹീത|quesadilla|ക്വസഡീയ|rap',
+  'roll|റോൾ|rolls|റോൾസ്|kathi roll|rumali roll|റുമാലി|rumali|frankie|fry roll',
+  'tacos|ടാക്കോസ്|taco|tako|takos',
+  'samosa|സമൂസ|സമോസ|samoosa|sambosa|samosha|samosas',
+  'cutlet|കട്ലറ്റ്|കട്ട്ലറ്റ്|കട്ലെറ്റ്|katlet|cutlets|cutlett',
+  'puffs|പഫ്സ്|പഫ്|puff|puf|puffs chicken|puffs egg|puffs veg',
+  'unnakaya|ഉന്നക്കായ|ഉണ്ണക്കായ|unnakka|unnakkaya|unakkaya',
+  'soup|സൂപ്പ്|സൂപ്പു|soups|clear soup|hot n sour|manchow|soop',
+  'salad|സാലഡ്|സലാഡ്|salads|salaad|green salad|italian salad|ഇറ്റാലിയൻ സാലഡ്|sald',
+  'sweet|മധുരം|madhuram|മിഠായി|മിഠായികൾ|mittayi|mithai|candy|toffee|ടോഫി|sweets|ഹൽവ|halwa|halva',
+  'payasam|പായസം|payasa|paayasam|payasham|kheer|ഖീർ|ക്ഷീർ|payasamm|cashew kheer',
+  // ---- drinks and desserts ----
+  'juice|ജ്യൂസ്|ജ്യൂസ|ജൂസ്|jooce|juce|joos|juices|ജ്യൂസും|fresh juice|cocktail juice',
+  'shake|ഷേക്ക്|ഷെയ്ക്ക്|ഷേക്|shakes|sheik|shaik|milkshake|മിൽക്ക് ഷേക്ക്|milk shake|ഷേക്കും|cup shake',
+  'milk juice|മിൽക്ക് ജ്യൂസ്|milkjuice|milk juices',
+  'falooda|ഫലൂദ|ഫാലൂദ|ഫലൂദാ|faluda|phalooda|falouda|palooda|ഫാലൂദാ|faludaa',
+  'mojito|മോജിറ്റോ|മോജിതോ|മൊജിറ്റോ|mojitho|mojeeto|mohito|mojita|mojitto|മോജിറ്റൊ',
+  'soda|സോഡ|സോഡാ|sodaa|soda sarbath|സോഡ സർബത്ത്|lime soda|നാരങ്ങ സോഡ|narangasoda',
+  'sarbath|സർബത്ത്|സർബത്|ശർബത്ത്|sarbat|sharbat|sherbet|sarbath juice|serbath',
+  'cold drink|കോള|cola|cooldrink|cool drink|കൂൾ ഡ്രിങ്ക്|കോൾഡ് ഡ്രിങ്ക്|കൂൾഡ്രിങ്ക്|soft drink|softdrink|ഡ്രിങ്ക്സ്|drinks|pepsi|പെപ്സി|7up|7 up|seven up|സെവൻ അപ്പ്|mountain dew|dew|മൗണ്ടൻ ഡ്യൂ|ഡ്യൂ|coke|coca cola|കോക്ക്|കൊക്കക്കോള|fanta|ഫാന്റ|sprite|സ്പ്രൈറ്റ്|thums up|ത‌ംസ് അപ്|limca|appy fizz|appy|fizz|ആപ്പി ഫിസ്|maaza|mirinda|frooti|slice|cooldrinks',
+  'tea|ചായ|ചായയും|chaya|chai|ടീ|chay|കട്ടൻ|കട്ടൻചായ|kattan|kattanchaya|കട്ടൻ ചായ|black tea|ബ്ലാക്ക് ടീ|cutting|കട്ടിംഗ്|cutting tea|sulaimani|സുലൈമാനി|ഗ്രീൻ ടീ|green tea|lemon tea|ലെമൺ ടീ|ice tea|iced tea|ഐസ് ടീ|masala tea|masala chai|മസാല ചായ|ginger tea|ഇഞ്ചിച്ചായ|mint tea|tea bag|ടീ ബാഗ്|special chai|chaaya|chaiya',
+  '>tea,powder;tea powder|ചായപ്പൊടി|chaya podi|chayapodi|tea dust|tea leaf|tea leaves|ചായപൊടി|teapowder',
+  'coffee|കാപ്പി|കോഫി|kofi|kaapi|kappi|cappuccino|capuccino|കാപ്പുച്ചിനോ|nescafe|നെസ്കഫെ|നെസ്കഫേ|bru|ബ്രൂ|filter coffee|ഫിൽറ്റർ കോഫി|black coffee|cold coffee|കോൾഡ് കോഫി|rich coffee|കാപ്പിപ്പൊടി|kaapipodi|coffe|cofee',
+  '>health drink;horlicks|ഹോർലിക്സ്|ഹോർലിക്‌സ്|hourlicks|horlics',
+  '>health drink;boost|ബൂസ്റ്റ്|ബൂസ്റ്റ് ജാർ|boost jar|boost shake',
+  'health drink|ഹെൽത്ത് ഡ്രിങ്ക്|malt|മാൾട്ട്|complan|bournvita|ബോൺവിറ്റ|health drinks',
+  'ice cream|ഐസ്ക്രീം|ഐസ് ക്രീം|icecream|ice-cream|aiskrim|ayskreem|scoop|സ്കൂപ്പ്|cone|ഐസ്ക്രീമും|icecreams',
+  '>ice cream;kulfi|കുൽഫി|kulfy|kulfee',
+  'chocolate|ചോക്ലേറ്റ്|ചോക്കലേറ്റ്|ചോക്ലറ്റ്|ചോക്ലേറ്റു|choco|chocolates|chocolatte|chocklet|ചോക്കോ|ചോക്കൊ|choclate|chocklate|chocolet',
+  'cake|കേക്ക്|കേക്|cakes|kekku|plum cake|പ്ലം കേക്ക്|black forest|ബ്ലാക്ക് ഫോറസ്റ്റ്|red velvet|truffle|ട്രഫിൾ|pastry|പേസ്ട്രി|cupcake|brownie|ബ്രൗണി|vancho|വാൻചോ',
+  'biscuit|ബിസ്കറ്റ്|ബിസ്ക്കറ്റ്|ബിസ്‌ക്കറ്റ്|biscuits|biskut|bisket|cookies|cookie|കുക്കീസ്|parle g|parle-g|പാർലെ|marie|മരിയ|good day|ഗുഡ് ഡേ|hide and seek|bourbon|ബോർബൺ|oreo|ഓറിയോ',
+  'wafer|വേഫർ|വാഫർ|wafers|വാഫിക്സ്|waffix',
+  'chocolate bar|ചോക്കോ ബാർ|kitkat|കിറ്റ്കാറ്റ്|snickers|സ്നിക്കേഴ്സ്|kinder joy|കിൻഡർ|kinder|dairy milk|ഡയറി മിൽക്ക്|galaxy|ഗാലക്സി|bounty|ബൗണ്ടി|munch|മഞ്ച്|perk|പെർക്ക്',
+  'water|വെള്ളം|drinking water|കുടിവെള്ളം|kudivellam|bisleri|ബിസ്ലേരി|mineral water|മിനറൽ വാട്ടർ|water bottle|kinley|aquafina',
+  'tender coconut|കരിക്ക്|ഇളനീർ|ഇളനീര്|elaneer|ilaneer|karikku|tender|ടെൻഡർ|ടെണ്ടർ|ടെന്റർ|young coconut|coconut water|karikk',
+  '>veg;coconut|തേങ്ങ|തേങ്ങാ|നാളികേരം|നാളികേര|coconuts|thenga|thengaa|nalikeram|nalikera|തേങ്ങാപ്പാൽ|coconut milk|thengapal',
+  'copra|കൊപ്ര|koppara',
+  'honey|തേൻ|then|thaen|honey bee|bee honey|തേനും',
+  'rose milk|റോസ് മിൽക്ക്|rosemilk|rose',
+  'badam milk|ബദാം മിൽക്ക്|badammilk',
+  'avil milk|അവിൽ മിൽക്ക്|avilmilk|അവിൽമിൽക്ക്',
+  'nannari|നന്നാരി|nannari sarbath|നന്നാരി സർബത്ത്',
+  // ---- household ----
+  'soap|സോപ്പ്|sope|bath soap|ബാത്ത് സോപ്പ്|handwash|ഹാൻഡ് വാഷ്|hand wash|sopp',
+  'detergent|ഡിറ്റർജന്റ്|surf|സർഫ്|surf excel|rin|ariel|washing powder|അലക്ക് പൊടി|vim|വിം|dishwash|ഡിഷ് വാഷ്|dish wash|vim bar|അലക്ക് സോപ്പ്|wheel',
+  'fabric conditioner|ഫാബ്രിക് കണ്ടീഷണർ|comfort|കംഫർട്ട്|softener|fabric softener',
+  'shampoo|ഷാംപൂ|ഷാമ്പൂ|shampu|conditioner|hair oil|ഹെയർ ഓയിൽ',
+  'toothpaste|ടൂത്ത് പേസ്റ്റ്|colgate|കോൾഗേറ്റ്|paste|പേസ്റ്റ്|toothbrush|ടൂത്ത് ബ്രഷ്|brush|ബ്രഷ്|pepsodent',
+  'diaper|ഡയപ്പർ|diapers|pampers|പാമ്പേഴ്സ്|nappy|nappies|ഡൈപ്പർ|baby diaper',
+  'sanitary pad|സാനിറ്ററി പാഡ്|pad|pads|പാഡ്|പാഡ്സ്|sanitary|സാനിറ്ററി|whisper|വിസ്പർ|napkin|നാപ്കിൻ|stayfree|സ്റ്റേഫ്രീ',
+  'bulb|ബൾബ്|led|എൽഇഡി|light|emergency|ലൈറ്റ്|lamp|ബൾബും|emergency light|led bulb',
+  'candle|മെഴുകുതിരി|mezhukuthiri|candles|mezhugu',
+  'matchbox|തീപ്പെട്ടി|theeppetti|match box|matches|theepetti|തീപ്പെട്ടിക്കോൽ',
+  'agarbatti|ചന്ദനത്തിരി|ചന്ദനതിരി|chandanathiri|incense|incense stick|agarbathi|അഗർബത്തി|dhoop|സാമ്പ്രാണി|sambrani',
+  'tissue|ടിഷ്യു|tissue paper|toilet paper|ടോയ്ലറ്റ് പേപ്പർ|napkins|tissues',
+  'sticker|സ്റ്റിക്കർ|stickers|സ്റ്റിക്കറുകൾ',
+  'battery|ബാറ്ററി|cell|സെൽ|batteries',
+  'garbage bag|ഗാർബേജ് ബാഗ്|carry bag|ക്യാരി ബാഗ്|plastic bag|cover|കവർ|bags|കവറുകൾ',
+  'foil|ഫോയിൽ|aluminium foil|aluminum foil|cling wrap'
+  ];
+  var ML = /[\u0d00-\u0d7f]/;
+  function fold(s) {
+    s = String(s || '').toLowerCase()
+      .replace(/ന്\u200d/g, 'ൻ').replace(/ര്\u200d/g, 'ർ').replace(/ല്\u200d/g, 'ൽ').replace(/ള്\u200d/g, 'ൾ').replace(/ണ്\u200d/g, 'ൺ')
+      .replace(/[\u200c\u200d]/g, '')
+      .replace(/ൻ/g, 'ന്').replace(/ൽ/g, 'ല്').replace(/ൾ/g, 'ള്').replace(/ൺ/g, 'ണ്').replace(/ർ/g, 'റ്').replace(/ൿ/g, 'ക്')
+      .replace(/ീ/g, 'ി').replace(/ൂ/g, 'ു').replace(/േ/g, 'െ').replace(/ോ/g, 'ൊ').replace(/ഈ/g, 'ഇ').replace(/ഊ/g, 'ഉ').replace(/ഏ/g, 'എ').replace(/ഓ/g, 'ഒ')
+      .replace(/ph/g, 'f').replace(/sh/g, 's').replace(/zh/g, 'z').replace(/([kgtdbpc])h/g, '$1').replace(/ck/g, 'k').replace(/[cq]/g, 'k').replace(/w/g, 'v')
+      .replace(/oo/g, 'u').replace(/ee/g, 'i').replace(/aa/g, 'a').replace(/iy/g, 'i')
+      .replace(/[^a-z0-9\u0d00-\u0d7f]+/g, ' ').replace(/([a-z])\1+/g, '$1');
+    return s.trim();
+  }
+  function tok(s) {
+    return fold(s).split(' ').map(function (w) { return ML.test(w) ? w.replace(/[്ു]+$/, '') : w; }).filter(function (w) { return w; });
+  }
+  // ---- build the index: word -> ideas ----
+  var IDX = {}, NSP = {}, EXP = [], TERMS = [], CANON = {}, parents = [];
+  NSG.forEach(function (line, gi) {
+    var pr = '';
+    if (line.charAt(0) === '>') { var p = line.indexOf(';'); pr = line.slice(1, p); line = line.slice(p + 1); }
+    var terms = line.split('|');
+    CANON[fold(terms[0])] = gi; parents[gi] = pr ? pr.split(',') : [];
+    terms.forEach(function (t) {
+      var tk = tok(t); if (!tk.length) return;
+      var key = tk.join(' ');
+      (IDX[key] = IDX[key] || []).push(gi);
+      if (tk.length > 1) { var j = tk.join(''); (NSP[j] = NSP[j] || []).push(gi); }
+      TERMS.push([key, gi]);
+    });
+  });
+  NSG.forEach(function (_, gi) {
+    var out = [gi], todo = parents[gi].slice(), guard = 0;
+    while (todo.length && guard++ < 20) { var c = CANON[fold(todo.shift())]; if (c != null && out.indexOf(c) < 0) { out.push(c); todo = todo.concat(parents[c]); } }
+    EXP[gi] = out;
+  });
+  var MAXSPAN = 3;
+  var MLEND = /^(യുണടൊ|യുടെ|യൊട|യിൽ|യില|യുളള|യും|ുടെ|ൊണട|ൊടൊപപ|കള|ായി|ായ|യു|യി|യ|ക്ക|കക|ില|ിന|ൊട|ും|ുമ|ണടൊ|ുളള|ാണ|ം|ാ|ു|ി|െ|ൊ|ത|ള|ന|ണട)+$/;
+  function lookup(tokens, i) {   // longest thing that starts at tokens[i] -> {g:[own ideas], n:words used}
+    for (var n = Math.min(MAXSPAN, tokens.length - i); n >= 2; n--) {
+      var key = tokens.slice(i, i + n).join(' ');
+      if (IDX[key]) return { g: IDX[key], n: n };
+    }
+    var w = tokens[i];
+    if (IDX[w]) return { g: IDX[w], n: 1 };
+    if (NSP[w]) return { g: NSP[w], n: 1 };
+    // a longer word that is a known word + an ending (ഉള്ളിയും, ഉള്ളിയുണ്ടോ, chickens) - only real endings, so കോളിഫ്ലവർ is never "കോള"
+    var isml = ML.test(w), min = isml ? 2 : 4;
+    for (var k = w.length - 1; k >= min; k--) {
+      var h = IDX[w.slice(0, k)]; if (!h) continue;
+      var rem = w.slice(k);
+      if (isml ? MLEND.test(rem.replace(/്/g, '')) : /^(s|es|y|ed|er|ers|ies|ing)$/.test(rem)) return { g: h, n: 1 };
+    }
+    return null;
+  }
+  // ---- Malayalam word -> roman letters, compared by consonant skeleton (words spelled in Malayalam, menu in English) ----
+  var MC = {'ക':'k','ഖ':'k','ഗ':'g','ഘ':'g','ങ':'ng','ച':'ch','ഛ':'ch','ജ':'j','ഝ':'j','ഞ':'nj','ട':'t','ഠ':'t','ഡ':'d','ഢ':'d','ണ':'n','ത':'t','ഥ':'t','ദ':'d','ധ':'d','ന':'n','പ':'p','ഫ':'f','ബ':'b','ഭ':'b','മ':'m','യ':'y','ര':'r','റ':'r','ല':'l','ള':'l','ഴ':'zh','വ':'v','ശ':'sh','ഷ':'sh','സ':'s','ഹ':'h'};
+  var MV = {'അ':'a','ആ':'a','ഇ':'i','ഉ':'u','എ':'e','ഒ':'o','ഐ':'ai','ഔ':'au','ഋ':'ru'};
+  var MS = {'ാ':'a','ി':'i','ു':'u','െ':'e','ൊ':'o','ൈ':'ai','ൗ':'au','ൃ':'ru'};
+  function skel(w) {   // folded Malayalam or latin word -> consonants only
+    var o = '', i, c, n;
+    if (ML.test(w)) {
+      for (i = 0; i < w.length; i++) {
+        c = w[i];
+        if (MC[c]) { o += MC[c]; } else if (c === 'ം') { o += 'm'; } else if (/[a-z]/.test(c)) { o += c; }
+      }
+    } else o = w;
+    o = fold(o).replace(/[aeiou ]/g, '');
+    return o;
+  }
+  // ---- per item: which ideas does it contain (cached) ----
+  var CACHE = (typeof WeakMap === 'function') ? new WeakMap() : null;
+  function info(it) {
+    var key = (it.name || '') + '|' + (it.desc || '');
+    var c = CACHE && CACHE.get(it); if (c && c.k === key) return c;
+    var text = String(it.name || '') + ' ' + String(it.desc || '').slice(0, 160);
+    var t = tok(text), g = {}, i = 0, f;
+    while (i < t.length) {
+      f = lookup(t, i);
+      if (f) { f.g.forEach(function (x) { EXP[x].forEach(function (y) { g[y] = 1; }); }); i += f.n; } else i++;
+    }
+    var latin = t.filter(function (w) { return !ML.test(w); });
+    var r = { k: key, g: g, t: t, ft: ' ' + t.join(' ') + ' ', sk: latin.map(skel).filter(function (s) { return s.length >= 3; }), lt: latin };
+    if (CACHE) CACHE.set(it, r);
+    return r;
+  }
+  function lev1(a, b) {   // true when a and b differ by at most one letter
+    if (a === b) return true;
+    var la = a.length, lb = b.length; if (Math.abs(la - lb) > 1) return false;
+    var i = 0; while (i < la && i < lb && a[i] === b[i]) i++;
+    if (la === lb) return a.slice(i + 1) === b.slice(i + 1) || (a[i] === b[i + 1] && a[i + 1] === b[i] && a.slice(i + 2) === b.slice(i + 2));
+    return la > lb ? a.slice(i + 1) === b.slice(i) : b.slice(i + 1) === a.slice(i);
+  }
+  var STOP = /^(ഉണ്ടോ|ഉണ്ട|ഇല്ലേ|വേണോ|വേണം|വേണ്ട|കിട്ടുമോ|കിട്ടും|തരാമോ|തരുമോ|എനിക്ക|ഓർഡർ|ആഡ്|കടയിൽ|ഇവിടെ|add|the|have|any|please|want|need|order|is|there|me|show|get|ഉള്ളത|ഒരു)$/;
+  var PQ = { q: null, v: null };
+  function parseQ(q) {
+    if (PQ.q === q) return PQ.v;
+    var t = tok(q).filter(function (w) { return !STOP.test(fold(w)); });
+    if (!t.length) t = tok(q);
+    var units = [], i = 0, f;
+    while (i < t.length) {
+      f = lookup(t, i);
+      if (f) { units.push({ g: f.g, w: t.slice(i, i + f.n).join(' ') }); i += f.n; continue; }
+      var w = t[i], g = null;
+      if (w.length >= 3) {   // typing in progress: "chick" -> chicken, "ചിക്ക" -> ചിക്കൻ
+        var seen = {}; g = [];
+        TERMS.forEach(function (e) { if (e[0].indexOf(w) === 0 && !seen[e[1]]) { seen[e[1]] = 1; g.push(e[1]); } });
+        if (!g.length) g = null;
+      }
+      units.push({ g: g, w: w }); i++;
+    }
+    PQ.q = q; PQ.v = units; return units;
+  }
+  function rawHit(inf, w, known) {
+    var i;
+    if (ML.test(w)) {
+      for (i = 0; i < inf.t.length; i++) if (ML.test(inf.t[i]) && (inf.t[i] === w || (!known && w.length >= 3 && inf.t[i].indexOf(w) === 0))) return true;
+      // Malayalam spelling of an English menu word (പാസ്ത -> pasta, സമൂസ -> samosa)
+      var sk = known ? '' : skel(w); if (sk.length >= 3) { for (var j = 0; j < inf.sk.length; j++) if (inf.sk[j] === sk && inf.sk[j].charAt(0) === sk.charAt(0)) return true; }
+      return false;
+    }
+    if (known || w.length < 3) return inf.ft.indexOf(' ' + w) >= 0;   // a word we know: must start a word ("tea" is not "steamed")
+    if (inf.ft.indexOf(w) >= 0) return true;                           // unknown word: anywhere ("berry" finds strawberry)
+    if (w.length >= 5 && /^[a-z]+$/.test(w)) for (var k = 0; k < inf.lt.length; k++) if (inf.lt[k].length >= 4 && inf.lt[k].charAt(0) === w.charAt(0) && lev1(w, inf.lt[k])) return true;   // one typo
+    return false;
+  }
+  return function (it, q) {
+    q = String(q || '').trim();
+    if (!q) return true;
+    var inf = info(it), units = parseQ(q);
+    if (!units.length) { var lq = q.toLowerCase(); return String(it.name || '').toLowerCase().indexOf(lq) >= 0 || String(it.desc || '').toLowerCase().indexOf(lq) >= 0; }   // only symbols / digits typed: plain match
+    for (var u = 0; u < units.length; u++) {
+      var un = units[u], ok = false;
+      if (un.g) for (var x = 0; x < un.g.length; x++) if (inf.g[un.g[x]]) { ok = true; break; }
+      if (!ok) ok = rawHit(inf, un.w, !!un.g);
+      if (!ok) return false;
+    }
+    return true;
+  };
+})();
+
 function neshQMatch(text, q) { if (!q) return true; const t = String(text || '').toLowerCase(); return q.split(' ').every(w => t.includes(w)); }   // every typed word must appear (any order)
 function renderRestaurantList() {
   try { if (window.__neshSrchSync) window.__neshSrchSync(); } catch (e) {}
@@ -17629,7 +18062,7 @@ function renderProductResults(q, categoryFiltered) {
   deliverable.forEach(r => {
     if (!Array.isArray(r.items)) return;
     r.items.forEach(it => {
-      if (!q || neshQMatch(it.name, q)) { products.push({ item: it, shop: r }); seenProd.add(r.id + '|' + it.id); }
+      if (!q || neshItemMatch(it, q)) { products.push({ item: it, shop: r }); seenProd.add(r.id + '|' + it.id); }
     });
   });
   // NESH Mart: searching a shop's name or category (e.g. "sports") also lists that shop's items below the shops.
@@ -18406,10 +18839,7 @@ function renderMenu() {
   const activeCat = neshActiveCategory(r);
   const baseItems = activeCat ? r.items.filter(it => activeCat.has(it)) : r.items;
   const itemsQ = query
-    ? baseItems.filter(it =>
-        (it.name || '').toLowerCase().includes(query) ||
-        (it.desc || '').toLowerCase().includes(query)
-      )
+    ? baseItems.filter(it => neshItemMatch(it, query))   // name + Malayalam line + same-meaning words (see neshItemMatch)
     : baseItems;
   const mpOn = neshMPActive();
   const itemsRaw = mpOn ? itemsQ.filter(it => { const p = neshItemPrice(it); return p >= neshMP.min && p <= neshMP.max; }) : itemsQ;
@@ -31102,6 +31532,13 @@ body:has(#order-summary-overlay.show) #nv-fab,body:has(#order-summary-overlay.ac
 #nv-sheet:has(#nv-mic.rec) #nv-pill::before{animation:nvwave 1.1s ease-in-out infinite alternate}
 @keyframes nvwave{from{transform:translateX(-14%) scaleY(.8);opacity:.65}to{transform:translateX(14%) scaleY(1.25);opacity:1}}
 </style>
+<style id="nv-card-style">
+/* NESH assistant = a floating card above the bottom edge, NOT a full-screen dim layer: the app behind stays visible and usable.
+   It opens only when the NESH side button is tapped, and the side button hides while the card is open. */
+#nv-ov{background:none !important;backdrop-filter:none !important;-webkit-backdrop-filter:none !important;pointer-events:none;padding:0 10px calc(env(safe-area-inset-bottom,0px) + 12px);box-sizing:border-box}
+#nv-sheet{pointer-events:auto;width:100%;max-width:460px;box-sizing:border-box;padding:14px 14px 14px;border-radius:26px;background:linear-gradient(160deg,rgba(40,31,5,.97),rgba(17,13,2,.97));border:1px solid rgba(255,216,77,.30);box-shadow:0 16px 44px rgba(0,0,0,.5),0 0 28px rgba(242,183,5,.18);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);max-height:74vh;overflow-y:auto;overscroll-behavior:contain}
+body:has(#nv-ov.on) #nv-fab{display:none !important}
+</style>
 <button id="nv-fab" type="button" aria-label="NESH AI"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="#2B2410" stroke-width="2.2" stroke-linecap="round"><path d="M3.5 10v4M7.5 7v10M11.5 4.5v15M15.5 8v8"/><path d="M19.5 2.5q.5 3 3 3.5-2.5.5-3 3.5-.5-3-3-3.5 2.5-.5 3-3.5z" fill="#2B2410" stroke="none"/><path d="M19.5 14v4M17.5 16h4" stroke-width="1.5"/></svg></button>
 <div id="nv-ov"><div id="nv-sheet">
 <div id="nv-head"><b>NESH സഹായി</b><button id="nv-x" type="button" aria-label="Close">×</button></div>
@@ -31432,9 +31869,8 @@ body:has(#order-summary-overlay.show) #nv-fab,body:has(#order-summary-overlay.ac
       return g;
     }
     var NKC = (typeof WeakMap === 'function') ? new WeakMap() : null;
-    function itemWords(it) {
-      var c = NKC && NKC.get(it); if (c && c.n === it.name) return c.w;
-      var w = clean(it.name).split(' ').filter(function (x) { return x.length > 1 && !/^[0-9]+$/.test(x); }).map(function (x) {
+    function segWords(text) {
+      var w = clean(text).split(' ').filter(function (x) { return x.length > 1 && !/^[0-9]+$/.test(x); }).map(function (x) {
         var ml = /[\u0d00-\u0d7f]/.test(x); return { raw: x, k: ml ? rnorm(mlRoman(x)) : rnorm(x), s: ml ? null : snorm(x) };
       }).filter(function (x) { return x.k.length >= 2; });
       var base = w.slice();   // "al faham" also matches as one word "alfam" (split / joined spellings)
@@ -31442,7 +31878,15 @@ body:has(#order-summary-overlay.show) #nv-fab,body:has(#order-summary-overlay.ac
         var jn = base[bi].raw + base[bi + 1].raw, mlj = /[\u0d00-\u0d7f]/.test(jn);
         w.push({ raw: base[bi].raw + ' ' + base[bi + 1].raw, k: mlj ? rnorm(mlRoman(jn)) : rnorm(jn), s: mlj ? null : snorm(jn) });
       }
-      if (NKC) NKC.set(it, { n: it.name, w: w });
+      return w;
+    }
+    // Words of an item = its menu name + its Malayalam name (the shop's description line), so spoken Malayalam matches directly.
+    function itemWords(it) {
+      var key = it.name + '|' + (it.desc || '');
+      var c = NKC && NKC.get(it); if (c && c.n === key) return c.w;
+      var w = segWords(it.name), d = String(it.desc || '').slice(0, 80);
+      if (d && /[\u0d00-\u0d7f]/.test(d)) w = w.concat(segWords(d));
+      if (NKC) NKC.set(it, { n: key, w: w });
       return w;
     }
     function kmShop(r) { var k = null; try { k = neshShopKm(r); } catch (e) {} return (k == null || isNaN(k)) ? 1e9 : k; }
@@ -31793,7 +32237,7 @@ body:has(#order-summary-overlay.show) #nv-fab,body:has(#order-summary-overlay.ac
       // say back the customer's own word(s), in Malayalam
       var said = contentTokens(t).filter(function (w) { return /[\u0d00-\u0d7f]/.test(w); }).slice(0, 2).join(' ');
       if (said.length > 30) said = '';
-      speakReply(!found.exact ? 'അതേ ഐറ്റം ഇല്ല, സമാനമായവ ഇതാ.' : add ? 'ഏത് കടയിൽ നിന്ന് വേണം?' : (said ? said + ' ഉണ്ട്. ' : 'ഉണ്ട്. ') + 'താഴെ നിന്ന് തിരഞ്ഞെടുക്കൂ.');
+      speakReply(!found.exact ? 'ഇതാ, നിങ്ങൾക്ക് ഇഷ്ടപ്പെടാവുന്ന കിടിലൻ ഐറ്റംസ്. താഴെ നിന്ന് തിരഞ്ഞെടുക്കൂ.' : add ? 'ഏത് കടയിൽ നിന്ന് വേണം?' : (said ? said + ' ഉണ്ട്. ' : 'ഉണ്ട്. ') + 'താഴെ നിന്ന് തിരഞ്ഞെടുക്കൂ.');
       showList(found.list, add);
       // voice search only lists results in this sheet: it never opens the food card or types into the app's search bar
     }
@@ -31922,6 +32366,103 @@ body:has(#order-summary-overlay.show) #nv-fab,body:has(#order-summary-overlay.ac
 
     var hist = [], histAt = 0;
     function remember(u, a) { hist.push({ role: 'user', content: u }, { role: 'assistant', content: a }); hist = hist.slice(-8); histAt = Date.now(); }
+    // ---- Several items in one sentence ("1 കിലോ തക്കാളി, 3 കിലോ ഉള്ളി, 3 മുട്ട"): every item goes into ONE shop's cart with its quantity. ----
+    // The AI (worker) splits the sentence into items [{name, alts, qty, unit}]; each is matched against the REAL menu,
+    // the shop that has the most of them (nearest on a tie) is used, and everything is put in its cart without leaving this sheet.
+    var LISTY = /[0-9\u0D66-\u0D6F]|കിലോ|ഗ്രാം|ഗ്രാമ്|ലിറ്റർ|ഡസൻ|രണ്ട്|മൂന്ന്|നാല്|അഞ്ച്|\b(kg|kilo|kilos|gram|grams|litre|liter|dozen|and)\b|,/i;
+    function multiWanted(j) {
+      var a = j && j.items;
+      if (!j || j.action !== 'add' || !a || !a.length) return false;
+      return a.length > 1 || a[0].unit === 'kg' || a[0].unit === 'g' || a[0].qty > 1;
+    }
+    function qtyLabel(it, e, grams, count) {
+      if (isWeightUnit(it.unit) && grams) return grams >= 1000 ? (Math.round(grams / 10) / 100) + ' kg' : grams + ' g';
+      return '\u00D7 ' + count;
+    }
+    function openShopCart(r, itemId) {
+      close();
+      var go = function () {
+        state.category = r.businessType || 'hotel';
+        openRestaurant(r.id, { pinItemId: itemId });
+        setTimeout(function () { try { var cb = document.getElementById('cart-btn'); if (cb) cb.click(); } catch (e) {} }, 150);   // same as tapping the cart bar of that shop
+      };
+      if (typeof requireLocationThen === 'function') requireLocationThen(go); else go();
+    }
+    function multiAdd(j) {
+      var sh = null, sc = null;
+      try { sh = j.shop ? findShops(clean(j.shop)) : null; sc = sh && sh.length === 1 ? sh[0].r : null; } catch (e) {}
+      var plain = function (x) { return !(hasSizes(x.it) && !isWeightUnit(x.it.unit)); };   // portion items need the customer to choose the portion
+      var rows = (j.items || []).slice(0, 15).map(function (e) {
+        var f = null;
+        try { scopeShop = sc; f = termsSearch([e.name].concat(e.alts || []), allItems()); } catch (x) {} finally { scopeShop = null; }
+        var c = (f && f.exact) ? f.list.slice(0, f.nExact || f.list.length).filter(function (x) { return !x.closed; }) : [];
+        return { e: e, cands: c };
+      });
+      var tally = {}, byId = {};
+      rows.forEach(function (o) {
+        var seen = {};
+        o.cands.filter(plain).forEach(function (x) { if (seen[x.r.id]) return; seen[x.r.id] = 1; tally[x.r.id] = (tally[x.r.id] || 0) + 1; byId[x.r.id] = x.r; });
+      });
+      var ids = Object.keys(tally);
+      if (!ids.length) {
+        var anyPortion = rows.some(function (o) { return o.cands.length; });
+        if (anyPortion) { var pl = []; rows.forEach(function (o) { if (o.cands[0]) pl.push(o.cands[0]); }); speakReply('ഈ ഐറ്റംസിന് പോർഷൻ തിരഞ്ഞെടുക്കണം. താഴെ നിന്ന് തിരഞ്ഞെടുക്കൂ.'); showList(pl, true); return; }
+        speakReply('ക്ഷമിക്കണം, ഇവ ഇപ്പോൾ കാണുന്നില്ല.'); return;
+      }
+      var kmOf = function (r) { var k = null; try { k = neshShopKm(r); } catch (e) {} return k == null ? 1e9 : k; };
+      ids.sort(function (a, b) { return (tally[b] - tally[a]) || (kmOf(byId[a]) - kmOf(byId[b])); });
+      var shop = byId[ids[0]];
+      var added = [], missing = [], elsewhere = [], portion = [];
+      rows.forEach(function (o) {
+        var inShop = o.cands.filter(function (x) { return x.r.id === shop.id; });
+        var ok = inShop.filter(plain)[0];
+        if (ok) { added.push({ e: o.e, x: ok }); return; }
+        if (inShop.length) { portion.push(inShop[0]); return; }
+        if (o.cands.length) { elsewhere.push({ e: o.e, x: o.cands[0] }); return; }
+        missing.push(o.e);
+      });
+      var go = function () {
+        if (!state.selectedRestaurant || state.selectedRestaurant.id !== shop.id) {
+          state.selectedRestaurant = shop; state.cart = {}; state.cartGrams = {}; state.cartSizes = {};
+          try { neshRestoreSavedCart(shop.id); } catch (e) {}
+          try { state.pravasi = isPravasiShop(shop); } catch (e) {}
+          state.discountReveal = null;
+        }
+        if (!state.cartGrams) state.cartGrams = {};
+        var lines = [];
+        added.forEach(function (a) {
+          var it = a.x.it, q = Number(a.e.qty) > 0 ? Number(a.e.qty) : 1, u = a.e.unit, g = 0, cnt = 0;
+          if (isWeightUnit(it.unit) && (u === 'kg' || u === 'g')) {   // "3 kg onion": 3000 g in one line (adds to what the cart already has)
+            var have = (Number(state.cart[it.id]) || 0) * (Number(state.cartGrams[it.id]) || 0);
+            g = setSelectedGrams(it.id, have + Math.round(u === 'kg' ? q * 1000 : q)); cnt = state.cart[it.id] = 1;
+          } else {   // counted items (eggs, pieces) or a weight item with no unit said: that many default packs
+            if (isWeightUnit(it.unit)) { g = getSelectedGrams(it); setSelectedGrams(it.id, g); }
+            cnt = state.cart[it.id] = (Number(state.cart[it.id]) || 0) + Math.max(1, Math.round(q));
+          }
+          lines.push('\u2713 ' + it.name + ' \u00B7 ' + qtyLabel(it, a.e, g, cnt));
+        });
+        try { neshHaptic(); } catch (e) {}
+        try { persistCart(); } catch (e) {}
+        try { updateCartBar(); } catch (e) {}
+        var msg = 'ശരി, ' + added.length + ' ഐറ്റംസ് ' + shop.name + '-ലെ കാർട്ടിൽ ചേർത്തു.';
+        if (missing.length) msg += ' ' + missing.length + ' ഐറ്റം കാണുന്നില്ല.';
+        if (elsewhere.length) msg += ' ' + elsewhere.length + ' ഐറ്റം ഈ കടയിൽ ഇല്ല.';
+        if (portion.length) msg += ' ' + portion.length + ' ഐറ്റത്തിന് പോർഷൻ തിരഞ്ഞെടുക്കണം.';
+        speakReply(msg);
+        var b = listBox(); b.textContent = '';
+        var row = function (t, bold) { var d = document.createElement('div'); d.style.cssText = 'padding:5px 2px;font-weight:' + (bold ? 700 : 500) + ';opacity:' + (bold ? 1 : .8); d.textContent = t; b.appendChild(d); };
+        lines.forEach(function (t) { row(t, true); });
+        missing.forEach(function (e) { row('\u2717 ' + e.name + ' \u00B7 കാണുന്നില്ല', false); });
+        var cb = document.createElement('button'); cb.type = 'button';
+        cb.style.cssText = 'display:block;width:100%;margin:10px 0 6px;padding:13px 14px;border-radius:12px;border:0;background:var(--primary,#F2B705);color:#2B2410;font:inherit;font-weight:800';
+        cb.textContent = '\uD83D\uDED2 കാർട്ട് തുറക്കുക (' + added.length + ')';
+        cb.onclick = function () { openShopCart(shop, added[0].x.it.id); };
+        b.appendChild(cb);
+        var rest = portion.concat(elsewhere.map(function (o) { return o.x; }));
+        if (rest.length) showList(rest, true);
+      };
+      if (typeof requireLocationThen === 'function') requireLocationThen(go); else go();
+    }
     // AI first: one call with the conversation so far. If it fails, the old in-app brain answers.
     function aiAgent(text) {
       var my = ttsSeq, done = false;
@@ -31937,12 +32478,21 @@ body:has(#order-summary-overlay.show) #nv-fab,body:has(#order-summary-overlay.ac
           if (!j || !j.action) { fallback(); return; }
           done = true; clearTimeout(timer);
           remember(text, JSON.stringify(j));
+          if (multiWanted(j)) { try { multiAdd(j); return; } catch (e) {} }   // several items / quantities: all into one cart
           if ((j.action === 'search' || j.action === 'add') && j.terms && j.terms.length) {
             var f = null, sh = null;
             try { sh = j.shop ? findShops(clean(j.shop)) : null; scopeShop = sh && sh.length === 1 ? sh[0].r : null; f = termsSearch(j.terms, allItems()); } catch (e) {} finally { scopeShop = null; }
             if (f && f.list.length) presentFound(f, j.action === 'add' ? 'add' : '');
             else speakReply('ക്ഷമിക്കണം, അത് ഇപ്പോൾ കാണുന്നില്ല.');
             return;
+          }
+          if (j.action === 'suggest') {   // "what is good / light / popular": show real items, never a refusal
+            var sf = null;
+            try { if (j.terms && j.terms.length) sf = termsSearch(j.terms, allItems()); } catch (e) {}
+            var sl = (sf && sf.list.length) ? sf.list : popular();
+            if (sl.length) { speakReply(j.say || 'ഇതാ, ഇന്ന് പരീക്ഷിക്കാൻ കിടിലൻ ഐറ്റംസ്. താഴെ നിന്ന് തിരഞ്ഞെടുക്കൂ.'); showList(sl, false); return; }
+            if (j.say) { speakReply(j.say); return; }
+            show('other'); return;
           }
           if (j.action === 'cart') { nav('ശരി, കാർട്ട് തുറക്കാം.', function () { $('nd-cart') && $('nd-cart').click(); }); return; }
           if (j.action === 'orders') { nav('ശരി, ഓർഡേഴ്സ് പേജ് തുറക്കാം.', openOrdersScreen); return; }
@@ -31965,12 +32515,29 @@ body:has(#order-summary-overlay.show) #nv-fab,body:has(#order-summary-overlay.ac
       if (techBlocked(t)) { localAnswer0(text); return; }
       var fixed = [reasonAnswer, lastCallAnswer, supportAnswer, trackAnswer];
       for (var i = 0; i < fixed.length; i++) { try { if (fixed[i](t)) { remember(text, 'handled by app'); return; } } catch (e) {} }
+      if (!LISTY.test(text) && fastSearch(text, t)) return;   // numbers / kilo / several items: always the AI, which splits the list
       aiAgent(text);
+    }
+
+    // A plain dish name that the menu matches exactly is answered at once on the phone (no AI wait).
+    // Corrections, "same again", short follow-ups and anything else go to the AI.
+    function fastSearch(text, t) {
+      try {
+        if (!allItems().length) return false;
+        if (/അല്ല|വേണ്ട|മാറ്റ|പകരം|അതുതന്നെ|അത് തന്നെ|ഇതുതന്നെ|കാർട്ട|കാർട്|ഓർഡേഴ്സ്|ടാക്സി|ഓട്ടോ|ഹോം|\b(alla|venda|instead|not|change|same|again|that|cart|orders|taxi|home)\b/i.test(t)) return false;
+        var n = contentTokens(t).length;
+        if (n < 1 || n > 4) return false;
+        var f = search(t);
+        if (!f || !f.exact || !f.list.length) return false;
+        remember(text, JSON.stringify({ meaning: 'customer searched for ' + t, action: 'search', terms: [t] }));
+        presentFound(f, t);
+        return true;
+      } catch (e) { return false; }
     }
 
     // Speech recognition (Malayalam)
     var SR = window.SpeechRecognition || window.webkitSpeechRecognition, rec = null, listening = false;
-    var NOTHING_MS = 30 * 60 * 1000, PAUSE_MS = 1500;   // no speech at all / silence after speaking
+    var NOTHING_MS = 30 * 60 * 1000, PAUSE_MS = 3500;   // no speech at all / silence after speaking (3.5 s: customer can pause and think mid-sentence; tap mic/NESH to send at once)
     var turn = 0, quiet = null, heard = '';
 
     // ---- In-app (Android WebView) voice: WebView has no Web Speech API, so the voice is recorded with MediaRecorder
@@ -32227,6 +32794,11 @@ body:has(#order-summary-overlay.show) #nv-fab,body:has(#order-summary-overlay.ac
     fab.addEventListener('click', function () { ov.classList.add('on'); $('nv-sheet').classList.remove('typing'); say.textContent = ''; if (OLDNAT) needUpdate(false); else greet(); });
     function close() { clearTimeout(updTimer); ttsSeq++; stopRec(); stopClip(); try { window.speechSynthesis && window.speechSynthesis.cancel(); } catch (e) {} ov.classList.remove('on'); }
     $('nv-x').addEventListener('click', close);
+    document.addEventListener('click', function (e) {   // the card is not a blocking layer: a tap on the app behind it closes the card and works as normal
+      if (!ov.classList.contains('on')) return;
+      var t = e.target; if (t && t.closest && (t.closest('#nv-sheet') || t.closest('#nv-fab'))) return;
+      close();
+    }, true);
     $('nv-x').addEventListener('touchstart', function () { stopClip(); }, { passive: true });   // silent the moment it is touched
     window.addEventListener('popstate', function () { if (ov.classList.contains('on')) close(); });   // phone back button
     window.addEventListener('pagehide', close);
