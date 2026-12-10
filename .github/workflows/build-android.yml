@@ -2273,13 +2273,16 @@ jobs:
           set -e
           VC=$(grep -oE 'versionCode [0-9]+' android/app/build.gradle | head -1 | grep -oE '[0-9]+')
           VN=$(grep -oE 'versionName "[^"]+"' android/app/build.gradle | head -1 | cut -d'"' -f2)
+          # Oldest native app build (versionCode) that can run this bundle. 16 = the build already on Play Store, so 16 AND 17 users get the OTA.
+          # Raise this number ONLY when a future bundle needs a new native plugin that older apps do not have.
+          OTA_MIN_NATIVE=16
           VER="1.${VC}.${{ github.run_number }}"
           ZIP="nesh-bundle-${VER}.zip"
           (cd www && zip -qr "../${ZIP}" .)
           SUM=$(sha256sum "$ZIP" | cut -d' ' -f1)
           ls -l "$ZIP"
           cat > manifest.json << EOF
-          {"version":"${VER}","zip":"${ZIP}","checksum":"${SUM}","native_build":${VC},"native_name":"${VN}"}
+          {"version":"${VER}","zip":"${ZIP}","checksum":"${SUM}","native_build":${OTA_MIN_NATIVE},"native_name":"${VN}"}
           EOF
           # --- delta update: one object per file in www/, named by its SHA-256 (same content = same object, uploaded once) ---
           python3 - << 'PYEOF'
