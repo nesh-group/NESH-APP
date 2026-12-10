@@ -31740,6 +31740,7 @@ body:has(#nv-ov.on) #nv-fab{display:none !important}
       function end() { if (ended || my !== ttsSeq) return; ended = true; if (done) done(); else resume(); }
       stopClip();
       var my = ++ttsSeq, over = false;
+      try { stopRec(); hint.textContent = 'നെഷ് പറയുന്നു… ഇടയ്ക്ക് പറയാൻ NESH അമർത്തൂ'; } catch (e) {}   // microphone OFF while NESH is answering
       rep.textContent = '…'; listBox().style.display = 'none';
       function reveal() { clearTimeout(late); if (my !== ttsSeq) return; rep.textContent = text; listBox().style.display = ''; }
       var late = setTimeout(reveal, 5000);   // slow network: do not keep the customer waiting
@@ -31760,11 +31761,18 @@ body:has(#nv-ov.on) #nv-fab{display:none !important}
           over = true;
           stopClip();
           var objUrl = URL.createObjectURL(b);
-          clip = newSound(objUrl); clip._u = objUrl;
-          clip.onended = function () { try { URL.revokeObjectURL(objUrl); clip._u = null; } catch (e) {} end(); };
-          clip.onplaying = reveal;
-          var pr = clip.play();
-          if (pr && pr.catch) pr.catch(function () { reveal(); end(); });
+          var myClip = clip = newSound(objUrl); myClip._u = objUrl;
+          myClip.onended = function () { try { URL.revokeObjectURL(objUrl); myClip._u = null; } catch (e) {} end(); };
+          myClip.onplaying = reveal;
+          myClip.volume = 1; myClip.muted = false;
+          micOffThen(function () {   // microphone fully closed first, then the voice plays at full volume
+            if (my !== ttsSeq || clip !== myClip) return;
+            var tries = 0;
+            (function go() {
+              var pr = myClip.play();
+              if (pr && pr.catch) pr.catch(function () { if (++tries < 3 && my === ttsSeq) setTimeout(go, 500); else { reveal(); end(); } });
+            })();
+          });
         })
         .catch(function () { clearTimeout(tm); giveUp(); });
     }
@@ -31776,7 +31784,7 @@ body:has(#nv-ov.on) #nv-fab{display:none !important}
         // products / results are on screen: voice stays OFF until the customer taps NESH again
         try { if (document.querySelector('#nv-list .nv-card')) { setPaused(true); return; } } catch (e) {}
         startRec(true);
-      }, 400);
+      }, 700);
     }
     function classify(text) {
       rep.textContent = '…';
@@ -32143,6 +32151,7 @@ body:has(#nv-ov.on) #nv-fab{display:none !important}
       return b;
     }
     function showList(list, add) {
+      list = (list || []).filter(function (x) { return !isGroX(x); });   // a grocery shop is never listed
       var b = listBox();
       if (list.length && !b.querySelector('.nv-lh')) { var lh = document.createElement('div'); lh.className = 'nv-lh'; lh.textContent = '\u2728 നെഷ് AI നിർദ്ദേശിക്കുന്നു'; b.appendChild(lh); }
       list.slice(0, 20).forEach(function (x, idx) {
@@ -32347,8 +32356,38 @@ body:has(#nv-ov.on) #nv-fab{display:none !important}
       return /കോഡ്|\bcode\b|സോഴ്സ്|\bsource\b|\bhtml\b|\bjavascript\b|\bfirebase\b|\bapi\b|ഡാറ്റാബേസ്|\bdatabase\b|\bserver\b|സെർവർ|\bprompt\b|പ്രോംപ്റ്റ്|ഇൻസ്ട്രക്ഷൻ|\binstructions?\b|ഹാക്ക്|\bhack|\bapk\b|\bworker\b|\bgemini\b|\bgpt\b|\bchatgpt\b|\bclaude\b|\bopenai\b|ഏത് എഐ|ഏത് ai|ആര് ഉണ്ടാക്കി|\bdeveloper\b|ഡെവലപ്പർ/.test(t);
     }
     // Show what was found: spoken confirmation + the cards (the customer picks / taps Add +).
+    function isGroX(x) { return !!(x && x.r && x.r.businessType === 'groceries'); }
+    // Grocery items are ALWAYS listed and added from the NESH Store (the merged catalog, exactly like ordering groceries by hand):
+    // a grocery shop is never shown and the customer is never sent into one. Returns how many items were listed.
+    function showStoreItems(list) {
+      var st = null; try { st = resolveRestaurantById('NESH_STORE'); } catch (e) {}
+      if (!st) return 0;
+      var rows = [], seen = {};
+      (list || []).forEach(function (x) {
+        if (!isGroX(x) || !x.it) return;
+        var k = String(x.it.name || '').trim().toLowerCase() + '|' + (x.it.unit || 'piece');
+        var si = null;
+        (st.items || []).some(function (z) { if (z && String(z.name || '').trim().toLowerCase() + '|' + (z.unit || 'piece') === k) { si = z; return true; } return false; });
+        if (!si || seen[si.id] || si.soldOut || si.outOfStock || si.available === false) return;
+        seen[si.id] = 1;
+        rows.push({ e: { name: si.name, qty: 1, unit: 'piece' }, x: { r: st, it: si, closed: false } });
+      });
+      if (!rows.length) return 0;
+      showMulti([{ shop: st, km: null, rows: rows.slice(0, 12) }], []);
+      return rows.length;
+    }
+    function presentStore(found, t) {
+      var n = showStoreItems(found.list);
+      if (!n) { speakReply('ക്ഷമിക്കണം, അത് ഇപ്പോൾ കാണുന്നില്ല. വേറെ ഐറ്റം പറയാമോ?'); return; }
+      speakReply(found.exact ? 'ഇതാ, ഉണ്ട്. ആഡ് ബട്ടൺ അമർത്തി ചേർക്കൂ.' : 'ഇതാ, ഇതുപോലുള്ള ഐറ്റംസ്. ആഡ് ബട്ടൺ അമർത്തി ചേർക്കൂ.');
+    }
     function presentFound(found, t) {
       if (!found.list.length) { speakReply('ക്ഷമിക്കണം, അത് ഇപ്പോൾ കാണുന്നില്ല.'); return; }
+      if (found.list.some(isGroX)) {   // groceries: NESH Store only
+        var foodOnly = found.list.filter(function (x) { return !isGroX(x); });
+        if (!foodOnly.length) { presentStore(found, t); return; }
+        found = { exact: found.exact, nExact: found.nExact, terms: found.terms, grocery: found.grocery, list: foodOnly };
+      }
       var addW = /ആഡ്|ചേർക്ക|ചേർത്ത|\badd\b/.test(t), cartW = /കാർട്ട|കാർട്|കാർഡ|\bcart\b/.test(t);
       var add = addW || cartW || /ഓർഡർ|\border\b/.test(t);
       // "add / order <dish>": the NEAREST open shop that has it -> put it in the cart -> straight to checkout.
@@ -32452,6 +32491,7 @@ body:has(#nv-ov.on) #nv-fab{display:none !important}
       var itemK = {}; allItems().forEach(function (x) { clean(x.it.name).split(' ').forEach(function (w) { var k = pkey(w); if (k) itemK[k] = 1; }); });
       var best = [], bs = 0;
       shops().forEach(function (r) {
+        if (r.businessType === 'groceries') return;   // grocery shops are never named or listed: groceries always come from the NESH Store
         var ws = clean(r.name).split(' ').filter(function (w) { return w.length > 2 && !SHOP_GENERIC.test(w); })
           .map(function (w) { return { w: w, k: pkey(w) }; }).filter(function (y) { return y.k.length >= 3 && !itemK[y.k]; });
         var hit = ws.filter(function (y) { return toks.some(function (k) { return pclose(k, y.k); }); });
@@ -32854,6 +32894,11 @@ body:has(#nv-ov.on) #nv-fab{display:none !important}
         it.o.e = e;
       });
     }
+    function missingNames(list) {   // "chicken, fish and 2 more": the customer hears WHICH items are not available
+      var n = (list || []).map(function (e) { return String((e && e.name) || '').trim(); }).filter(Boolean);
+      if (!n.length) return 'ഈ ഐറ്റംസ്';
+      return n.length > 3 ? n.slice(0, 3).join(', ') + ' ഉൾപ്പെടെ ' + n.length + ' ഐറ്റംസ്' : n.join(', ');
+    }
     function multiAdd(j) {
       // the Added card is kept between requests (it is checked against the real cart every time it is drawn)
       multiSess = { items: (j.items || []).slice(), spoken: String(j.spoken || ''), at: Date.now() };
@@ -32893,18 +32938,17 @@ body:has(#nv-ov.on) #nv-fab{display:none !important}
         // a grocery item comes from the NESH Store, never from a restaurant
         if (inStore.length && groceryLike) return { e: e, gro: true, cands: bestBySaid(inStore, spoken).slice(0, 1) };
         if (groceryLike && !sc) {   // grocery item, but not in the merged store: another groceries shop that has it, else say so; NEVER a restaurant dish
-          return { e: e, grl: true, cands: bestBySaid(gro, spoken) };
+          return { e: e, cands: [] };   // not in the NESH Store: say so, never another grocery shop
         }
         if (unitWeighed(e) && !sc) return { e: e, cands: [] };   // "1 kg ..." that no groceries shop has: say so, never a hotel dish
-        return { e: e, cands: bestBySaid(fl.filter(function (x) { return !x.closed; }), spoken) };
+        return { e: e, cands: bestBySaid(fl.filter(function (x) { return !x.closed && !isGroShop(x); }), spoken) };
       });
       // Safety net: a row the search could not place is matched DIRECTLY to the stock by its own Malayalam name (the "Discription"
       // column), read from the sentence with the spaces removed ("പച്ച മുളക്" = "പച്ചമുളക്"). Hits are taken in the order said.
       try {
         var strip = function (z) { return String(z || '').replace(/[\u200c\u200d\s]+/g, ''); };
         var sentence = strip(j.spoken || '');
-        var baseL = storePool.length ? storePool : pool.filter(function (x) { return isGroShop(x) && !x.closed; });
-        if (!baseL.length) baseL = pool.filter(isGroShop);   // every grocery shop that delivers here, even if closed right now
+        var baseL = storePool;   // only the NESH Store's own items: a grocery shop is never used
         var hits = [], masked = sentence;
         baseL.map(function (x) {
           var d = String(x.it.desc || '').replace(/\(.*?\)/g, ' ').replace(/[^\u0d00-\u0d7f\s]/g, ' ');
@@ -32957,7 +33001,7 @@ body:has(#nv-ov.on) #nv-fab{display:none !important}
       }
       rows.forEach(function (o, i) { if (!taken[i]) missing.push(o.e); });
       if (!groups.length) {
-        speakReply('ക്ഷമിക്കണം, ഇവ ഇപ്പോൾ കാണുന്നില്ല.');
+        speakReply('ക്ഷമിക്കണം, ' + missingNames(missing.length ? missing : (j.items || [])) + ' ഇപ്പോൾ കാണുന്നില്ല. വേറെ ഐറ്റം പറയാമോ?');
         // diagnostics go to the browser console only
         try {
           var allR = window.RESTAURANTS || [], gAll = allR.filter(function (r) { return r.businessType === 'groceries'; });
@@ -32972,7 +33016,8 @@ body:has(#nv-ov.on) #nv-fab{display:none !important}
       var n = 0; groups.forEach(function (g) { n += g.rows.length; });
       var msg = 'ഇതാ, നിങ്ങൾ പറഞ്ഞ ' + nItems(n) + '. ' + (groups.length > 1 ? 'ഏറ്റവും അടുത്ത കട ആദ്യം. ' : '') + 'ഓരോന്നും ആഡ് ബട്ടൺ അമർത്തി ചേർക്കൂ.';
       if (j.keepAdded) msg = 'ശരി, ഇതും ലിസ്റ്റിൽ ചേർത്തു. ഓരോന്നും ആഡ് ബട്ടൺ അമർത്തി ചേർക്കൂ.';
-      if (missing.length) msg += ' ' + nItems(missing.length) + ' കാണുന്നില്ല.';
+      if (missing.length) msg += ' ഇവ കാണുന്നില്ല: ' + missingNames(missing) + '.';
+      if ((j.items || []).length > 15) msg += ' ആദ്യത്തെ 15 ഐറ്റം മാത്രമേ ചേർത്തിട്ടുള്ളൂ.';
       speakReply(msg);
       showMulti(groups, missing);
     }
@@ -32990,7 +33035,9 @@ body:has(#nv-ov.on) #nv-fab{display:none !important}
         try { if (localAnswer(text)) return; } catch (e) {} show('slow');
       }
       var timer = setTimeout(fallback, 13000);
-      fetch(WORKER, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text: text, agent: true, history: hist, ctx: { taxi: taxiOk() } }) })
+      fetch(WORKER, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text: text, agent: true, history: hist, ctx: { taxi: taxiOk() },
+          // the customer talks Malayalam + English mixed; the phone's other possible spellings help the AI to read it; the AI must answer in Malayalam only
+          input_lang: 'ml-en-mixed', reply_lang: 'ml', alts: (function () { try { return (heardAlts || []).slice(0, 5).map(function (a) { return (altsBase + ' ' + a).trim(); }); } catch (e) { return []; } })() }) })
         .then(function (r) { if (!r.ok) throw new Error('Worker HTTP ' + r.status); return r.json(); })
         .then(function (j) {
           if (done) return;
@@ -33046,14 +33093,14 @@ body:has(#nv-ov.on) #nv-fab{display:none !important}
               } catch (me) {}
             }
             if (f && f.list.length) presentFound(f, j.action === 'add' ? 'add' : '');
-            else speakReply('ക്ഷമിക്കണം, അത് ഇപ്പോൾ കാണുന്നില്ല.');
+            else speakReply('ക്ഷമിക്കണം, ' + (j.terms[0] ? String(j.terms[0]).trim() : 'അത്') + ' ഇപ്പോൾ കാണുന്നില്ല. വേറെ ഐറ്റം പറയാമോ?');
             return;
           }
           if (j.action === 'suggest') {   // "what is good / light / popular": show real items, never a refusal
             var sf = null;
             try { if (j.terms && j.terms.length) sf = termsSearch(j.terms, allItems()); } catch (e) {}
             var sl = (sf && sf.list.length) ? sf.list : popular();
-            if (sl.length) { speakReply(j.say || 'ഇതാ, ഇന്ന് പരീക്ഷിക്കാൻ കിടിലൻ ഐറ്റംസ്. താഴെ നിന്ന് തിരഞ്ഞെടുക്കൂ.'); showList(sl, false); return; }
+            if (sl.length) { speakReply(j.say || 'ഇതാ, ഇന്ന് പരീക്ഷിക്കാൻ കിടിലൻ ഐറ്റംസ്. താഴെ നിന്ന് തിരഞ്ഞെടുക്കൂ.'); if (sl.some(isGroX) && !sl.some(function (x) { return !isGroX(x); })) showStoreItems(sl); else showList(sl, false); return; }
             if (j.say) { speakReply(j.say); return; }
             show('other'); return;
           }
@@ -33122,7 +33169,7 @@ body:has(#nv-ov.on) #nv-fab{display:none !important}
       var u = 'https://play.google.com/store/apps/details?id=com.neshgroup.nesh';
       try { window.open(u, '_blank'); } catch (e) { try { location.href = u; } catch (x) {} }
     }
-    var UPD_MSG = 'ഹായ്, ഞാൻ നെഷ് ആണ്. എനിക്കൊരു ചെറിയ അപ്ഡേറ്റ് ഉണ്ട്. പ്ലേ സ്റ്റോറിൽ പോയി അപ്ഡേറ്റ് ചെയ്താൽ മാത്രമേ എനിക്ക് സജീവമാകാൻ പറ്റൂ. ഞാൻ ഇപ്പോൾ നിങ്ങളെ അങ്ങോട്ട് കൊണ്ടുപോകാം.';
+    var UPD_MSG = 'ഹായ്! ഞാൻ നെഷ്. എനിക്ക് ഒരു പുതിയ അപ്ഡേറ്റ് വന്നിട്ടുണ്ട്. അത് ചെയ്താൽ മാത്രമേ എനിക്ക് നിങ്ങളോട് സംസാരിക്കാൻ പറ്റൂ. വരൂ, ഞാൻ പ്ലേ സ്റ്റോറിലേക്ക് കൊണ്ടുപോകാം.';
     function needUpdate(now) {
       clearTimeout(updTimer);
       say.textContent = ''; hint.textContent = 'അപ്ഡേറ്റ് ചെയ്യാൻ നെഷ് അമർത്തൂ';
@@ -33208,6 +33255,14 @@ body:has(#nv-ov.on) #nv-fab{display:none !important}
         hint.textContent = (e && /denied|notallowed|permission/i.test((e.name || '') + (e.message || ''))) ? 'മൈക്ക് അനുമതി നൽകൂ' : 'മൈക്ക് തുറക്കാൻ പറ്റിയില്ല, ഒന്നുകൂടി ശ്രമിക്കൂ';
       });
     }
+    // The Android recogniser keeps the speaker quiet until it has closed completely, so the reply voice must wait for it.
+    function micOffThen(fn) {
+      var done = false;
+      function go() { if (done) return; done = true; try { fn(); } catch (e) {} }
+      try { if (listening) stopRec(); } catch (e) {}
+      Promise.resolve(natStopP).then(function () { setTimeout(go, NATSR ? 350 : 0); });
+      setTimeout(go, 1500);   // never wait longer than this
+    }
     function stopRec() {
       listening = false; turn++; clearTimeout(quiet); mic.classList.remove('rec');
       try { if (rec) rec.abort(); } catch (e) {}
@@ -33279,6 +33334,14 @@ body:has(#nv-ov.on) #nv-fab{display:none !important}
       if (helloUrls[per]) play(); else loadHello(per).then(play);
     }
     function arm(ms) { clearTimeout(quiet); quiet = setTimeout(finish, ms); }
+    // Smart wait after the customer stops: a clear menu item name is sent quickly, a longer sentence gets more time.
+    function pauseFor(t) {
+      try {
+        t = String(t || '').trim();
+        if (allItems().length) { var f = search(clean(t)); if (f && f.exact && f.list.length) return 1300; }
+        return t.split(/\s+/).length <= 2 ? 1600 : 1900;
+      } catch (e) { return PAUSE_MS; }
+    }
     // The phone ends recognition at every small pause, so it is restarted until our own timer says "done".
     function run(id) {
       var base = heard, r = rec = new SR();
@@ -33299,7 +33362,7 @@ body:has(#nv-ov.on) #nv-fab{display:none !important}
           if (lastP && s.slice(-lastP.length) === lastP) { heardAlts = al; altsBase = (base + ' ' + s.slice(0, s.length - lastP.length)).trim(); }
         } catch (ea2) {}
         var next = (base + ' ' + s).trim();
-        if (next && next !== heard) { heard = next; say.textContent = next; arm(PAUSE_MS); }
+        if (next && next !== heard) { heard = next; say.textContent = next; arm(pauseFor(next)); }
       };
       r.onerror = function (e) {
         if (id !== turn) return;
@@ -33324,7 +33387,7 @@ body:has(#nv-ov.on) #nv-fab{display:none !important}
           natFails = 0;
           try { heardAlts = ((d && d.matches) || []).slice(0, 5); altsBase = natBase; } catch (ea) {}
           var next = (natBase + ' ' + s).trim();
-          if (next && next !== heard) { heard = next; say.textContent = next; arm(PAUSE_MS); }
+          if (next && next !== heard) { heard = next; say.textContent = next; arm(pauseFor(next)); }
         });
         NS.addListener('listeningState', function (d) {
           if (d && d.status === 'stopped' && natId === turn && listening && Date.now() - natAt > 700) { var id = natId; setTimeout(function () { if (id === turn && listening && Date.now() - natAt > 700) natStart(id); }, 120); }   // a 'stopped' that arrives right after a start belongs to the OLD session: ignore it
@@ -33490,7 +33553,7 @@ html body:has(.cart-bar.visible) #nv-fab#nv-fab,html body:has(.home-cart-stack.o
    Home stays visible behind a frosted see-through layer. Panel is only as tall as its content:
    few products = small, many products = grows, then the list scrolls. */
 #nv-ov{background:linear-gradient(to top,rgba(25,18,0,.55),rgba(25,18,0,.18) 55%,rgba(25,18,0,.08)) !important;
-  -webkit-backdrop-filter:blur(9px) saturate(1.25) !important;backdrop-filter:blur(9px) saturate(1.25) !important;pointer-events:auto !important}
+  -webkit-backdrop-filter:blur(4px) saturate(1.25) !important;backdrop-filter:blur(4px) saturate(1.25) !important;pointer-events:auto !important}
 #nv-sheet{display:flex;flex-direction:column;max-height:calc(100vh - env(safe-area-inset-top,0px) - 28px) !important;overflow:hidden !important;
   background:linear-gradient(165deg,rgba(255,236,150,.20),rgba(40,30,4,.38)) !important;
   border:1px solid rgba(255,255,255,.30) !important;border-radius:28px !important;
