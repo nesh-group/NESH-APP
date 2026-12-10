@@ -32580,6 +32580,8 @@ body:has(#nv-ov.on) #nv-fab{display:none !important}
           '#nv-cartdock .cart-info{border-radius:16px;min-width:0}#nv-cartdock .cart-btn{border-radius:16px}';
         document.head.appendChild(st);
       }
+      var exBox = null; Array.prototype.forEach.call(dock.children, function (c) { if (c.getAttribute && c.getAttribute('data-sid') === shop.id) exBox = c; });
+      if (exBox) return exBox;   // already mirrored: keep it, no rebuild, no flicker
       var box = document.createElement('div'); box.className = 'nv-cartmirror'; box.setAttribute('data-sid', shop.id);
       box.onclick = function () { openShopCart(shop, lastId); };
       var raf = 0;
@@ -32632,6 +32634,17 @@ body:has(#nv-ov.on) #nv-fab{display:none !important}
       var q = Number(e.qty) > 0 ? Number(e.qty) : 1, u = e.unit;
       if (isWeightUnit(it.unit) && (u === 'kg' || u === 'g')) { var g = Math.round(u === 'kg' ? q * 1000 : q); return g >= 1000 ? (Math.round(g / 10) / 100) + ' kg' : g + ' g'; }
       return '\u00D7 ' + Math.max(1, Math.round(q));
+    }
+    function useShop(shop) {
+      var store = shop.id === 'NESH_STORE';
+      if (!state.selectedRestaurant || state.selectedRestaurant.id !== shop.id) {
+        state.category = store ? 'groceries' : (shop.businessType || 'hotel');
+        state.selectedRestaurant = shop; state.cart = {}; state.cartGrams = {}; state.cartSizes = {};
+        try { neshRestoreSavedCart(shop.id); } catch (x) {}
+        try { state.pravasi = store ? false : isPravasiShop(shop); } catch (x) {}
+        state.discountReveal = null;
+      }
+      if (!state.cartGrams) state.cartGrams = {};
     }
     // Put ONE listed line in the cart (only called when the customer taps its Add +).
     function manualAdd(shop, it, e) {
@@ -32718,7 +32731,7 @@ body:has(#nv-ov.on) #nv-fab{display:none !important}
     }
     function renderAdded() {
       var keys = addedOrder.filter(addedLive);
-      try { nvDockClear(); } catch (e6) {}
+      try { if (!keys.length) nvDockClear(); } catch (e6) {}
       var a = document.getElementById('nv-added');
       if (!keys.length) { if (a && a.parentNode) a.parentNode.removeChild(a); addedShownN = 0; return; }
       if (!document.getElementById('nv-added-style')) {
@@ -32779,6 +32792,7 @@ body:has(#nv-ov.on) #nv-fab{display:none !important}
         body.appendChild(cbn);
         try { cartMirror(o.shop, o.last, cbn); } catch (e5) {}
       });
+      try { var dk = document.getElementById('nv-cartdock'); if (dk) Array.prototype.slice.call(dk.children).forEach(function (c) { if (!shopsIn[c.getAttribute('data-sid')]) { try { if (c._obs) c._obs.disconnect(); } catch (e7) {} dk.removeChild(c); } }); } catch (e8) {}
       a.appendChild(body);
     }
     function showMulti(groups, missing) {
@@ -32789,7 +32803,7 @@ body:has(#nv-ov.on) #nv-fab{display:none !important}
       td.textContent = '\uD83D\uDC47 ഇനി ചേർക്കാനുള്ളത് \u00B7 Add + അമർത്തൂ';
       td.style.cssText = 'display:none;margin:4px 2px 8px;font-weight:800;font-size:13px;opacity:.95';
       b.appendChild(td);
-      var updTodo = function () { td.style.display = (left > 0 && addedOrder.some(addedLive)) ? 'block' : 'none'; };
+      var updTodo = function () { td.style.display = 'none'; };   // no extra line popping in (it made the list jump)
       renderAdded();
       groups.forEach(function (g) {
         var store = g.shop.id === 'NESH_STORE';
@@ -32801,8 +32815,10 @@ body:has(#nv-ov.on) #nv-fab{display:none !important}
         cb.onclick = function () { openShopCart(g.shop, lastId); };
         g.rows.forEach(function (o, idx) {
           var x = o.x, it = x.it, done = false, key = g.shop.id + '|' + it.id;
-          if (addedLive(key)) return;   // already in the cart: it sits in the Added card above the list
+          var live0 = addedLive(key);   // already in the cart: the card stays, with its - qty + control
           var portion = hasSizes(it) && !isWeightUnit(it.unit);   // portion items: the customer chooses the portion inside the shop
+          if (live0 && portion) return;
+          if (live0) done = true;
           var btn = document.createElement('button'); btn.type = 'button'; btn.className = 'nv-card'; btn.style.setProperty('--i', idx);
           if (it.image) {
             var im = document.createElement('img'); im.src = it.image; im.alt = ''; im.loading = 'lazy'; im.decoding = 'async'; im.className = 'nv-img';
@@ -32820,6 +32836,43 @@ body:has(#nv-ov.on) #nv-fab{display:none !important}
           tx.appendChild(nm); tx.appendChild(meta); btn.appendChild(tx);
           var ab = document.createElement('span'); ab.setAttribute('role', 'button'); ab.className = 'tr-add nv-addbtn'; ab.textContent = 'Add +';
           ab.style.cssText = 'flex:none;width:auto;min-width:74px;padding:11px 16px;border-radius:999px;font-size:13.5px;box-shadow:0 3px 0 rgba(43,36,16,.25),0 6px 14px rgba(242,183,5,.35)';
+          // fixed-size slot: Add + and the - qty + control take the same place, so nothing around them moves
+          var slot = document.createElement('span'); slot.className = 'nv-slot'; slot.style.cssText = 'flex:none;width:100px;display:inline-flex;align-items:center;justify-content:flex-end';
+          var showAdd = function () { slot.textContent = ''; slot.appendChild(ab); };
+          var stepBy, showStep = function () {
+            slot.textContent = '';
+            var w = document.createElement('span'); w.className = 'nv-step';
+            w.style.cssText = 'flex:none;display:inline-flex;align-items:center;justify-content:space-between;width:100px;box-sizing:border-box;padding:3px;border-radius:999px;background:linear-gradient(135deg,#FFD84D,#F2B705);box-shadow:0 3px 0 rgba(43,36,16,.25),0 6px 14px rgba(242,183,5,.35)';
+            var mk = function (t, d) {
+              var sp = document.createElement('span'); sp.setAttribute('role', 'button'); sp.textContent = t;
+              sp.style.cssText = 'width:30px;height:30px;border-radius:50%;background:#fff;color:#2B2410;display:inline-flex;align-items:center;justify-content:center;font-weight:900;font-size:18px;line-height:1;cursor:pointer;-webkit-tap-highlight-color:transparent;flex:none';
+              sp.onclick = function (ev) { ev.stopPropagation(); stepBy(d); };
+              return sp;
+            };
+            var q = document.createElement('span'); q.className = 'nv-q';
+            q.style.cssText = 'flex:1;min-width:0;text-align:center;font-weight:800;font-size:12.5px;color:#2B2410;white-space:nowrap;overflow:hidden';
+            try { q.textContent = liveLabel(addedMap[key]); } catch (e9) { q.textContent = ''; }
+            w.appendChild(mk('\u2212', -1)); w.appendChild(q); w.appendChild(mk('+', 1));
+            slot.appendChild(w);
+          };
+          stepBy = function (d) {
+            var n = 0;
+            try {
+              useShop(g.shop);
+              n = (Number(state.cart[it.id]) || 0) + d;
+              if (n > 0) state.cart[it.id] = n;
+              else { delete state.cart[it.id]; if (state.cartGrams) delete state.cartGrams[it.id]; if (state.cartSizes) delete state.cartSizes[it.id]; }
+              try { neshHaptic(); } catch (x1) {}
+              try { persistCart(); } catch (x2) {}
+              try { updateCartBar(); } catch (x3) {}
+            } catch (err) { return; }
+            if (n > 0) { showStep(); renderAdded(); return; }
+            // last one taken out: back to Add +, in the same place
+            delete addedMap[key]; addedOrder = addedOrder.filter(function (z) { return z !== key; });
+            done = false; added = Math.max(0, added - 1); left++;
+            if (added) cb.textContent = '\uD83D\uDED2 കാർട്ട് തുറക്കുക (' + added + ')'; else cb.style.display = 'none';
+            showAdd(); renderAdded(); updTodo();
+          };
           ab.onclick = function (ev) {
             ev.stopPropagation();
             if (done) return;
@@ -32829,18 +32882,17 @@ body:has(#nv-ov.on) #nv-fab{display:none !important}
               try { manualAdd(g.shop, it, o.e); } catch (err) { done = false; return; }
               added++; lastId = it.id;
               cb.textContent = '\uD83D\uDED2 കാർട്ട് തുറക്കുക (' + added + ')'; cb.style.display = 'block';
-              // it moves up into the Added card, and leaves the "still to add" list
               addedMap[key] = { id: it.id, name: it.name, label: wantLabel(it, o.e), img: it.image || '', shop: g.shop, it: it };
               if (addedOrder.indexOf(key) < 0) addedOrder.push(key);
               renderAdded(); left--; updTodo();
-              btn.style.transition = 'opacity .25s, transform .25s'; btn.style.opacity = '0'; btn.style.transform = 'translateX(30px)';
-              setTimeout(function () { if (btn.parentNode) btn.parentNode.removeChild(btn); }, 260);
+              showStep();   // the card stays where it is; Add + becomes - qty +
             };
             if (typeof requireLocationThen === 'function') requireLocationThen(run); else run();
           };
-          btn.appendChild(ab);
+          if (live0) showStep(); else showAdd();
+          btn.appendChild(slot);
           if (!store) btn.onclick = function () { pickItem(x, false); };
-          b.appendChild(btn); left++;
+          b.appendChild(btn); if (!live0) left++;
         });
       });
       updTodo();
@@ -33657,6 +33709,7 @@ html body:has(.cart-bar.visible) #nv-fab#nv-fab,html body:has(.home-cart-stack.o
 #nv-sheet:has(#nv-cartdock[style*="block"]) #nv-list button.nv-card{padding:7px 10px 7px 7px !important;margin-bottom:8px !important}
 #nv-sheet:has(#nv-cartdock[style*="block"]) #nv-list .nv-img{width:64px !important;height:64px !important;border-radius:14px !important}
 #nv-sheet:has(#nv-cartdock[style*="block"]) #nv-list .nv-nm{font-size:15px !important}
+body:has(.home-cart-stack.on) #cart-bar,body:has(.home-cart-stack.on) #cart-bar.visible{display:none !important}
 #nv-row,#nv-bar{flex:none}
 #nv-bar button{background:rgba(255,255,255,.20) !important;border:1px solid rgba(255,255,255,.35) !important;color:#fff !important}
 #nv-bar #nv-pill{background:rgba(30,22,2,.55) !important}
