@@ -32550,6 +32550,62 @@ body:has(#nv-ov.on) #nv-fab{display:none !important}
       if (isWeightUnit(it.unit) && grams) return grams >= 1000 ? (Math.round(grams / 10) / 100) + ' kg' : grams + ' g';
       return '\u00D7 ' + count;
     }
+    // v12: the cart button of the AI card is a LIVE COPY of the normal cart bar (free-delivery offer, free item, "Add Rs more", Cart N items).
+    // It sits in its own dock between the list and the NESH button, so it is ALWAYS visible (never scrolls away with the list).
+    function nvDock() {
+      var d = document.getElementById('nv-cartdock'), sh = document.getElementById('nv-sheet');
+      if (d || !sh) return d;
+      d = document.createElement('div'); d.id = 'nv-cartdock';
+      var bar = document.getElementById('nv-bar');
+      if (bar && bar.parentNode === sh) sh.insertBefore(d, bar); else sh.appendChild(d);
+      return d;
+    }
+    function nvDockClear() {
+      var d = document.getElementById('nv-cartdock'); if (!d) return;
+      Array.prototype.slice.call(d.children).forEach(function (c) { try { if (c._obs) c._obs.disconnect(); } catch (e) {} d.removeChild(c); });
+      d.style.display = 'none';
+    }
+    function cartMirror(shop, lastId, fb) {
+      var src = document.getElementById('cart-bar'), dock = nvDock();
+      if (!src || !dock || typeof MutationObserver !== 'function') return null;
+      if (!document.getElementById('nv-cartmirror-css')) {
+        var st = document.createElement('style'); st.id = 'nv-cartmirror-css';
+        st.textContent = '.nv-fbhide{display:none !important}' +
+          '@keyframes nvDockIn{from{opacity:0;transform:translateY(14px) scale(.97)}to{opacity:1;transform:none}}' +
+          '#nv-cartdock{flex:none;display:none;margin:4px 0 10px;animation:nvDockIn .38s cubic-bezier(.2,.9,.3,1.15) both}' +
+          '#nv-cartdock .nv-cartmirror{display:none;gap:8px;align-items:stretch;padding:6px;border-radius:22px;cursor:pointer;-webkit-tap-highlight-color:transparent;' +
+          'background:linear-gradient(135deg,rgba(255,255,255,.26),rgba(255,255,255,.10));border:1px solid rgba(255,255,255,.45);' +
+          'box-shadow:0 10px 26px rgba(0,0,0,.30),0 0 0 3px rgba(255,216,77,.22),inset 0 1px 0 rgba(255,255,255,.45)}' +
+          '#nv-cartdock .nv-cartmirror:active{transform:scale(.985);transition:transform .12s}' +
+          '#nv-cartdock .cart-info{border-radius:16px;min-width:0}#nv-cartdock .cart-btn{border-radius:16px}';
+        document.head.appendChild(st);
+      }
+      var box = document.createElement('div'); box.className = 'nv-cartmirror'; box.setAttribute('data-sid', shop.id);
+      box.onclick = function () { openShopCart(shop, lastId); };
+      var raf = 0;
+      function showDock() { dock.style.display = Array.prototype.some.call(dock.children, function (c) { return c.style.display === 'flex'; }) ? 'block' : 'none'; }
+      function sync() {
+        raf = 0;
+        if (!document.body.contains(box)) { if (box._obs) box._obs.disconnect(); return; }
+        var ok = src.classList.contains('visible') && document.getElementById('nv-added') && state.selectedRestaurant && state.selectedRestaurant.id === shop.id;
+        if (!ok) { box.style.display = 'none'; fb.classList.remove('nv-fbhide'); showDock(); return; }
+        box.textContent = '';
+        Array.prototype.forEach.call(src.children, function (ch) {
+          var c = ch.cloneNode(true);
+          if (c.removeAttribute) { c.removeAttribute('id'); c.removeAttribute('onerror'); }
+          Array.prototype.forEach.call(c.querySelectorAll('[id]'), function (n) { n.removeAttribute('id'); n.removeAttribute('onerror'); });
+          c.style.pointerEvents = 'none';   // the whole copy is one tap target: it opens the cart
+          box.appendChild(c);
+        });
+        box.style.display = 'flex'; fb.classList.add('nv-fbhide'); showDock();
+      }
+      function later() { if (!raf) raf = requestAnimationFrame(sync); }
+      box._obs = new MutationObserver(later);
+      box._obs.observe(src, { subtree: true, childList: true, characterData: true, attributes: true });
+      dock.appendChild(box);
+      setTimeout(sync, 0);
+      return box;
+    }
     function openShopCart(r, itemId) {
       close();
       var go = function () {
@@ -32662,6 +32718,7 @@ body:has(#nv-ov.on) #nv-fab{display:none !important}
     }
     function renderAdded() {
       var keys = addedOrder.filter(addedLive);
+      try { nvDockClear(); } catch (e6) {}
       var a = document.getElementById('nv-added');
       if (!keys.length) { if (a && a.parentNode) a.parentNode.removeChild(a); addedShownN = 0; return; }
       if (!document.getElementById('nv-added-style')) {
@@ -32720,6 +32777,7 @@ body:has(#nv-ov.on) #nv-fab{display:none !important}
         cbn.style.cssText = 'width:100%;margin:2px 0 8px;padding:12px 14px;border-radius:12px;border:0;background:#065f46;color:#fff;font:inherit;font-weight:800;box-shadow:0 4px 12px rgba(6,95,70,.35)';
         cbn.onclick = function () { openShopCart(o.shop, o.last); };
         body.appendChild(cbn);
+        try { cartMirror(o.shop, o.last, cbn); } catch (e5) {}
       });
       a.appendChild(body);
     }
@@ -33148,7 +33206,7 @@ body:has(#nv-ov.on) #nv-fab{display:none !important}
 
     // Speech recognition (Malayalam)
     var SR = window.SpeechRecognition || window.webkitSpeechRecognition, rec = null, listening = false;
-    var NOTHING_MS = 30 * 60 * 1000, PAUSE_MS = 2200;   // no speech at all / silence after speaking (2.2 s: quick answer, still room for a short pause; tap mic/NESH to send at once)
+    var NOTHING_MS = 30 * 60 * 1000, PAUSE_MS = 3000;   // no speech at all / silence after speaking (2.2 s: quick answer, still room for a short pause; tap mic/NESH to send at once)
     var turn = 0, quiet = null, heard = '';
 
     // ---- In-app (Android WebView) voice: WebView has no Web Speech API, so the voice is recorded with MediaRecorder
@@ -33178,7 +33236,7 @@ body:has(#nv-ov.on) #nv-fab{display:none !important}
       speakReply(UPD_MSG, function () { updTimer = setTimeout(function () { if (ov.classList.contains('on')) openUpdate(); }, 400); });
     }
     var R = { stream: null, mr: null, chunks: [], ctx: null, iv: 0, spoke: false, id: 0 };
-    var SILENCE_MS = 1000, MAX_TALK_MS = 20000, NOSPEECH_MS = 60000;
+    var SILENCE_MS = 2200, MAX_TALK_MS = 40000, NOSPEECH_MS = 60000;
     function rMime() { var c = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4', 'audio/ogg;codecs=opus']; for (var i = 0; i < c.length; i++) { try { if (MediaRecorder.isTypeSupported(c[i])) return c[i]; } catch (e) {} } return ''; }
     function rRelease() {
       try { var pe0 = document.getElementById('nv-pill'); if (pe0) pe0.style.setProperty('--lv', '0'); } catch (e) {}
@@ -33336,10 +33394,18 @@ body:has(#nv-ov.on) #nv-fab{display:none !important}
     function arm(ms) { clearTimeout(quiet); quiet = setTimeout(finish, ms); }
     // Smart wait after the customer stops: a clear menu item name is sent quickly, a longer sentence gets more time.
     function pauseFor(t) {
+      // v12: the customer often says SEVERAL items with small pauses ("1 kg tomato ... 3 kg onion ... eggs"). The old waits (1.3 - 1.9 s) sent the
+      // sentence in the middle of the list. Now: longer waits, and a very long wait while the sentence still sounds unfinished.
+      // (Tap the mic / NESH button to send at once.)
       try {
         t = String(t || '').trim();
-        if (allItems().length) { var f = search(clean(t)); if (f && f.exact && f.list.length) return 1300; }
-        return t.split(/\s+/).length <= 2 ? 1600 : 1900;
+        var words = t.split(/\s+/).filter(Boolean);
+        var joiner = /(പിന്നെ|പിന്നേ|കൂടി|കൂടെ|ഉം|ും|\b(and|also|plus|then|pinne|koodi|koode)\b|,)\s*$/i.test(t);
+        var nums = (t.match(/[0-9]+|ഒരു|ഒന്ന്|രണ്ട്|മൂന്ന്|നാല്|അഞ്ച്|അര|കിലോ|\bkg\b|\bkilo\b/gi) || []).length;
+        if (joiner) return 4200;                       // "... and" / "... പിന്നെ": more is coming
+        if (nums >= 2 || words.length >= 5) return 3400;   // a list: give time to add the next item
+        if (allItems().length) { var f = search(clean(t)); if (f && f.exact && f.list.length) return 2400; }
+        return words.length <= 2 ? 2600 : 3000;
       } catch (e) { return PAUSE_MS; }
     }
     // The phone ends recognition at every small pause, so it is restarted until our own timer says "done".
