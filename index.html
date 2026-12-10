@@ -32333,11 +32333,26 @@ body:has(#nv-ov.on) #nv-fab{display:none !important}
       }
       return true;
     }
+    // Opens WhatsApp chat with the support number (the one the operator set, window.SUPPORT_PHONE) with the message "Hi" ready.
+    function waSupport() {
+      var ph = String(window.SUPPORT_PHONE || '').replace(/\D/g, '');
+      if (!ph) { speakReply('ക്ഷമിക്കണം, ഇപ്പോൾ സപ്പോർട്ട് വാട്സ്ആപ്പ് നമ്പർ ലഭ്യമല്ല.'); return; }
+      if (ph.length === 10) ph = '91' + ph; else if (ph.length === 11 && ph.charAt(0) === '0') ph = '91' + ph.slice(1);   // Indian number without country code
+      var url = 'https://wa.me/' + ph + '?text=' + encodeURIComponent('Hi');
+      var a = bigBtn('a', '\uD83D\uDCAC', 'വാട്സ്ആപ്പിൽ ഹായ് അയക്കൂ', 'കസ്റ്റമർ സപ്പോർട്ട്');   // tap fallback if the phone blocks the automatic open
+      a.href = url; a.target = '_blank'; a.rel = 'noopener';
+      listBox().appendChild(a);
+      var done = false;
+      function go() { if (done) return; done = true; try { window.open(url, '_blank'); } catch (e) {} }
+      speakReply('ശരി, കസ്റ്റമർ സപ്പോർട്ടിന്റെ വാട്സ്ആപ്പ് തുറക്കാം. ഹായ് അയച്ചാൽ മതി.', go);
+    }
     function supportAnswer(t) {
       if (/ടാക്സി|ഓട്ടോ|\b(taxi|auto)\b/.test(t)) return false;
       var cancel = /ക്യാൻസൽ|കാൻസൽ|റദ്ദ്|\bcancel/.test(t);
       var help = /സപ്പോർട്ട്|സപ്പോർട്|\bsupport\b|customer care|കസ്റ്റമർ കെയർ|ഹെൽപ്പ്|ഹെൽപ്|\bhelp\b|പരാതി|കംപ്ലൈന്റ്|കമ്പ്ലൈന്റ്|complain|റീഫണ്ട്|\brefund|പണം തിരിച്ച്|പൈസ തിരിച്ച്|കാശ് തിരിച്ച്|ഫോൺ നമ്പർ|phone number|\bcontact\b/.test(t);
       var issue = /(ഓർഡർ|ഭക്ഷണം|ഐറ്റം).*(തെറ്റ്|കിട്ടിയില്ല|വന്നില്ല|ലേറ്റ്|താമസ|ചീത്ത|കേടായ|കുറവ്)|(തെറ്റ്|കിട്ടിയില്ല|വന്നില്ല|ലേറ്റ്|താമസ|ചീത്ത|കേടായ|കുറവ്).*(ഓർഡർ|ഭക്ഷണം|ഐറ്റം)|\b(wrong|missing|late|cold|stale)\b/.test(t);
+      // "customer support WhatsApp number വേണം": no number is read out - WhatsApp opens straight on the support number with "Hi" typed in.
+      if (!cancel && /വാ(ട്ട്|ട്)സ്?ാ?(ആ|അ)?പ്പ്?|whats ?app|watsapp|whatsap/.test(t) && (help || /നമ്പർ|number|ഹായ്|\bhi\b|contact|കോൺടാക്ട്/.test(t))) { waSupport(); return true; }
       if (!(cancel || help || issue)) return false;
       var ob = activeOrder(), ph = String(window.SUPPORT_PHONE || '').trim();
       if (cancel) {
@@ -32408,6 +32423,237 @@ body:has(#nv-ov.on) #nv-fab{display:none !important}
       speakReply(!found.exact ? 'ഇതാ, നിങ്ങൾക്ക് ഇഷ്ടപ്പെടാവുന്ന കിടിലൻ ഐറ്റംസ്. താഴെ നിന്ന് തിരഞ്ഞെടുക്കൂ.' : add ? 'ഏത് കടയിൽ നിന്ന് വേണം?' : (said ? said + ' ഉണ്ട്. ' : 'ഉണ്ട്. ') + 'താഴെ നിന്ന് തിരഞ്ഞെടുക്കൂ.');
       showList(found.list, add);
       // voice search only lists results in this sheet: it never opens the food card or types into the app's search bar
+    }
+    // ---- Kind-of-dish questions: "വെജ് ഐറ്റംസ് ഉണ്ടോ", "ചിക്കൻ ഐറ്റംസ്", "ബീഫ് ഐറ്റംസ് ഉണ്ടോ", "non veg" ----
+    // Menu items have no veg flag, so the kind is read from each item's name + description. Restaurants only (a grocery shop is never listed).
+    // Here "veg" means vegetarian DISHES (never the grocery vegetables: those are പച്ചക്കറി / vegetable).
+    var CAT_NAME = { veg: 'വെജ്', nonveg: 'നോൺ വെജ്', chicken: 'ചിക്കൻ', beef: 'ബീഫ്', mutton: 'മട്ടൻ', fish: 'മീൻ', prawn: 'ചെമ്മീൻ', seafood: 'സീഫുഡ്', egg: 'മുട്ട' };
+    var RX_CAT = {
+      chicken: /\bchi(ck|kk|k|c)en|\bkozhi(?!kod)|കോഴി(?!ക്കോട്)|ചിക്കൻ|ചിക്കന്|\balfaham|\balfam\b|അൽഫാം|\bbroast|\bshawai|ഷവായി/,
+      beef: /\bbeef|ബീഫ്|\bpothu\b|പോത്ത്|\bbuffalo/,
+      mutton: /\bmutton|\bgoat\b|\blamb\b|മട്ടൻ|ആട്ടിറച്ചി|ആട്(?!ട)/,
+      prawn: /\bprawn|\bshrimp|\bchemmeen|ചെമ്മീൻ|കൊഞ്ച്|\bkonju/,
+      fish: /\bfish|\bmeen\b|\bkarimeen|\bneymeen|\bnei ?meen|\bayala\b|\bmathi\b|\bsardine|\bmackerel|\btuna\b|\bpomfret|\bsalmon|\bnethili|\bavoli|\bayakoora|\bayakkoora|\bkingfish|\btilapia|\bsurmai|മീൻ|ഫിഷ്|അയല|മത്തി|അയക്കൂറ|നെയ്മീൻ|കരിമീൻ|ചൂര(?!ൽ)/,
+      egg: /\begg(?!plant|less)|\bmutta\b|മുട്ട|\bomelet|\bomlet|ഓംലറ്റ്|ഓംലെറ്റ്|\bbull'?s ?eye|\bkalakki/
+    };
+    var RX_SEAX = /\bsquid|\bcalamari|\bcrab\b|\bnjandu|ഞണ്ട്|\bkakka\b|കക്ക|\blobster|\bmussel|\boyster|\bkallummakkaya|കല്ലുമ്മക്കായ/;
+    var RX_OTHERNV = /non[ -]?veg|നോൺ ?വെജ്|\bkebab|\bkabab|\bkabeb|കബാബ്|\bshawarma|ഷവർമ|\bsausage|\bbacon|\bpork|\bham\b|\bduck|\btharavu|താറാവ്|\bliver|\bkaleji|\bmeat|ഇറച്ചി|മാംസ/;
+    var RX_NONVEG = new RegExp([RX_CAT.chicken, RX_CAT.beef, RX_CAT.mutton, RX_CAT.prawn, RX_CAT.fish, RX_CAT.egg, RX_SEAX, RX_OTHERNV].map(function (r) { return r.source; }).join('|'));
+    var RX_SEAFOOD = new RegExp([RX_CAT.fish, RX_CAT.prawn, RX_SEAX].map(function (r) { return r.source; }).join('|'));
+    // dishes that may be veg OR non-veg: they are not called veg unless the name/description says veg
+    var RX_AMB = /\bbiriyani|\bbiryani|\bmandi|\bmandhi|\bmandy|\bkuzhimandi|\bmachboos|\bmachbous|\bpollichathu|\bmeals\b|\bfried rice|\bnoodles|\bchow ?mein|\bmanchurian|\bgrill|\bplatter|\bcombo|ബിരിയാണി|മന്തി|ഊണ്|പൊള്ളിച്ച|ഫ്രൈഡ് റൈസ്|നൂഡിൽസ്|കോംബോ/;
+    var RX_VEGOK = /\bveg\b|\bveg[ -]|vegetarian|vegetable|veggie|\bpaneer|\bgobi|\bmushroom|\baloo|\bdal\b|\bdhal|\bsambar|\bidli|\bidly|\bdosa|\bputtu|\bappam|\bupma|\buppuma|\bpoori|\bpuri\b|\bchapati|\bchappathi|പനീർ|വെജ്|വേജ്|മഷ്റൂം|ഗോബി|വെജിറ്റ|സാമ്പാർ|ഇഡ്ഡലി|ദോശ|പുട്ട്|അപ്പം|ഉപ്പുമാവ്|ചപ്പാത്തി/;
+    function catScore(c, nm, ds) {   // 0 = not this kind, 2 = sure (name says so), 1 = likely
+      var tx = nm + ' ' + ds;
+      if (c === 'veg') {
+        if (RX_NONVEG.test(tx)) return 0;
+        var ev = RX_VEGOK.test(tx);
+        if (RX_AMB.test(nm) && !ev) return 0;
+        return ev ? 2 : 1;
+      }
+      var rx = c === 'nonveg' ? RX_NONVEG : (c === 'seafood' ? RX_SEAFOOD : RX_CAT[c]);
+      if (!rx) return 0;
+      if (rx.test(nm)) return 2;
+      return rx.test(ds) ? 1 : 0;
+    }
+    function catItems(cats, scoreFn, pool) {
+      var rows = [];
+      (pool || allItems()).forEach(function (x) {
+        if (!pool && isGroX(x)) return;
+        var nm = String(x.it.name || '').toLowerCase(), ds = String(x.it.desc || '').toLowerCase(), sc = 0;
+        if (scoreFn) sc = scoreFn(x, nm, ds); else cats.forEach(function (c) { sc = Math.max(sc, catScore(c, nm, ds)); });
+        if (sc) rows.push({ x: x, sc: sc });
+      });
+      if (!rows.length) return [];
+      var by = {}, order = [];
+      rows.forEach(function (o) { var id = o.x.r.id; if (!by[id]) { by[id] = []; order.push(id); } by[id].push(o); });
+      order.forEach(function (id) { by[id].sort(function (a, b) { return b.sc - a.sc; }); });
+      var km = function (id) { var k = null; try { k = neshShopKm(by[id][0].x.r); } catch (e) {} return k == null ? 1e9 : k; };
+      var openIds = order.filter(function (id) { return !by[id][0].x.closed; }).sort(function (a, b) { return km(a) - km(b); });
+      var shutIds = order.filter(function (id) { return by[id][0].x.closed; }).sort(function (a, b) { return km(a) - km(b); });
+      var out = [];
+      [openIds, shutIds].forEach(function (ids) {   // open shops first, one dish per shop in turn so the list shows variety
+        var round = 0, more = true;
+        while (out.length < 20 && more) {
+          more = false;
+          ids.forEach(function (id) { if (out.length < 20 && by[id][round]) { out.push(by[id][round].x); more = true; } });
+          round++;
+        }
+      });
+      return out;
+    }
+    var CAT_WORDS = [
+      ['veg', /^(veg|vegetarian|വെജ്?|വേജ്?|വെജ്ജ്?|വെജിറ്റേറിയ(ൻ|ന്|ന)|വെജിടേറിയ(ൻ|ന്|ന))$/],
+      ['chicken', /^(chicken|chickens|chikken|chiken|ചിക്ക(ൻ|ന്|ന)|ചിക്കെൻ|കോഴിയ?)$/],
+      ['beef', /^(beef|ബീഫ്?|പോത്ത്?)$/],
+      ['mutton', /^(mutton|മട്ട(ൻ|ന്|ന)|ആട്?)$/],
+      ['prawn', /^(prawns?|shrimps?|ചെമ്മീ(ൻ|ന്|ന)|കൊഞ്ച്?)$/],
+      ['seafood', /^(seafoods?|സീഫുഡ്?)$/],
+      ['fish', /^(fish|ഫിഷ്?|മീ(ൻ|ന്|ന))$/],
+      ['egg', /^(eggs?|മുട്ടയ?|മുട്ട)$/]
+    ];
+    // groups of items: drinks, juice, desserts ... (third value: may be said without the word "items")
+    var GRP_NAME = { drinks: 'ഡ്രിങ്ക്സ്', juice: 'ജ്യൂസ്', shake: 'ഷേക്ക്', dessert: 'ഡെസേർട്ട്', snacks: 'സ്നാക്സ്', breakfast: 'ബ്രേക്ക്ഫാസ്റ്റ്', icecream: 'ഐസ്ക്രീം', biriyani: 'ബിരിയാണി', fruits: 'പഴങ്ങൾ', vegetables: 'പച്ചക്കറി', dairy: 'പാൽ ഉൽപ്പന്നങ്ങൾ', spices: 'മസാല', bakery: 'ബേക്കറി', soup: 'സൂപ്പ്', salad: 'സലാഡ്', arabian: 'അറേബ്യൻ', chinese: 'ചൈനീസ്', northindian: 'നോർത്ത് ഇന്ത്യൻ', meals: 'ഊണ്', fastfood: 'ഫാസ്റ്റ് ഫുഡ്' };
+    var GRP_WORDS = [
+      ['drinks', /^(drinks?|beverages?|ഡ്രിങ്ക്സ്?|ഡ്രിങ്ക്|ശീതളപാനീയ(ം|ങ്ങൾ)?|പാനീയ(ം|ങ്ങൾ)?)$/, true],
+      ['juice', /^(juices?|ജ്യൂസ്?(കൾ)?)$/, false],
+      ['shake', /^(shakes?|ഷേക്ക്?(സ്)?)$/, false],
+      ['dessert', /^(desserts?|sweets?|ഡെസേർട്ട്?(സ്)?|ഡസേർട്ട്?(സ്)?|മധുര(ം|പലഹാരങ്ങൾ|ങ്ങൾ)?)$/, true],
+      ['snacks', /^(snacks?|സ്നാക്സ്?|സ്നാക്ക്?|പലഹാര(ം|ങ്ങൾ)?|ചായക്കടി)$/, true],
+      ['breakfast', /^(breakfast|tiffin|ബ്ര[േെ]ക്ക?്?ഫാസ്റ്റ്?|പ്രഭാതഭക്ഷണം|ടിഫിൻ)$/, true],
+      ['icecream', /^(icecreams?|ഐസ്ക്രീം(സ്)?|ഐസ്ക്രീമ?)$/, false],
+      ['biriyani', /^(biriyanis?|biryanis?|briyani|ബിരിയാണി(കൾ)?|ബിരിയാണ)$/, false],
+      ['fruits', /^(fruits?|പഴങ്ങൾ|പഴവർഗ്ഗങ്ങൾ|പഴവർഗങ്ങൾ|ഫ്രൂട്ട്സ്?)$/, true],
+      ['vegetables', /^(vegetables?|veggies|വെജിറ്റബിൾ(സ്)?|പച്ചക്കറി(കൾ)?|പച്ചക്കറിയ?)$/, true],
+      ['dairy', /^(dairy|പാലുൽപ്പന്നങ്ങൾ|പാൽ ഉൽപ്പന്നങ്ങൾ)$/, true],
+      ['spices', /^(spices?|masalas?|സ്പൈസസ്?|മസാല(കൾ)?|സുഗന്ധവ്യഞ്ജനങ്ങൾ)$/, false],
+      ['bakery', /^(bakery|bakeries|ബേക്കറി)$/, true],
+      ['soup', /^(soups?|സൂപ്പ്?(കൾ)?)$/, false],
+      ['salad', /^(salads?|സലാഡ്?(കൾ)?|സാലഡ്?)$/, false],
+      ['arabian', /^(arabian|arabic|അറേബ്യൻ|അറബിക്?|അറബി)$/, false],
+      ['chinese', /^(chinese|ചൈനീസ്?)$/, false],
+      ['northindian', /^(northindian|നോർത്തിന്ത്യൻ|നോർത്ത്ഇന്ത്യൻ)$/, true],
+      ['meals', /^(meals|lunch|ഊണ്|ഉച്ചഭക്ഷണം|ലഞ്ച്)$/, true],
+      ['fastfood', /^(fastfood|ഫാസ്റ്റ്ഫുഡ്?)$/, true]
+    ];
+    var RX_GRP = {
+      drinks: /juice|shake|lassi|soda|\btea\b|coffee|\bmilk|drink|sharbat|sarbath|sarbat|falooda|faluda|mojito|\blime\b|lemon|cola\b|\bcoke|pepsi|sprite|smoothie|buttermilk|badam|water\b|chai\b|cappuccino|latte|mocktail|cooler|punch|nannari|ജ്യൂസ്|ഷേക്ക്|ലസ്സി|സോഡ|ചായ|കാപ്പി|കോഫി|സർബത്ത്|ഫലൂദ|ഡ്രിങ്ക്|കോള|മോര്/,
+      juice: /juice|ജ്യൂസ്/,
+      shake: /shake|ഷേക്ക്/,
+      dessert: /dessert|ice ?cream|\bcake|pudding|payasam|halwa|brownie|gulab|jamun|\bsweet|kulfi|ഡെസേർട്ട്|ഐസ് ?ക്രീം|കേക്ക്|പായസം|പുഡ്ഡിംഗ്|മധുരം|ഹൽവ/,
+      snacks: /snack|samosa|cutlet|\bvada|bonda|pazham ?pori|bajji|\bpuff|sandwich|\broll\b|fries|nuggets|momos|spring roll|ലഘുഭക്ഷണം|സ്നാക്സ്|വട|സമോസ|കട്ലറ്റ്|ബജി|പഴംപൊരി|പഫ്സ്/,
+      breakfast: /breakfast|\bidli|\bidly|\bdosa|\bputtu|\bappam|\bupma|\buppuma|\bpoori|\bpuri\b|ബ്രേക്ക്ഫാസ്റ്റ്|ഇഡ്ഡലി|ദോശ|പുട്ട്|അപ്പം|ഉപ്പുമാവ്|പൂരി/,
+      icecream: /ice ?cream|kulfi|ഐസ് ?ക്രീം/,
+      biriyani: /biriyani|biryani|ബിരിയാണി/,
+      fruits: /\bfruit|apple|banana|mango|orange|grape|papaya|pineapple|watermelon|pomegranate|\bguava|melon|kiwi|\bpear\b|\bdates\b|\bfig\b|strawberry|ആപ്പിൾ|പഴം|മാങ്ങ|ഓറഞ്ച്|മുന്തിരി|പപ്പായ|തണ്ണിമത്തൻ|പൈനാപ്പിൾ|മാതളം/,
+      vegetables: /vegetable|tomato|onion|potato|carrot|beetroot|cabbage|cucumber|brinjal|okra|beans|pumpkin|garlic|ginger|spinach|cauliflower|capsicum|drumstick|തക്കാളി|ഉള്ളി|സവാള|ഉരുളക്കിഴങ്ങ്|ക്യാരറ്റ്|കാരറ്റ്|വെണ്ടക്ക|വഴുതന|പയർ|കാബേജ്|വെള്ളരി|മത്തങ്ങ|ചീര|പച്ചക്കറി/,
+      dairy: /\bmilk|curd|yogurt|yoghurt|butter|cheese|paneer|\bghee|cream|lassi|പാൽ|തൈര്|വെണ്ണ|ചീസ്|നെയ്യ്|പനീർ/,
+      spices: /masala|spice|powder|chilli|chili|turmeric|pepper|cumin|coriander|cardamom|cinnamon|clove|മസാല|മുളക്|മഞ്ഞൾ|കുരുമുളക്|ജീരകം|മല്ലി|ഏലക്ക|പൊടി/,
+      bakery: /bread|\bbun\b|\bcake|biscuit|cookie|rusk|pastry|croissant|doughnut|donut|muffin|ബ്രെഡ്|ബൺ|കേക്ക്|ബിസ്കറ്റ്|പേസ്ട്രി/,
+      soup: /soup|സൂപ്പ്/,
+      salad: /salad|സലാഡ്|സാലഡ്/,
+      arabian: /mandi|mandhi|alfaham|alfam|shawarma|shawai|kabsa|kuzhimandi|mandy|machboos|broast|hummus|falafel|arabian|arabic|grill|മന്തി|അൽഫാം|ഷവർമ|ഷവായി|കുഴിമന്തി/,
+      chinese: /chinese|noodles|chow ?mein|manchurian|fried rice|schezwan|szechuan|hakka|chilli chicken|chilly|dragon|momos|ചൈനീസ്|നൂഡിൽസ്|ഫ്രൈഡ് റൈസ്/,
+      northindian: /naan|\broti\b|butter chicken|paneer|tikka|\bdal\b|dhal|chole|bhatura|kulcha|tandoori|palak|rajma|biryani masala|thali|north indian|നാൻ|റൊട്ടി|പനീർ|ടിക്ക|തന്തൂരി/,
+      meals: /\bmeals\b|\bthali\b|lunch|ഊണ്|ഉച്ചഭക്ഷണം/,
+      fastfood: /burger|pizza|sandwich|fries|\broll\b|wrap|nuggets|hot dog|shawarma|momos|ബർഗർ|പിസ്സ|സാൻഡ്വിച്ച്|ഫ്രൈസ്/
+    };
+    var RX_ITEMW = /^(items?|ഐറ്റംസ്?|ഐറ്റം|ഐറ്റെംസ്?|ഐറ്റങ്ങൾ|ഐറ്റങ്ങള്|ഇനങ്ങൾ|ഇനം|dish|dishes|foods?|ഫുഡ്|ഫുഡ്സ്|ഭക്ഷണം|ഭക്ഷണങ്ങൾ|വിഭവം|വിഭവങ്ങൾ|menu|മെനു|സാധനങ്ങൾ|സാധനം|products?|പ്രോഡക്ട്സ്?)$/;
+    var RX_ALLW = /^(എല്ലാ|എല്ലാം|എല്ലാത്തരം|all|everything|മുഴുവൻ)$/;
+    var RX_FILL = /^(ഉള്ള|ഉള്ളത്|ഉള്ളതൊക്കെ|എന്തൊക്കെയ?|ഏതൊക്കെയ?|എന്തെല്ലാമ?|ഏതെല്ലാമ?|എന്തെങ്കിലും|വല്ലതും|ഇപ്പോൾ|ഇപ്പോ|ഇന്ന്|ഇന്നത്തെ|ഇവിടെ|എനിക്ക്|ഒരു|ഒന്ന്|കാണിക്കൂ|കാണിക്ക്|കാണിക്കുമോ|തരൂ|തരുമോ|തരാമോ|കിട്ടുമോ|കിട്ടും|വേണം|വേണോ|പറയൂ|പറയാമോ|നോക്കൂ|നോക്ക്|ഇല്ലേ|ഇല്ലയോ|നെഷിൽ|ആപ്പിൽ|ആ|ഈ|ആണ്|ആയ|ഉം|ഒക്കെ|മാത്രം|any|some|have|there|is|are|do|you|what|which|got|available|please|show|me|i|want|need|give|list|the|a|in|of|to|see|your|tell|about|and|with|only)$/;
+    var ML_CASE = /(ിന്റെ|ിൻ്റെ|ന്റെ|ൻ്റെ|യുടെ|ുടെ|യിൽ|ിൽ|യും|ും|യെ|ിനെ|യോട്)$/;
+    // Reads a sentence that asks for a WHOLE KIND of item. Returns {cats, groups, xs, all} or null.
+    //   cats   = veg / chicken / beef ...      groups = drinks / juice / desserts / snacks / breakfast ...
+    //   xs     = any other word (watermelon, ചക്ക, തണ്ണിമത്തൻ ...) = "everything that has this in it"   all = "all items"
+    // A named dish ("chicken biriyani", "veg biriyani") is never a kind here: it has extra words, so it keeps the normal dish search.
+    function kindDetect(raw) {
+      var t = clean(raw);
+      if (!t || t.length > 90) return null;
+      t = t.replace(/ഐസ് ?ക്രീം/g, 'ഐസ്ക്രീം').replace(/\bice cream\b/g, 'icecream').replace(/\bcool ?drinks?\b/g, 'drinks').replace(/കൂൾ ?ഡ്രിങ്ക്സ്?/g, 'ഡ്രിങ്ക്സ്').replace(/\bmilk ?shakes?\b/g, 'shake').replace(/മിൽക്ക് ?ഷേക്ക്/g, 'ഷേക്ക്');
+      var cats = [], groups = [], xs = [], standalone = false, itemsW = false, allW = false, qW = false, hasNon = false, NONRX = /\bnon ?veg(etarian)?\b|നോൺ ?(വെജ്|വേജ്|വെജ|വേജ)/g;
+      if (NONRX.test(t)) { hasNon = true; t = t.replace(NONRX, ' '); }
+      var toks = t.split(' ').filter(Boolean);
+      for (var i = 0; i < toks.length; i++) {
+        var w = toks[i], base = w.replace(/(ുണ്ടോ|ുണ്ട്|ഉണ്ടോ|ഉണ്ട്)$/, '');
+        if (!base) continue;
+        var forms = [w, base, base.replace(/ും$/, ''), base.replace(ML_CASE, '')];
+        var hit = false, k;
+        for (k = 0; k < CAT_WORDS.length && !hit; k++) {
+          if (forms.some(function (f) { return CAT_WORDS[k][1].test(f); })) { if (cats.indexOf(CAT_WORDS[k][0]) < 0) cats.push(CAT_WORDS[k][0]); hit = true; }
+        }
+        for (k = 0; k < GRP_WORDS.length && !hit; k++) {
+          if (forms.some(function (f) { return GRP_WORDS[k][1].test(f); })) { if (groups.indexOf(GRP_WORDS[k][0]) < 0) groups.push(GRP_WORDS[k][0]); if (GRP_WORDS[k][2]) standalone = true; hit = true; }
+        }
+        if (hit) continue;
+        if (forms.some(function (f) { return RX_ITEMW.test(f); })) { itemsW = true; continue; }
+        if (forms.some(function (f) { return RX_ALLW.test(f); })) { allW = true; continue; }
+        if (forms.some(function (f) { return /^(എന്തൊക്കെയ?|ഏതൊക്കെയ?|എന്തെല്ലാമ?|ഏതെല്ലാമ?|what|which|വല്ലതും|എന്തെങ്കിലും)$/.test(f); })) { qW = true; continue; }
+        if (forms.some(function (f) { return RX_FILL.test(f); })) continue;
+        if (/[0-9]/.test(w) || w.length < 2 || xs.length >= 3) return null;
+        xs.push(/[\u0d00-\u0d7f]/.test(w) ? base.replace(ML_CASE, '') : w);
+      }
+      if (hasNon) { cats = cats.filter(function (c) { return c !== 'veg'; }); if (!cats.length) cats = ['nonveg']; }
+      if (cats.length) {
+        if (groups.length || xs.length) return null;
+        if (cats.indexOf('veg') >= 0 && cats.length > 1) return null;
+        var wide = cats[0] === 'veg' || cats[0] === 'nonveg';
+        if (!wide && !itemsW) return null;   // a bare "chicken ഉണ്ടോ" keeps working exactly as before
+        return { cats: cats, groups: [], xs: [], all: false };
+      }
+      if (xs.length) return (itemsW || qW) ? { cats: [], groups: groups, xs: xs, all: false } : null;   // "<anything> items / എന്തൊക്കെ ഉണ്ട്"
+      if (groups.length) return (itemsW || standalone || qW) ? { cats: [], groups: groups, xs: [], all: false } : null;
+      if (itemsW || qW || allW) return { cats: [], groups: [], xs: [], all: true };
+      return null;
+    }
+    function catDetect(raw) { var k = kindDetect(raw); return (k && k.cats.length) ? k.cats : null; }
+    function catShow(cats, text, force) {
+      var nm = cats.map(function (c) { return CAT_NAME[c]; }).join(', ');
+      var list = catItems(cats);
+      if (!list.length) {
+        if (!force && cats[0] !== 'veg' && cats[0] !== 'nonveg') return false;   // let the normal search try
+        speakReply('ക്ഷമിക്കണം, ' + nm + ' ഐറ്റംസ് ഇപ്പോൾ കാണുന്നില്ല. വേറെ ഐറ്റം പറയാമോ?');
+        return true;
+      }
+      speakReply('ഉണ്ട്, ' + nm + ' ഐറ്റംസ് ഇതാ. താഴെ നിന്ന് തിരഞ്ഞെടുക്കൂ.');
+      showList(list, false);
+      return true;
+    }
+    // Shows a whole kind of item: a kind of dish (cats), a group (drinks ...), everything with a word in it (xs), or all items.
+    // Returns true when it answered. force = the AI asked for it, so "nothing found" is answered here too.
+    function kindShow(k, text, force) {
+      if (k.cats.length) return catShow(k.cats, text, force);
+      var list = [], exactAll = true, grx = k.groups.map(function (g) { return RX_GRP[g]; });
+      var foodPool = allItems().filter(function (x) { return !isGroX(x); });
+      var groPool = allItems().filter(isGroX);
+      var inGrp = function (x) { var tx = (String(x.it.name || '') + ' ' + String(x.it.desc || '')).toLowerCase(); return grx.some(function (rx) { return rx.test(tx); }); };
+      if (k.all) {
+        list = catItems([], function () { return 1; }, foodPool);
+      } else if (!k.xs.length) {
+        var sf = function (x, nm, ds) { return grx.some(function (rx) { return rx.test(nm); }) ? 2 : (grx.some(function (rx) { return rx.test(ds); }) ? 1 : 0); };
+        var groG = k.groups.some(function (g) { return g === 'fruits' || g === 'vegetables' || g === 'dairy' || g === 'spices'; });   // grocery groups: the NESH Store first
+        list = groG ? catItems([], sf, groPool) : catItems([], sf, foodPool);
+        if (!list.length) list = groG ? catItems([], sf, foodPool) : catItems([], sf, groPool);
+      } else {
+        var f = null; try { f = search(k.xs.join(' ')); } catch (e) {}
+        if (f && f.list && f.list.length) { list = f.list; exactAll = !!f.exact; }
+        if (!list.length) {   // nothing sounds alike: plain word search in the item names / descriptions (any word, any language)
+          var ws = k.xs.map(function (w) { return String(w).toLowerCase().replace(/[^a-z\u0d00-\u0d7f]/g, ''); }).filter(function (w) { return w.length >= 3; });
+          var wsf = function (x, nm, ds) { return ws.some(function (w) { return nm.indexOf(w) >= 0; }) ? 2 : (ws.some(function (w) { return ds.indexOf(w) >= 0; }) ? 1 : 0); };
+          if (ws.length) { list = catItems([], wsf, foodPool); if (!list.length) list = catItems([], wsf, groPool); exactAll = true; }
+        }
+        if (grx.length) list = list.filter(inGrp);
+      }
+      if (!list.length) {
+        if (!force) return false;   // not sure: let the AI read it
+        speakReply('ക്ഷമിക്കണം, അത് ഇപ്പോൾ കാണുന്നില്ല. വേറെ ഐറ്റം പറയാമോ?');
+        return true;
+      }
+      var food = list.filter(function (x) { return !isGroX(x); }), gro = list.filter(isGroX);
+      var said = k.xs.filter(function (w) { return /[\u0d00-\u0d7f]/.test(w); }).join(' ') + ' ' + k.groups.map(function (g) { return GRP_NAME[g]; }).join(' ');
+      said = said.trim();
+      if (food.length) {
+        speakReply(exactAll ? ('ഉണ്ട്, ' + (said ? said + ' ' : '') + 'ഐറ്റംസ് ഇതാ. താഴെ നിന്ന് തിരഞ്ഞെടുക്കൂ.') : 'ഇതാ, ഇതുപോലുള്ള ഐറ്റംസ്. താഴെ നിന്ന് തിരഞ്ഞെടുക്കൂ.');
+        showList(food.slice(0, 20), false);
+        return true;
+      }
+      if (gro.length && showStoreItems(gro)) {
+        speakReply(exactAll ? 'ഉണ്ട്, ഇതാ. ആഡ് ബട്ടൺ അമർത്തി ചേർക്കൂ.' : 'ഇതാ, ഇതുപോലുള്ള ഐറ്റംസ്. ആഡ് ബട്ടൺ അമർത്തി ചേർക്കൂ.');
+        return true;
+      }
+      return false;
+    }
+    function catAnswer(text) {
+      try {
+        if (!allItems().length) return false;
+        var k = kindDetect(text);
+        if (!k) { var al = heardAlts || []; for (var q = 0; q < al.length && q < 5 && !k; q++) k = kindDetect(al[q]); }
+        if (!k) return false;
+        if (!kindShow(k, text, false)) return false;
+        var what = k.cats.concat(k.groups, k.xs).join(' and ') || 'all items';
+        remember(text, JSON.stringify({ meaning: 'customer asked to see ' + what + ' (a whole kind of item, not one dish)', action: 'search', terms: [] }));
+        setAi('app', 'ഫോൺ മെനു തിരച്ചിൽ (AI വിളിച്ചില്ല): ' + what);
+        return true;
+      } catch (e) { return false; }
     }
     // Unsure match (or nothing matched): the AI reads the sentence like a person would, fixes the speech-to-text spelling,
     // and gives the item's English names; those are matched against the REAL menu, so only real items are ever shown.
@@ -33178,6 +33424,9 @@ body:has(#nv-ov.on) #nv-fab{display:none !important}
           } catch (e) {}
           remember(text, JSON.stringify(j));
           j.spoken = text;
+          // the AI saw a whole kind of dish (veg / chicken / beef ...): list those dishes from the real menus
+          try { if (j.category && CAT_NAME[j.category] && catShow([j.category], text, true)) return; } catch (ce) {}
+          try { if (j.browse) { var kb = kindDetect(String(j.browse) + ' items'); if (kb && kindShow(kb, text, true)) return; } } catch (be) {}
           // Two or more grocery names said in one sentence: always a list, whatever the AI called it.
           if (!multiWanted(j) && ['cart', 'orders', 'taxi', 'home'].indexOf(j.action) < 0) {
             try {
@@ -33262,6 +33511,8 @@ body:has(#nv-ov.on) #nv-fab{display:none !important}
       if (techBlocked(t)) { setAi('app', 'ഫോൺ ഉത്തരം (AI വിളിച്ചില്ല): സുരക്ഷാ നിയമം'); localAnswer0(text); return; }
       var fixed = [reasonAnswer, lastCallAnswer, supportAnswer, trackAnswer];
       for (var i = 0; i < fixed.length; i++) { try { if (fixed[i](t)) { setAi('app', 'ഫോൺ ഉത്തരം (AI വിളിച്ചില്ല): സപ്പോർട്ട്/ട്രാക്ക് നിയമം'); remember(text, 'handled by app'); return; } } catch (e) {} }
+      if (catAnswer(text)) return;   // "veg / chicken / beef ... ഐറ്റംസ് ഉണ്ടോ": a whole kind of dish
+      if (/(^| )(items?|ഐറ്റംസ്?|ഐറ്റങ്ങൾ|ഐറ്റം|ഐറ്റെംസ്?)( |$)/.test(t)) { aiAgent(text); return; }   // "<anything> ഐറ്റംസ് ഉണ്ടോ" not understood on the phone: the AI reads it (no single-dish quick search)
       if (!LISTY.test(text) && fastSearch(text, t)) return;   // numbers / kilo / several items: always the AI, which splits the list
       aiAgent(text);
     }
