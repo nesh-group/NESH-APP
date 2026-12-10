@@ -33132,28 +33132,45 @@ body:has(#nv-ov.on) #nv-fab{display:none !important}
       showMulti(groups, missing);
     }
     // AI first: one call with the conversation so far. If it fails, the old in-app brain answers.
+    // v13: queue. If the customer talks again while an AI answer is still on its way (slow internet), the new sentence waits
+    // and is sent right after, in the same order. A late answer is no longer thrown away because the mic was opened again.
+    var aiBusy = false, aiSeq = 0, pendQ = [];
+    function aiRelease() { aiBusy = false; if (pendQ.length) setTimeout(drainQ, 1200); }
+    function drainQ() {
+      if (aiBusy || !pendQ.length) return;
+      var q = pendQ.shift();
+      try { heardAlts = q.a; altsBase = q.b; } catch (e) {}
+      handle0(q.t);
+      if (!aiBusy && pendQ.length) setTimeout(drainQ, 1200);
+    }
+    // the answer waits while the customer is in the middle of saying something (at most 25 s)
+    function whenQuiet(fn) {
+      var n = 0;
+      (function go() { if (listening && heard && n++ < 83) { setTimeout(go, 300); return; } fn(); })();
+    }
     function aiAgent(text) {
-      var my = ttsSeq, done = false;
+      var my = aiSeq, done = false; aiBusy = true;
       if (Date.now() - histAt > 600000) hist = [];
       rep.textContent = '…';
       var t0 = Date.now();
       setAi('wait', 'AI: വിളിക്കുന്നു…');
       function fallback(why) {
-        if (done) return; done = true; clearTimeout(timer); if (my !== ttsSeq) return;
+        if (done) return; done = true; clearTimeout(timer); aiRelease(); if (my !== aiSeq) return;
         var r = (why && why.message) ? why.message : (typeof why === 'string' ? why : 'സമയം കഴിഞ്ഞു (13 സെക്കൻഡ്)');
-        setAi('bad', 'AI ✗ പരാജയം: ' + r + ' → ഫോൺ ഉത്തരം');
-        try { if (localAnswer(text)) return; } catch (e) {} show('slow');
+        whenQuiet(function () {
+          if (my !== aiSeq) return;
+          setAi('bad', 'AI ✗ പരാജയം: ' + r + ' → ഫോൺ ഉത്തരം');
+          try { if (localAnswer(text)) return; } catch (e) {} show('slow');
+        });
       }
       var timer = setTimeout(fallback, 13000);
       fetch(WORKER, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text: text, agent: true, history: hist, ctx: { taxi: taxiOk() },
           // the customer talks Malayalam + English mixed; the phone's other possible spellings help the AI to read it; the AI must answer in Malayalam only
           input_lang: 'ml-en-mixed', reply_lang: 'ml', alts: (function () { try { return (heardAlts || []).slice(0, 5).map(function (a) { return (altsBase + ' ' + a).trim(); }); } catch (e) { return []; } })() }) })
         .then(function (r) { if (!r.ok) throw new Error('Worker HTTP ' + r.status); return r.json(); })
-        .then(function (j) {
-          if (done) return;
-          if (my !== ttsSeq) { done = true; clearTimeout(timer); return; }
-          if (!j || !j.action) { fallback('AI മറുപടി ശരിയല്ല'); return; }
-          done = true; clearTimeout(timer);
+        .then(function (j) { if (done) return; if (!j || !j.action) { fallback('AI മറുപടി ശരിയല്ല'); return; } done = true; clearTimeout(timer); aiRelease(); if (my !== aiSeq) return; whenQuiet(function () { if (my === aiSeq) onReply(j); }); })
+        .catch(fallback);
+      function onReply(j) {
           try {
             var dbg = j.dbg || {};
             setAi('ok', 'AI ✓ ' + ((Date.now() - t0) / 1000).toFixed(1) + 's · ' + j.action +
@@ -33219,11 +33236,21 @@ body:has(#nv-ov.on) #nv-fab{display:none !important}
           if (j.action === 'taxi') { if (!taxiOk()) { speakReply(j.say || 'ക്ഷമിക്കണം, ടാക്സി ഇവിടെ ലഭ്യമല്ല.'); return; } taxiNav(); return; }
           if (j.action === 'home') { nav('ശരി, ഹോം പേജിലേക്ക് പോകാം.', goToCategoryScreen); return; }
           if (j.say) speakReply(j.say); else show('other');
-        })
-        .catch(fallback);
+      }
     }
 
     function handle(text) {
+      text = (text || '').trim();
+      if (!text) return;
+      if (aiBusy) {   // an answer is still on its way: keep this sentence, send it right after (same order)
+        pendQ.push({ t: text, a: (heardAlts || []).slice(0, 5), b: altsBase });
+        say.textContent = text; hint.textContent = 'മുമ്പത്തേത് കഴിഞ്ഞ് ഇതും അയക്കും';
+        return;
+      }
+      handle0(text);
+    }
+    function handle0(text) {
+      aiSeq++;
       text = (text || '').trim();
       if (!text) return;
       say.textContent = text;
@@ -33258,7 +33285,7 @@ body:has(#nv-ov.on) #nv-fab{display:none !important}
 
     // Speech recognition (Malayalam)
     var SR = window.SpeechRecognition || window.webkitSpeechRecognition, rec = null, listening = false;
-    var NOTHING_MS = 30 * 60 * 1000, PAUSE_MS = 3000;   // no speech at all / silence after speaking (2.2 s: quick answer, still room for a short pause; tap mic/NESH to send at once)
+    var NOTHING_MS = 30 * 60 * 1000, PAUSE_MS = 4000;   // no speech at all / silence after speaking (4 s: quick answer, still room for a short pause; tap mic/NESH to send at once)
     var turn = 0, quiet = null, heard = '';
 
     // ---- In-app (Android WebView) voice: WebView has no Web Speech API, so the voice is recorded with MediaRecorder
@@ -33271,7 +33298,7 @@ body:has(#nv-ov.on) #nv-fab{display:none !important}
     // older app builds do not have it and keep using the recording + server path below.
     var NS = null; try { NS = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.SpeechRecognition; } catch (e) {}
     var NATSR = !!(isNat && NS && NS.start);
-    var brFails = 0, heardAlts = [], altsBase = '', natBase = '', natId = -1, natFails = 0, natLis = false, natStopP = null, natAt = 0, natWd = 0;   // natStopP: the last NS.stop() (a new start waits for it); natAt: when the last session was started; natWd: watchdog timer
+    var brFails = 0, heardAlts = [], altsBase = '', natBase = '', natId = -1, natFails = 0, natLis = false, natStopP = null, natAt = 0, natWd = 0, natGap = false;   // natStopP: the last NS.stop() (a new start waits for it); natAt: when the last session was started; natWd: watchdog timer
     var REC_MODE = false;   // recording + server speech-to-text is switched off for good
     // Old app build (no speech plugin inside): voice cannot open the microphone there, so send the customer to Play Store to update.
     var OLDNAT = isNat && !NATSR, updTimer = 0;
@@ -33288,7 +33315,7 @@ body:has(#nv-ov.on) #nv-fab{display:none !important}
       speakReply(UPD_MSG, function () { updTimer = setTimeout(function () { if (ov.classList.contains('on')) openUpdate(); }, 400); });
     }
     var R = { stream: null, mr: null, chunks: [], ctx: null, iv: 0, spoke: false, id: 0 };
-    var SILENCE_MS = 2200, MAX_TALK_MS = 40000, NOSPEECH_MS = 60000;
+    var SILENCE_MS = 4000, MAX_TALK_MS = 40000, NOSPEECH_MS = 60000;
     function rMime() { var c = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4', 'audio/ogg;codecs=opus']; for (var i = 0; i < c.length; i++) { try { if (MediaRecorder.isTypeSupported(c[i])) return c[i]; } catch (e) {} } return ''; }
     function rRelease() {
       try { var pe0 = document.getElementById('nv-pill'); if (pe0) pe0.style.setProperty('--lv', '0'); } catch (e) {}
@@ -33426,6 +33453,7 @@ body:has(#nv-ov.on) #nv-fab{display:none !important}
     var GREET_KEY = 'nesh_voice_greet_at', GREET_GAP = 1 * 3600 * 1000;
     function greetedRecently() { try { var a = Number(localStorage.getItem(GREET_KEY)) || 0; return a > 0 && Date.now() - a >= 0 && Date.now() - a < GREET_GAP; } catch (e) { return false; } }
     function greet() {
+      aiSeq++; pendQ = []; aiBusy = false;
       stopRec(); ttsSeq++; stopClip();
       if (greetedRecently()) { say.textContent = ''; clearList(); rep.textContent = 'വേറെ എന്ത് സഹായമാണ് വേണ്ടത്?'; startRec(true); return; }   // already greeted: just ask what else, text only, mic opens at once
       try { localStorage.setItem(GREET_KEY, String(Date.now())); } catch (e) {}
@@ -33443,9 +33471,35 @@ body:has(#nv-ov.on) #nv-fab{display:none !important}
       }
       if (helloUrls[per]) play(); else loadHello(per).then(play);
     }
-    function arm(ms) { clearTimeout(quiet); quiet = setTimeout(finish, ms); }
+    // v14: spoken commands while the customer is talking (no buttons):
+    //   "നിർത്തൂ" / "stop"        -> throw away what was heard and stop the microphone
+    //   "ഒഴിവാക്ക്" / "ഒഴിവാക്കൂ"   -> throw away what was heard and listen again for a fresh sentence
+    // Only a command that is the newest phrase on its own counts (a long order sentence is never cut by it).
+    function voiceCtl(seg) {
+      try {
+        var w = String(seg || '').toLowerCase().replace(/[\u200c\u200d.,!?]/g, '').replace(/\s+/g, ' ').trim();
+        if (!w) return false;
+        var stopIt = /^(നിർത്തൂ|നിർത്തു|നിർത്ത്|നിർത്തുക|stop|സ്റ്റോപ്പ്|സ്റ്റോപ്)$/.test(w) || /(^| )(നിർത്തൂ|നിർത്തു|നിർത്തുക)$/.test(w);
+        var dropIt = /^(ഒഴിവാക്കൂ|ഒഴിവാക്ക്|ഒഴിവാക്കു|ഒഴിവാക്കുക|ഒഴിവാക്ക)$/.test(w);
+        if (!stopIt && !dropIt) return false;
+        heard = ''; heardAlts = []; altsBase = ''; say.textContent = '';
+        stopRec();
+        if (stopIt) { stopClip(); setPaused(true); }
+        else { startRec(true); hint.textContent = 'ഒഴിവാക്കി \u00B7 വീണ്ടും പറയൂ'; }
+        return true;
+      } catch (e) { return false; }
+    }
+    function arm(ms) { clearTimeout(quiet); quiet = setTimeout(finishAuto, ms); }
+    // v14: weak internet - the phone recogniser restarts after every pause and the last words can arrive late.
+    // If it is in the middle of a restart when our silence timer ends, wait a little for those words (a tap on NESH/mic still sends at once).
+    function finishAuto() {
+      if (NATSR && natGap && listening && heard) { var st = heard; setTimeout(function () { if (listening && heard === st) finish(); }, 1500); return; }
+      finish();
+    }
+    function slowNet() { try { var c = navigator.connection; return !!(c && (c.saveData || /^(slow-2g|2g)$/.test(c.effectiveType || '') || c.rtt >= 800 || (c.downlink && c.downlink < 0.4))); } catch (e) { return false; } }
     // Smart wait after the customer stops: a clear menu item name is sent quickly, a longer sentence gets more time.
     function pauseFor(t) {
+      return slowNet() ? 6000 : 4000;   // v13: always 4 s of silence after the last word, then send (6 s on a very slow connection; tap mic/NESH to send at once)
       // v12: the customer often says SEVERAL items with small pauses ("1 kg tomato ... 3 kg onion ... eggs"). The old waits (1.3 - 1.9 s) sent the
       // sentence in the middle of the list. Now: longer waits, and a very long wait while the sentence still sounds unfinished.
       // (Tap the mic / NESH button to send at once.)
@@ -33480,6 +33534,7 @@ body:has(#nv-ov.on) #nv-fab{display:none !important}
           if (lastP && s.slice(-lastP.length) === lastP) { heardAlts = al; altsBase = (base + ' ' + s.slice(0, s.length - lastP.length)).trim(); }
         } catch (ea2) {}
         var next = (base + ' ' + s).trim();
+        try { var _lr = e.results[e.results.length - 1]; if (voiceCtl(_lr && _lr[0] && _lr[0].transcript)) return; } catch (ec) {}
         if (next && next !== heard) { heard = next; say.textContent = next; arm(pauseFor(next)); }
       };
       r.onerror = function (e) {
@@ -33502,18 +33557,22 @@ body:has(#nv-ov.on) #nv-fab{display:none !important}
           if (natId !== turn || !listening) return;
           var s = ((d && d.matches && d.matches[0]) || '').trim();
           if (!s) return;
-          natFails = 0;
+          natFails = 0; natGap = false; hint.textContent = 'കേൾക്കുന്നു… സംസാരിക്കൂ';
           try { heardAlts = ((d && d.matches) || []).slice(0, 5); altsBase = natBase; } catch (ea) {}
           var next = (natBase + ' ' + s).trim();
+          if (voiceCtl(s)) return;
           if (next && next !== heard) { heard = next; say.textContent = next; arm(pauseFor(next)); }
         });
         NS.addListener('listeningState', function (d) {
+          if (d && d.status === 'started' && natId === turn && listening) { natGap = false; hint.textContent = 'കേൾക്കുന്നു… സംസാരിക്കൂ'; }
+          if (d && d.status === 'stopped' && natId === turn && listening) { natGap = true; hint.textContent = 'തയ്യാറാകുന്നു… ഒരു നിമിഷം'; }   // the phone ended this round: it is opening the next one (weak internet = longer), a word said now can be missed
           if (d && d.status === 'stopped' && natId === turn && listening && Date.now() - natAt > 700) { var id = natId; setTimeout(function () { if (id === turn && listening && Date.now() - natAt > 700) natStart(id); }, 120); }   // a 'stopped' that arrives right after a start belongs to the OLD session: ignore it
         });
       } catch (e) {}
     }
     function natStart(id) {
       natId = id; natBase = heard; natAt = Date.now();
+      setTimeout(function () { if (id === turn && listening && /തയ്യാറാകുന്നു/.test(hint.textContent)) hint.textContent = 'കേൾക്കുന്നു… സംസാരിക്കൂ'; }, 900);   // safety: never stay on "getting ready"
       var p;
       try { p = NS.start({ language: 'ml-IN', maxResults: 5, partialResults: true, popup: false }); } catch (e) { p = Promise.reject(e); }
       if (p && p.catch) p.catch(function (e) {
@@ -33550,7 +33609,7 @@ body:has(#nv-ov.on) #nv-fab{display:none !important}
       heard = ''; heardAlts = []; altsBase = ''; brFails = 0; listening = true; mic.classList.add('rec');
       try { setPaused(false); } catch (e) {}
       hint.textContent = 'കേൾക്കുന്നു… സംസാരിക്കൂ'; if (keep !== true) { say.textContent = ''; rep.textContent = ''; clearList(); }
-      if (NATSR) { arm(NOTHING_MS); var _nid = turn; Promise.resolve(natStopP).then(function () { return new Promise(function (ok) { setTimeout(ok, 350); }); }).then(function () { if (_nid === turn && listening) natRun(_nid); }); return; }   // the phone recogniser needs the old session fully closed before a new one opens
+      if (NATSR) { hint.textContent = 'തയ്യാറാകുന്നു… ഒരു നിമിഷം'; arm(NOTHING_MS); var _nid = turn; Promise.resolve(natStopP).then(function () { return new Promise(function (ok) { setTimeout(ok, 350); }); }).then(function () { if (_nid === turn && listening) natRun(_nid); }); return; }   // the phone recogniser needs the old session fully closed before a new one opens
       if (REC_MODE) { recRun(turn); return; }
       arm(NOTHING_MS);
       run(turn);
@@ -33585,7 +33644,7 @@ body:has(#nv-ov.on) #nv-fab{display:none !important}
     document.addEventListener('visibilitychange', function () { if (document.hidden && ov.classList.contains('on')) close(); });
     mic.addEventListener('click', function () { if (OLDNAT) { needUpdate(true); return; } if (listening) { if (heard || R.mr) finish(); else { stopRec(); stopClip(); } } else { startRec(); } });
     fab.addEventListener('click', function () { ov.classList.add('on'); setTyping(false, true); setPaused(false); say.textContent = ''; if (OLDNAT) needUpdate(false); else greet(); });
-    function close() { clearTimeout(updTimer); ttsSeq++; stopRec(); stopClip(); try { window.speechSynthesis && window.speechSynthesis.cancel(); } catch (e) {} ov.classList.remove('on'); }
+    function close() { clearTimeout(updTimer); aiSeq++; pendQ = []; aiBusy = false; ttsSeq++; stopRec(); stopClip(); try { window.speechSynthesis && window.speechSynthesis.cancel(); } catch (e) {} ov.classList.remove('on'); }
     $('nv-x').addEventListener('click', close);
     document.addEventListener('click', function (e) {   // the card is not a blocking layer: a tap on the app behind it closes the card and works as normal
       if (!ov.classList.contains('on')) return;
