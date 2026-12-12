@@ -478,9 +478,19 @@ html[data-theme="dark"] .ff-price-head{ color:#E7E0CD; }
   html.au-on .screen{ display:none !important; }
 
   /* ---- LAST CALL (cheap price before the shop closes) ---- */
-  .st-ring{ width:64px; height:64px; border-radius:50%; padding:3px; background:linear-gradient(135deg,#DC2626,#F59E0B,#EA580C); box-sizing:border-box; }
-  .st-ring.seen{ background:#cfd3d8; }
-  .st-ring img{ width:100%; height:100%; border-radius:50%; object-fit:cover; border:2px solid #fff; box-sizing:border-box; display:block; background:#eee; }
+  .st-ring{ width:64px; height:64px; border-radius:50%; padding:3px; background:linear-gradient(135deg,#1D4ED8,#2563EB 55%,#38BDF8); box-sizing:border-box; position:relative; box-shadow:0 0 0 0 rgba(37,99,235,.55); animation:stRingPulse 2s ease-out infinite; }
+  .st-ring.seen{ background:#fff; box-shadow:0 0 0 1px rgba(0,0,0,.14); animation:none; }
+  .st-ring img{ width:100%; height:100%; border-radius:50%; object-fit:cover; border:2.5px solid #fff; box-sizing:border-box; display:block; background:#eee; }
+  .st-ring.seen img{ border-color:#eceff3; }
+  @keyframes stRingPulse{ 0%{ box-shadow:0 0 0 0 rgba(37,99,235,.55); } 70%,100%{ box-shadow:0 0 0 9px rgba(37,99,235,0); } }
+  /* small play badge on the ring = "this is a story, tap to watch" */
+  .st-ring::after{ content:'\25B6'; position:absolute; right:-3px; bottom:-3px; width:19px; height:19px; border-radius:50%; background:#2563EB; color:#fff; font-size:8px; line-height:19px; text-align:center; padding-left:1px; box-sizing:border-box; border:2px solid #fff; box-shadow:0 1px 4px rgba(0,0,0,.35); }
+  .st-ring.seen::after{ background:#fff; color:#6b7280; border-color:#d5d9df; }
+  /* heading above the story row on Home */
+  .st-head{ display:flex; align-items:center; gap:7px; padding:6px 24px 6px; font-size:14px; font-weight:800; color:#1f2937; }
+  .st-head i{ font-style:normal; width:20px; height:20px; border-radius:50%; background:#2563EB; color:#fff; font-size:9px; line-height:20px; text-align:center; padding-left:1px; box-sizing:border-box; }
+  .st-head span{ font-size:11.5px; font-weight:600; color:#6b7280; }
+  .st-chip.new small{ color:#1D4ED8; }
   .st-chip small{ display:block; margin-top:3px; font-size:10.5px; font-weight:700; color:#3b2a1f; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
   #screen-home:not([data-cat="hotel"]) #story-home-wrap{ display:none !important; }
   #story-home-wrap{ margin:0 0 2px; }
@@ -488,11 +498,17 @@ html[data-theme="dark"] .ff-price-head{ color:#E7E0CD; }
   #story-home::-webkit-scrollbar{ display:none; }
   .st-chip{ flex:none; width:62px; text-align:center; cursor:pointer; -webkit-tap-highlight-color:transparent; }
   .st-chip .st-ring{ width:58px; height:58px; margin:0 auto; }
-  .st-cardring{ position:absolute; top:54px; left:12px; z-index:3; width:62px; text-align:center; cursor:pointer; -webkit-tap-highlight-color:transparent; }
-  .st-cardring .st-ring{ width:58px; height:58px; box-shadow:0 3px 10px rgba(0,0,0,.45); }
-  .st-cardring small{ display:block; margin-top:3px; font-size:10px; font-weight:800; color:#fff; text-shadow:0 1px 4px rgba(0,0,0,.9); }
-  .menu-header.has-logo .menu-header-logo.has-story, .menu-header-logo.has-story{ box-shadow:0 0 0 3px #fff, 0 0 0 6px #DC2626, 0 10px 22px rgba(0,0,0,.45); cursor:pointer; animation:stPulse 1.8s ease-in-out infinite; }
-  .menu-header.has-logo .menu-header-logo.has-story.seen, .menu-header-logo.has-story.seen{ box-shadow:0 0 0 3px #fff, 0 0 0 6px #b5b9bf, 0 10px 22px rgba(0,0,0,.45); animation:none; }
+  .st-cardring{ position:absolute; top:50px; left:12px; padding-bottom:8px; z-index:3; width:62px; text-align:center; cursor:pointer; -webkit-tap-highlight-color:transparent; }
+  .st-cardring .st-ring{ width:58px; height:58px; }
+  .st-cardring .st-ring::after{ display:none; }
+  .st-cardring small{ position:absolute; left:50%; bottom:-7px; transform:translateX(-50%); display:block; white-space:nowrap; font-size:9.5px; font-weight:800; line-height:1; padding:4px 7px 4px 6px; border-radius:99px; background:#2563EB; color:#fff; border:1.5px solid #fff; box-shadow:0 2px 6px rgba(0,0,0,.4); }
+  .st-cardring small::before{ content:'\25B6'; font-size:7px; margin-right:3px; }
+  .st-cardring.seen small{ background:#fff; color:#4b5563; border-color:#e5e7eb; }
+  .menu-header.has-logo .menu-header-logo.has-story, .menu-header-logo.has-story{ box-shadow:0 0 0 3px #fff, 0 0 0 7px #2563EB, 0 10px 22px rgba(0,0,0,.45); cursor:pointer; animation:stPulse 1.8s ease-in-out infinite; }
+  .menu-header.has-logo .menu-header-logo.has-story.seen, .menu-header-logo.has-story.seen{ box-shadow:0 0 0 3px #fff, 0 0 0 7px #fff, 0 10px 22px rgba(0,0,0,.45); animation:none; }
+  .st-logo-badge{ position:absolute; z-index:4; transform:translateX(-50%); white-space:nowrap; font-size:10px; font-weight:800; line-height:1; padding:5px 9px 5px 8px; border-radius:99px; background:#2563EB; color:#fff; border:2px solid #fff; box-shadow:0 2px 8px rgba(0,0,0,.45); pointer-events:none; }
+  .st-logo-badge::before{ content:'\25B6'; font-size:7px; margin-right:4px; }
+  .st-logo-badge.seen{ background:#fff; color:#4b5563; border-color:#e5e7eb; }
   @keyframes stPulse{ 0%,100%{ transform:scale(1); } 50%{ transform:scale(1.05); } }
   #st-ov{ position:fixed; inset:0; z-index:100000; background:#000; display:none; flex-direction:column; color:#fff; touch-action:manipulation; }
   #st-ov.on{ display:flex; }
@@ -4065,6 +4081,52 @@ html[data-theme="dark"] .sp-row{ color:#5FDDAE; }
   font:800 10px/1 'Inter',sans-serif; letter-spacing:.6px;
 }
 </style>
+<link rel="preconnect" href="https://api.neshapp.in" crossorigin>
+<script id="nesh-route-oracle">
+/* NESH routing: Oracle server (api.neshapp.in/route) first, public OSRM as fallback.
+   Change NESH_ROUTE_BASE / NESH_ROUTE_BOX here only. Routes outside the box use public OSRM. */
+(function () {
+  var NESH_ROUTE_BASE = 'https://api.neshapp.in/route/';          // /route/bike/... and /route/car/...
+  var NESH_ROUTE_BOX = { minLat: 10.65, maxLat: 11.95, minLng: 75.40, maxLng: 76.60 };   // Kozhikode + Malappuram
+  var re = /^https:\/\/(router\.project-osrm\.org|routing\.openstreetmap\.de\/routed-bike)\/(route|table)\/v1\/(\w+)\/([^?]+)(\?.*)?$/;
+  var nf = window.fetch.bind(window), downUntil = 0;
+  function inBox(c) {
+    var p = c.split(';');
+    for (var i = 0; i < p.length; i++) {
+      var q = p[i].split(','), lng = +q[0], lat = +q[1];
+      if (!(lat >= NESH_ROUTE_BOX.minLat && lat <= NESH_ROUTE_BOX.maxLat && lng >= NESH_ROUTE_BOX.minLng && lng <= NESH_ROUTE_BOX.maxLng)) return false;
+    }
+    return true;
+  }
+  window.fetch = function (u, o) {
+    try {
+      if (typeof u === 'string' && Date.now() > downUntil) {
+        var m = re.exec(u);
+        if (m && inBox(m[4])) {
+          var prof = (m[3] === 'cycling' || m[1].indexOf('routed-bike') > -1) ? 'bike' : 'car';
+          var ou = NESH_ROUTE_BASE + prof + '/' + m[2] + '/v1/' + m[3] + '/' + m[4] + (m[5] || '');
+          var caller = o && o.signal, ctl = new AbortController(), timedOut = false;
+          var tm = setTimeout(function () { timedOut = true; ctl.abort(); }, 2500);   // Oracle gets 2.5 s, then public OSRM
+          if (caller) { if (caller.aborted) ctl.abort(); else caller.addEventListener('abort', function () { ctl.abort(); }); }
+          var o2 = Object.assign({}, o || {}, { signal: ctl.signal });
+          return nf(ou, o2).then(function (r) {
+            clearTimeout(tm);
+            if (r.status >= 500) throw new Error('oracle ' + r.status);
+            if (r.status >= 400) return nf(u, o);          // Oracle could not route it: ask public OSRM (Oracle stays in use)
+            return r;
+          }).catch(function (e) {
+            clearTimeout(tm);
+            if (caller && caller.aborted) throw e;
+            if (e && e.message && e.message.indexOf('oracle') === 0 || timedOut || e instanceof TypeError || (e && e.name === 'AbortError')) downUntil = Date.now() + 60000;   // Oracle down: skip it for 60 s
+            return nf(u, o);                                // public OSRM; if that fails too the app uses its straight-line estimate
+          });
+        }
+      }
+    } catch (e) {}
+    return nf(u, o);
+  };
+})();
+</script>
 <link rel="preconnect" href="https://router.project-osrm.org" crossorigin>
 <link rel="preconnect" href="https://routing.openstreetmap.de" crossorigin>
 <style id="nesh-header-fit">
@@ -5897,7 +5959,7 @@ html[data-theme="dark"] #ios-a2hs .a2hs-share{background:#16130C;border-color:#4
       <span class="posters-count" id="posters-mart-count"></span>
       <div class="posters-dots" id="posters-mart-dots"></div>
     </div>
-    <div id="story-home-wrap" style="display:none;"><div id="story-home"></div></div>
+    <div id="story-home-wrap" style="display:none;"><div class="st-head"><i>&#9654;</i>സ്റ്റോറികൾ <span>· ടാപ്പ് ചെയ്ത് കാണൂ</span></div><div id="story-home"></div></div>
     <div class="posters" id="posters-food" aria-label="Food offers">
       <div class="posters-track" id="posters-food-track"></div>
       <span class="posters-count" id="posters-food-count"></span>
@@ -9689,6 +9751,7 @@ function neshStShops(shops) {   // shop objects that may be shown to this custom
   const groups = {}, now = Date.now() + (Number(window.__neshSrvOff) || 0);
   __stList.forEach(x => {
     if (x.exp <= now) return;
+    if (x.shopId === 'NESH_OFFICIAL') { (groups.NESH_OFFICIAL = groups.NESH_OFFICIAL || { r: NESH_OFFICIAL_SHOP, list: [] }).list.push(x); return; }   // NESH's own story (Operator Panel): no shop checks
     const r = byId[x.shopId]; if (!r || (r.businessType && r.businessType !== 'hotel') || r.id === 'NESH_STORE') return;
     if (allowed && !allowed[r.id]) return;
     try { if (r.shopUnavailable || getShopClosedInfo(r).closed) return; } catch (e) {}
@@ -9704,7 +9767,7 @@ function neshStDecorateCard(card, g) {
   const old = card.querySelector('.st-cardring'); if (old) old.remove();
   if (!g) return;
   const last = g.list[g.list.length - 1], d = document.createElement('div');
-  d.className = 'st-cardring';
+  d.className = 'st-cardring' + (neshStUnseen(g) ? '' : ' seen');
   d.innerHTML = '<div class="st-ring' + (neshStUnseen(g) ? '' : ' seen') + '"><img src="' + escapeHtml(last.thumb) + '" alt="" decoding="async" onerror="this.onerror=null;this.src=\'icon-192.png\';"></div><small>സ്റ്റോറി</small>';
   d.addEventListener('click', ev => { ev.stopPropagation(); ev.preventDefault(); neshStOpen(g.r.id); });
   card.appendChild(d);
@@ -9728,7 +9791,7 @@ function neshRenderStories(shops) {
   if (el.dataset.sig === sig) return;
   el.dataset.sig = sig; el.innerHTML = '';
   gs.forEach(g => {
-    const c = document.createElement('div'); c.className = 'st-chip'; c.dataset.shopId = g.r.id;
+    const c = document.createElement('div'); c.className = 'st-chip' + (neshStUnseen(g) ? ' new' : ''); c.dataset.shopId = g.r.id;
     const last = g.list[g.list.length - 1], logo = g.r.logo || g.r.image || last.thumb;
     c.innerHTML = '<div class="st-ring' + (neshStUnseen(g) ? '' : ' seen') + '"><img src="' + escapeHtml(logo) + '" alt="" loading="lazy" decoding="async" onerror="this.onerror=null;this.src=\'' + escapeHtml(last.thumb) + '\';"></div><small>' + escapeHtml(g.r.name || '') + '</small>';
     c.addEventListener('click', () => neshStOpen(g.r.id));
@@ -9741,6 +9804,16 @@ function neshRenderStoryShop(r) {
   const g = r ? neshStGroup(r.id) : null;
   lg.classList.toggle('has-story', !!g); lg.classList.toggle('seen', !!g && !neshStUnseen(g));
   lg.onclick = g ? ev => { ev.stopPropagation(); neshStOpen(r.id, true); } : null;
+  try {   // "STORY" pill under the logo so the customer knows it can be tapped
+    const par = lg.parentElement; if (!par) return;
+    let b = par.querySelector('.st-logo-badge');
+    if (!g) { if (b) b.remove(); return; }
+    if (getComputedStyle(par).position === 'static') par.style.position = 'relative';
+    if (!b) { b = document.createElement('div'); b.className = 'st-logo-badge'; par.appendChild(b); }
+    b.textContent = 'സ്റ്റോറി'; b.classList.toggle('seen', !neshStUnseen(g));
+    const pr = par.getBoundingClientRect(), lr = lg.getBoundingClientRect();
+    b.style.left = (lr.left - pr.left + lr.width / 2) + 'px'; b.style.top = (lr.bottom - pr.top - 8) + 'px';
+  } catch (e) {}
 }
 function neshStRefreshUI() {
   try { neshRenderStories(); } catch (e) {}
@@ -9865,6 +9938,7 @@ function neshStPreload(v) {   // next video in line (same shop, else the next sh
 function neshStCtaRefresh() {
   const v = __stV, host = document.getElementById('st-cta'); if (!v || !host) return;
   const s = v.g.list[v.i], r = v.g.r, money = n => String(Math.round(n * 100) / 100);
+  if (r.official) { host.dataset.sig = 'off'; host.innerHTML = ''; return; }
   const it = s.item ? (r.items || []).find(x => x && String(x.id) === String(s.item)) : null;
   const sig = (s.id) + '|' + (it && neshLcLive(it) ? 'L' : 'N');
   if (host.dataset.sig === sig) return;
@@ -9879,6 +9953,7 @@ function neshStCtaRefresh() {
   }
 }
 function neshStGo(shopId, itemId) {
+  if (shopId === 'NESH_OFFICIAL') return;   // NESH's own story: there is no shop to open
   neshStClose();
   const go = () => { state.category = 'hotel'; if (itemId) openRestaurantAtItem(shopId, itemId); else openRestaurant(shopId, { defer: true }); };
   if (typeof requireLocationThen === 'function') requireLocationThen(go); else go();
@@ -11788,7 +11863,7 @@ function pvRenderShops(filtered, categoryFiltered, q) {
   }
   filtered.forEach(r => {
     const pos = parseLatLng(r.location);
-    const km = (state.customerPos && pos) ? haversineMeters(state.customerPos.lat, state.customerPos.lng, pos.lat, pos.lng) / 1000 : null;
+    const km = (state.customerPos && pos) ? neshShopKm(r) : null;   // road distance
     const closed = getShopClosedInfo(r);
     const v = pvShopValues(r, km, closed);
     const e = pravasiEntry(r) || {};
@@ -21207,7 +21282,7 @@ async function neshRoadBatchRun() {
   const need = [], seen = {};
   (window.RESTAURANTS || []).forEach(r => {
     try {
-      if (!r || r.businessType === 'groceries') return;
+      if (!r) return;
       const pos = parseLatLng(r.location); if (!pos) return;
       const k = roadKey4(pos, cp);
       if (seen[k] || roadKmCacheGet(pos, cp) != null) return;
@@ -26874,10 +26949,10 @@ function thr(fn,ms){var t=0;return function(){if(t)return;t=setTimeout(function(
     return new Promise(function (resolve) {
       var ctrl = null, tm = null;
       try { ctrl = new AbortController(); tm = setTimeout(function () { try { ctrl.abort(); } catch (e) {} }, ms || 8000); } catch (e) {}
-      fetch('https://router.project-osrm.org/route/v1/cycling/' + coords + '?overview=false', ctrl ? { signal: ctrl.signal } : undefined)
-        .then(function (r) { return r.json(); })
-        .then(function (d) { var m = d && d.routes && d.routes[0] && d.routes[0].distance; resolve(typeof m === 'number' ? m : null); })
-        .catch(function () { resolve(null); })
+      function ask(url, sig) { return fetch(url, sig ? { signal: sig } : undefined).then(function (r) { return r.json(); }).then(function (d) { var m = d && d.routes && d.routes[0] && d.routes[0].distance; if (typeof m !== 'number') throw new Error('route'); return m; }); }
+      ask('https://router.project-osrm.org/route/v1/cycling/' + coords + '?overview=false', ctrl && ctrl.signal)
+        .catch(function () { var c2 = window.AbortController ? new AbortController() : null; if (c2) setTimeout(function () { c2.abort(); }, 8000); return ask('https://routing.openstreetmap.de/routed-bike/route/v1/driving/' + coords + '?overview=false', c2 && c2.signal); })   // backup routing server
+        .then(resolve, function () { resolve(null); })
         .then(function () { clearTimeout(tm); });
     });
   }
@@ -33798,7 +33873,7 @@ body:has(#nv-ov.on) #nv-fab{display:none !important}
         // no-speech / aborted: just keep listening (onend restarts it)
       };
       r.onend = function () { setTimeout(function () { if (id === turn && listening) run(id); }, 150); };
-      try { r.start(); } catch (e) { stopRec(); }
+      try { r.start(); } catch (e) { if (++brFails >= 5) { stopRec(); hint.textContent = 'കേൾക്കാൻ പറ്റിയില്ല, ഒന്നുകൂടി ശ്രമിക്കൂ'; } else setTimeout(function () { if (id === turn && listening) run(id); }, 400); }
     }
     // Phone's own recogniser (Android app). It ends at every pause, so it is restarted until our own timer says "done".
     function natAddListeners() {
@@ -33817,7 +33892,11 @@ body:has(#nv-ov.on) #nv-fab{display:none !important}
         NS.addListener('listeningState', function (d) {
           if (d && d.status === 'started' && natId === turn && listening) { natGap = false; hint.textContent = 'കേൾക്കുന്നു… സംസാരിക്കൂ'; }
           if (d && d.status === 'stopped' && natId === turn && listening) { natGap = true; hint.textContent = 'തയ്യാറാകുന്നു… ഒരു നിമിഷം'; }   // the phone ended this round: it is opening the next one (weak internet = longer), a word said now can be missed
-          if (d && d.status === 'stopped' && natId === turn && listening && Date.now() - natAt > 700) { var id = natId; setTimeout(function () { if (id === turn && listening && Date.now() - natAt > 700) natStart(id); }, 120); }   // a 'stopped' that arrives right after a start belongs to the OLD session: ignore it
+          if (d && d.status === 'stopped' && natId === turn && listening) { var id = natId, at = natAt, early = Date.now() - at <= 700; setTimeout(function () {
+            if (id !== turn || !listening || natAt !== at) return;   // a newer session has already started
+            if (!early) { natStart(id); return; }
+            try { var q = NS.isListening(); if (q && q.then) q.then(function (r) { if (id === turn && listening && natAt === at && r && r.listening === false) natStart(id); }).catch(function () {}); } catch (e) {}
+          }, Math.max(120, 750 - (Date.now() - at))); }
         });
       } catch (e) {}
     }
@@ -33840,9 +33919,9 @@ body:has(#nv-ov.on) #nv-fab{display:none !important}
       clearInterval(natWd);   // watchdog: if the phone's recogniser has silently stopped while we should be listening, start it again
       natWd = setInterval(function () {
         if (id !== turn || !listening || !ov.classList.contains('on')) { clearInterval(natWd); return; }
-        if (Date.now() - natAt < 2500) return;
-        try { var q = NS.isListening && NS.isListening(); if (q && q.then) q.then(function (r) { if (id === turn && listening && r && r.listening === false && Date.now() - natAt >= 2500) natStart(id); }).catch(function () {}); } catch (e) {}
-      }, 3000);
+        if (Date.now() - natAt < 1500) return;
+        try { var q = NS.isListening && NS.isListening(); if (q && q.then) q.then(function (r) { if (id === turn && listening && r && r.listening === false && Date.now() - natAt >= 1500) natStart(id); }).catch(function () {}); } catch (e) {}
+      }, 1000);
       var chk = NS.checkPermissions ? NS.checkPermissions() : Promise.resolve({ speechRecognition: 'granted' });
       chk.then(function (p) { return (p && p.speechRecognition === 'granted') ? p : NS.requestPermissions(); })
         .then(function (p) {
