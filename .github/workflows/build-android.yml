@@ -2310,6 +2310,12 @@ jobs:
           # zip first, manifest last: phones never see a manifest whose zip is not there yet
           aws s3 cp "$ZIP" "s3://${R2_BUCKET}/test/${ZIP}" --endpoint-url "$R2_ENDPOINT" --content-type application/zip --cache-control "public, max-age=31536000, immutable"
           aws s3 cp manifest.json "s3://${R2_BUCKET}/test/manifest.json" --endpoint-url "$R2_ENDPOINT" --content-type application/json --cache-control "no-cache"
+          # keep only the files/ objects that the NEW manifest uses (every build used to leave its changed files behind -> R2 kept growing)
+          KEEP=$(python3 -c "import json;print('\n'.join(sorted({f['file_hash'] for f in json.load(open('files.json'))})))")
+          for H in $(aws s3 ls "s3://${R2_BUCKET}/test/files/" --endpoint-url "$R2_ENDPOINT" | awk '{print $4}'); do
+            echo "$KEEP" | grep -qx "$H" || aws s3 rm "s3://${R2_BUCKET}/test/files/$H" --endpoint-url "$R2_ENDPOINT" --only-show-errors
+          done
+          echo "old delta files removed from test/files"
           # keep only the newest zip in test/
           for A in $(aws s3 ls "s3://${R2_BUCKET}/test/" --endpoint-url "$R2_ENDPOINT" | awk '{print $4}' | grep -E '^nesh-bundle-.*\.zip$'); do
             [ "$A" = "$ZIP" ] || aws s3 rm "s3://${R2_BUCKET}/test/$A" --endpoint-url "$R2_ENDPOINT"

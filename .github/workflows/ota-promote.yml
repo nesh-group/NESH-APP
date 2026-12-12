@@ -49,10 +49,32 @@ jobs:
           echo "delta files promoted: $(wc -l < todo.txt)"
           # zip first, manifest last
           aws s3 cp "$ZIP" "s3://${R2_BUCKET}/production/${ZIP}" --endpoint-url "$R2_ENDPOINT" --content-type application/zip --cache-control "public, max-age=31536000, immutable"
+          # the version that is live right now becomes the "previous" one (rollback copy). Same version promoted again = previous stays as it was.
+          if aws s3 cp "s3://${R2_BUCKET}/production/manifest.json" live-old.json --endpoint-url "$R2_ENDPOINT" --only-show-errors 2>/dev/null; then
+            OLDZIP=$(python3 -c "import json;print(json.load(open('live-old.json')).get('zip',''))" 2>/dev/null || true)
+            if [ -n "$OLDZIP" ] && [ "$OLDZIP" != "$ZIP" ]; then
+              aws s3 cp live-old.json "s3://${R2_BUCKET}/production/manifest.prev.json" --endpoint-url "$R2_ENDPOINT" --content-type application/json --cache-control "no-cache" --only-show-errors
+            fi
+          fi
           aws s3 cp manifest.json "s3://${R2_BUCKET}/production/manifest.json" --endpoint-url "$R2_ENDPOINT" --content-type application/json --cache-control "no-cache"
+          # CLEAN-UP, only now that the new manifest is live (customers always have a working OTA, never none).
+          # Keep exactly TWO versions: the new one + the one just before it. Everything older is deleted.
+          PREVZIP=""; : > prev-want.txt
+          if aws s3 cp "s3://${R2_BUCKET}/production/manifest.prev.json" prev.json --endpoint-url "$R2_ENDPOINT" --only-show-errors 2>/dev/null; then
+            PREVZIP=$(python3 -c "import json;print(json.load(open('prev.json')).get('zip',''))" 2>/dev/null || true)
+            python3 -c "import json;[print(f['file_hash'], f['file_name']) for f in json.load(open('prev.json')).get('files', [])]" > prev-want.txt 2>/dev/null || true
+          fi
           for A in $(aws s3 ls "s3://${R2_BUCKET}/production/" --endpoint-url "$R2_ENDPOINT" | awk '{print $4}' | grep -E '^nesh-bundle-.*\.zip$'); do
-            [ "$A" = "$ZIP" ] || aws s3 rm "s3://${R2_BUCKET}/production/$A" --endpoint-url "$R2_ENDPOINT"
+            [ "$A" = "$ZIP" ] || [ "$A" = "$PREVZIP" ] || aws s3 rm "s3://${R2_BUCKET}/production/$A" --endpoint-url "$R2_ENDPOINT"
           done
+          # delta files: keep what the new OR the previous manifest uses. Only clean when the new manifest lists files (old bundles without "files" never wipe the folder).
+          if [ -s want.txt ]; then
+            cat want.txt prev-want.txt > keep.txt
+            for H in $(aws s3 ls "s3://${R2_BUCKET}/production/files/" --endpoint-url "$R2_ENDPOINT" | awk '{print $4}'); do
+              grep -q "^$H " keep.txt || aws s3 rm "s3://${R2_BUCKET}/production/files/$H" --endpoint-url "$R2_ENDPOINT" --only-show-errors
+            done
+            echo "old delta files removed from production/files (kept: new + previous version)"
+          fi
           curl -fsI --retry 3 --retry-delay 3 "https://ota.neshapp.in/production/${ZIP}" >/dev/null && echo "public URL ok" || echo "::warning::production URL not reachable - check the custom domain"
           echo "Promoted $ZIP to production"
 
