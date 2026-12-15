@@ -2255,5 +2255,111 @@ new MutationObserver(function(){var on=wrap.style.display==="block";if(on===sc.c
 new MutationObserver(function(){code.classList.toggle("bad",err.style.display==="block"&&inp.value.length===6)}).observe(err,{attributes:true,attributeFilter:["style"],childList:true});
 paint();
 })();</script>
+<style id="nv-scroll-fix-css">
+html body #nv-sheet{display:flex!important;flex-direction:column}
+#nv-scrollw{position:relative;flex:1 1 auto;min-height:0;display:flex;flex-direction:column}
+#nv-scroll{position:relative;flex:1 1 auto;min-height:0;overflow-y:auto;overflow-x:hidden;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;touch-action:pan-y;scrollbar-width:none;padding-bottom:6px}
+#nv-scroll::-webkit-scrollbar{display:none}
+html body #nv-sheet #nv-logw,html body #nv-sheet:has(#nv-list .nv-card) #nv-logw{flex:none!important;min-height:0}
+html body #nv-sheet #nv-log,html body #nv-sheet:has(#nv-list .nv-card) #nv-log{flex:none!important;max-height:none!important;overflow:visible!important}
+html body #nv-sheet #nv-list{flex:none!important;max-height:none!important;min-height:0;overflow:visible!important}
+html body #nv-sheet #nv-down{display:none!important}
+#nv-jump{position:absolute;right:8px;bottom:10px;width:42px;height:42px;padding:0;border-radius:50%;border:1px solid rgba(255,255,255,.75);background:#FFD84D;color:#2B2410;display:none;align-items:center;justify-content:center;box-shadow:0 4px 14px rgba(0,0,0,.4);cursor:pointer;z-index:5;-webkit-tap-highlight-color:transparent}
+#nv-jump.show{display:flex;animation:nvcIn .2s ease-out both}
+#nv-jump svg{width:20px;height:20px}
+</style>
+<script id="nv-scroll-fix-js">(function(){
+try{
+var IDS=["nv-logw","nv-chips","nv-say","nv-reply","nv-ai-status","nv-list"];
+var tries=0;
+function $(i){return document.getElementById(i)}
+function build(){
+  var sh=$("nv-sheet"),logw=$("nv-logw"),ov=$("nv-ov");
+  if(!sh||!logw||!ov){if(++tries<60)setTimeout(build,150);return}
+  if($("nv-scroll"))return;
+  var wrap=document.createElement("div");wrap.id="nv-scrollw";
+  var sc=document.createElement("div");sc.id="nv-scroll";
+  wrap.appendChild(sc);
+  sh.insertBefore(wrap,logw);
+  Array.prototype.slice.call(sh.children).forEach(function(e){
+    if(e!==wrap&&IDS.indexOf(e.id)>-1)sc.appendChild(e);
+  });
+  var jump=document.createElement("button");
+  jump.id="nv-jump";jump.type="button";jump.setAttribute("aria-label","\u0d24\u0d3e\u0d34\u0d47\u0d15\u0d4d\u0d15\u0d4d");
+  jump.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M6 13l6 6 6-6"/></svg>';
+  wrap.appendChild(jump);
+
+  var log=$("nv-log"),userMoved=false,pinned=true;
+  function dist(){return sc.scrollHeight-sc.scrollTop-sc.clientHeight}
+  function upd(){jump.classList.toggle("show",sc.scrollHeight>sc.clientHeight+40&&dist()>100)}
+  function toBottom(smooth){
+    try{sc.scrollTo({top:sc.scrollHeight,behavior:smooth?"smooth":"auto"})}catch(e){sc.scrollTop=sc.scrollHeight}
+    pinned=true;upd();
+  }
+  function alignTop(anchor){
+    if(!anchor)return;
+    var y=anchor.getBoundingClientRect().top-sc.getBoundingClientRect().top+sc.scrollTop-4;
+    sc.scrollTop=Math.max(0,y);
+    pinned=dist()<80;upd();
+  }
+  function hasCards(){var L=$("nv-list");return !!(L&&L.querySelector(".nv-card"))}
+  function focusNewList(){
+    var L=$("nv-list");if(!L)return;
+    var anchor=null;
+    if(log){var b=log.querySelectorAll(".nvc.b:not(.t)");if(b.length)anchor=b[b.length-1]}
+    if(!anchor)anchor=L.querySelector(".nv-lh")||L.firstElementChild;
+    alignTop(anchor);
+  }
+  sc.addEventListener("scroll",function(){pinned=dist()<80;upd()},{passive:true});
+  ["touchstart","wheel","mousedown"].forEach(function(t){sc.addEventListener(t,function(){userMoved=true},{passive:true})});
+  /* pull-to-refresh of the app must not start inside the assistant list */
+  wrap.addEventListener("touchstart",function(e){e.stopPropagation()},{passive:true});
+  jump.addEventListener("click",function(){userMoved=false;toBottom(true)});
+
+  var lastFirst=null,lastCnt=0,lastLog=log?log.children.length:0,lastLogEl=log?log.lastElementChild:null,raf=0;
+  function changed(){
+    raf=0;
+    var L=$("nv-list"),f=L?L.firstElementChild:null,c=L?L.children.length:0;
+    var lc=log?log.children.length:0;
+    if(f&&f!==lastFirst){
+      lastFirst=f;lastCnt=c;lastLog=lc;userMoved=false;
+      focusNewList();
+      setTimeout(function(){if(!userMoved)focusNewList()},150);
+      return;
+    }
+    if(!f)lastFirst=null;
+    if(c>lastCnt&&lastCnt>0){lastCnt=c;lastLog=lc;toBottom(true);return}
+    lastCnt=c;
+    var last=log?log.lastElementChild:null;
+    if(lc!==lastLog||last!==lastLogEl){
+      lastLog=lc;lastLogEl=last;
+      var isU=!!(last&&last.classList.contains("u"));
+      if(pinned||isU){
+        if(hasCards())alignTop(last);else toBottom(false);
+      }
+    }
+    upd();
+  }
+  function req(){if(!raf)raf=requestAnimationFrame(changed)}
+  new MutationObserver(req).observe(sc,{childList:true,subtree:true});
+  if(window.ResizeObserver){
+    new ResizeObserver(upd).observe(sc);
+    if(log)new ResizeObserver(function(){if(pinned&&!hasCards())toBottom(false);else upd()}).observe(log);
+  }
+  new MutationObserver(function(){
+    if(ov.classList.contains("on")){
+      userMoved=false;
+      [40,250,600].forEach(function(t){setTimeout(function(){
+        if(userMoved)return;
+        var L=$("nv-list");
+        if(L&&L.querySelector(".nv-card"))focusNewList();else toBottom(false);
+      },t)});
+    }
+  }).observe(ov,{attributes:true,attributeFilter:["class","style"]});
+  upd();
+}
+if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",build);else build();
+}catch(e){try{console.log("nv-scroll-fix",e)}catch(_){}}
+})();</script>
 </body>
 </html>
