@@ -10,8 +10,8 @@
 <script>(function(){if(window.Capacitor&&window.Capacitor.Plugins&&window.Capacitor.Plugins.App)return;var armed=false,ignoreNext=false,letGo=false;var EVS=["touchend","pointerup","mousedown","click","keydown"];function arm(){if(armed)return;try{history.pushState({nesh:"guard"},"",location.href);armed=true}catch(e){return}EVS.forEach(function(ev){document.removeEventListener(ev,arm,true)})}EVS.forEach(function(ev){document.addEventListener(ev,arm,true)});window.addEventListener("popstate",function(){if(ignoreNext){ignoreNext=false;return}if(letGo){letGo=false;return}if(!armed)return;var result=typeof window.neshHandleBack==="function"?window.neshHandleBack():"stay";if(result==="stay"){ignoreNext=true;setTimeout(function(){ignoreNext=false},1e3);try{history.forward()}catch(e){ignoreNext=false}}else{letGo=true;history.back()}})})();</script>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-<title>NESH – Kondotty Food Delivery, Grocery &amp; Taxi | Vazhakkad</title>
-<meta name="description" content="NESH: food delivery, groceries, shopping and taxi booking in Kondotty (Kondotti) and Vazhakkad. കൊണ്ടോട്ടി, വാഴക്കാട് ഫുഡ് ഡെലിവറി, ഗ്രോസറി, ടാക്സി – NESH ആപ്പ്." />
+<title>NESH – Food Delivery App in Kondotty &amp; Vazhakkad | ഫുഡ് ഡെലിവറി ആപ്പ്</title>
+<meta name="description" content="NESH is the food delivery app in Kondotty (Kondotti) and Vazhakkad. Order food, groceries and shopping, and book a taxi. കൊണ്ടോട്ടി, വാഴക്കാട് ഫുഡ് ഡെലിവറി ആപ്പ് – NESH." />
 <link rel="manifest" href="manifest.json" />
 <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#F2B705" />
 <meta name="theme-color" media="(prefers-color-scheme: light)" content="#F2B705" />
@@ -21,15 +21,15 @@
 <meta name="apple-mobile-web-app-title" content="NESH Delivery and Market" />
 <link rel="apple-touch-icon" href="icon-192.png" />
 <link rel="icon" href="icon-192.png" />
-<meta property="og:title" content="NESH – Kondotty Food Delivery, Grocery &amp; Taxi | Vazhakkad" />
-<meta property="og:description" content="NESH: food delivery, groceries, shopping and taxi booking in Kondotty (Kondotti) and Vazhakkad. കൊണ്ടോട്ടി, വാഴക്കാട് ഫുഡ് ഡെലിവറി, ഗ്രോസറി, ടാക്സി – NESH ആപ്പ്." />
+<meta property="og:title" content="NESH – Food Delivery App in Kondotty &amp; Vazhakkad | ഫുഡ് ഡെലിവറി ആപ്പ്" />
+<meta property="og:description" content="NESH is the food delivery app in Kondotty (Kondotti) and Vazhakkad. Order food, groceries and shopping, and book a taxi. കൊണ്ടോട്ടി, വാഴക്കാട് ഫുഡ് ഡെലിവറി ആപ്പ് – NESH." />
 <meta property="og:image" content="https://neshapp.in/icon-512.png" />
 <meta property="og:site_name" content="NESH" />
 <meta property="og:locale" content="en_IN" />
 <meta property="og:locale:alternate" content="ml_IN" />
 <meta name="twitter:card" content="summary" />
-<meta name="twitter:title" content="NESH – Kondotty Food Delivery, Grocery &amp; Taxi | Vazhakkad" />
-<meta name="twitter:description" content="Food, groceries, shopping and taxi in Kondotty &amp; Vazhakkad. കൊണ്ടോട്ടി, വാഴക്കാട് ഫുഡ് ഡെലിവറി." />
+<meta name="twitter:title" content="NESH – Food Delivery App in Kondotty &amp; Vazhakkad | ഫുഡ് ഡെലിവറി ആപ്പ്" />
+<meta name="twitter:description" content="Food delivery app in Kondotty &amp; Vazhakkad. കൊണ്ടോട്ടി, വാഴക്കാട് ഫുഡ് ഡെലിവറി ആപ്പ്." />
 <meta name="twitter:image" content="https://neshapp.in/icon-512.png" />
 <meta name="robots" content="index, follow, max-image-preview:large" />
 <meta name="geo.region" content="IN-KL" />
@@ -39,7 +39,8 @@
 <script type="application/ld+json">
 {"@context":"https://schema.org","@graph":[
 {"@type":"WebSite","@id":"https://neshapp.in/#website","name":"NESH","alternateName":["NESH Delivery","NESH Taxi and Delivery","NESH App","NESH Kondotty","നെഷ്"],"url":"https://neshapp.in/","inLanguage":["en","ml"]},
-{"@type":"LocalBusiness","@id":"https://neshapp.in/#business","name":"NESH","description":"Food delivery, grocery and shopping delivery and taxi booking app serving Kondotty and Vazhakkad, Malappuram, Kerala.","url":"https://neshapp.in/","logo":"https://neshapp.in/icon-512.png","image":"https://neshapp.in/icon-512.png","telephone":"+919061567802","priceRange":"₹","areaServed":[{"@type":"City","name":"Kondotty","alternateName":["Kondotti","കൊണ്ടോട്ടി"]},{"@type":"City","name":"Vazhakkad","alternateName":"വാഴക്കാട്"}],"address":{"@type":"PostalAddress","addressRegion":"Kerala","addressCountry":"IN"},"knowsLanguage":["en","ml"]}
+{"@type":"LocalBusiness","@id":"https://neshapp.in/#business","name":"NESH","description":"Food delivery, grocery and shopping delivery and taxi booking app serving Kondotty and Vazhakkad, Malappuram, Kerala.","url":"https://neshapp.in/","logo":"https://neshapp.in/icon-512.png","image":"https://neshapp.in/icon-512.png","telephone":"+919061567802","priceRange":"₹","areaServed":[{"@type":"City","name":"Kondotty","alternateName":["Kondotti","കൊണ്ടോട്ടി"]},{"@type":"City","name":"Vazhakkad","alternateName":"വാഴക്കാട്"}],"address":{"@type":"PostalAddress","addressRegion":"Kerala","addressCountry":"IN"},"knowsLanguage":["en","ml"],"sameAs":["https://play.google.com/store/apps/details?id=com.neshgroup.nesh"]},
+{"@type":"MobileApplication","@id":"https://neshapp.in/#app","name":"NESH","alternateName":"NESH Food Delivery App","description":"Food delivery, grocery, shopping and taxi booking app for Kondotty and Vazhakkad.","operatingSystem":"ANDROID","applicationCategory":"LifestyleApplication","url":"https://play.google.com/store/apps/details?id=com.neshgroup.nesh","downloadUrl":"https://play.google.com/store/apps/details?id=com.neshgroup.nesh","publisher":{"@id":"https://neshapp.in/#business"}}
 ]}
 </script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -136,9 +137,12 @@
 </head>
 <body>
 <header class="nesh-seo">
-<h1>NESH – കൊണ്ടോട്ടി, വാഴക്കാട് ഫുഡ് ഡെലിവറി, ഗ്രോസറി &amp; ടാക്സി | Food Delivery in Kondotty &amp; Vazhakkad</h1>
-<p>NESH is a local app for Kondotty (Kondotti) and Vazhakkad: order food, groceries and shopping to your door and book a taxi. കൊണ്ടോട്ടി, വാഴക്കാട് പ്രദേശങ്ങളിൽ ഭക്ഷണം, ഗ്രോസറി, ഷോപ്പിംഗ് ഡെലിവറിയും ടാക്സി ബുക്കിംഗും NESH ആപ്പിൽ.</p>
-<nav aria-label="NESH service areas"><a href="/kondotty-food-delivery/">Kondotty food delivery – കൊണ്ടോട്ടി ഫുഡ് ഡെലിവറി</a> <a href="/vazhakkad-food-delivery/">Vazhakkad food delivery – വാഴക്കാട് ഫുഡ് ഡെലിവറി</a></nav>
+<h1>NESH – Food Delivery App in Kondotty &amp; Vazhakkad | കൊണ്ടോട്ടി, വാഴക്കാട് ഫുഡ് ഡെലിവറി ആപ്പ്</h1>
+<p>NESH is the official food delivery app, with grocery, shopping and taxi booking, for Kondotty (Kondotti) and Vazhakkad. Order from local restaurants and shops and book a taxi, right here. Kondotty food delivery, Vazhakkad food delivery, Kondotty grocery delivery, Kondotty taxi, Vazhakkad taxi.</p>
+<p>കൊണ്ടോട്ടി, വാഴക്കാട് പ്രദേശങ്ങളിൽ ഭക്ഷണം, ഗ്രോസറി, ഷോപ്പിംഗ് ഡെലിവറിയും ടാക്സി ബുക്കിംഗും NESH ഔദ്യോഗിക ആപ്പിൽ. കൊണ്ടോട്ടി ഫുഡ് ഡെലിവറി, വാഴക്കാട് ഫുഡ് ഡെലിവറി, കൊണ്ടോട്ടി ടാക്സി, കൊണ്ടോട്ടി ഗ്രോസറി.</p>
+<p><a href="https://play.google.com/store/apps/details?id=com.neshgroup.nesh">Get the NESH food delivery app on Google Play</a></p>
+<h2>How to order on NESH</h2>
+<p>Choose your delivery location in Kondotty or Vazhakkad, pick Food, Groceries, Taxi or Shopping, then log in and place your order.</p>
 </header>
 
 <div id="nesh-splash" class="show" aria-live="polite">
