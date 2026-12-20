@@ -19,12 +19,29 @@
   //    in a few seconds (typical indoors on iPhone), instead of showing "Can't find you yet" again and again.
   var LOOSE_LOCATION = true;
 
+  // 3) Status bar like the Android app: the bar takes the colour of the top of the current screen (yellow header on Home,
+  //    white on Menu / Checkout ...) so bar and header look like ONE piece, and the clock / battery icons flip dark / light.
+  //    Android does this natively (NeshBars plugin). On iPhone the page is drawn under the status bar, so this shim paints
+  //    the bar area itself and flips the icons with the Capacitor StatusBar plugin. Set to false to switch it off.
+  var STATUS_BAR_LIKE_ANDROID = true;
+
+  // 3b) iPhone look of that bar: a slightly see-through, blurred ("frosted glass") bar tinted with the screen colour, like Apple's own
+  //     apps, instead of the flat solid block Android uses. false = flat solid colour (old behaviour).
+  var FROSTED_STATUS_BAR = true;
+  var BAR_ALPHA = FROSTED_STATUS_BAR ? 0.88 : 1;
+
+  // 4) Native iPhone feel: no pinch / double-tap zoom, no zoom when a small text field is tapped, swipe from the left edge = back.
+  var NATIVE_FEEL = true;
+
   var C = window.Capacitor;
   var isIOS = false;
   try { isIOS = !!(C && C.getPlatform && C.getPlatform() === 'ios'); } catch (e) {}
   if (!isIOS) return;
 
   try { document.documentElement.classList.add('nesh-ios'); } catch (e) {}
+  // iPhones never report their memory to web pages, so the app's own "lite" detection never fires on iOS.
+  // Small-screen iPhones (SE, 8, X/11 Pro, mini = 375 pt wide or less) are the older, lower-memory ones: give them lite mode.
+  try { if (Math.min(screen.width, screen.height) <= 375) document.documentElement.classList.add('nesh-lite'); } catch (e) {}
 
   // ---- 1) India by default (for the App Review team) ----
   if (DEFAULT_TO_INDIA) {
@@ -42,8 +59,14 @@
   try {
     var st = document.createElement('style');
     st.textContent =
+      // Android-only things: Material ripple, Play Store links / update prompts
       'html.nesh-ios #nesh-ripple{display:none!important}' +
-      'html.nesh-ios a[href*="play.google.com"]{display:none!important}';
+      'html.nesh-ios a[href*="play.google.com"],html.nesh-ios .update-only{display:none!important}' +
+      // the page paints its own solid yellow block behind the status bar (Android look); on iPhone the frosted bar below replaces it
+      'html.nesh-ios body::before{display:none!important}' +
+      'html.nesh-ios{-webkit-text-size-adjust:100%}' +
+      // iPhone press feedback (a quick dim, like UIKit buttons) instead of the Android ripple
+      'html.nesh-ios :is(button,.add-btn,.btn-primary,.cat-card,.rest-card2,.item-card2,.food-card,.fo-card,.food-item-tile,.food-chip,.nf-tab,[role="button"]):active{opacity:.7}';
     (document.head || document.documentElement).appendChild(st);
   } catch (e) {}
 
@@ -126,4 +149,216 @@
   } catch (e) {
     try { Object.defineProperty(C.Plugins, 'NeshUpi', { value: NeshUpi, configurable: true }); } catch (x) {}
   }
+  // ---- 5) Status bar like Android (NeshBars) ----
+  // Reads the colour at the very top of the current screen (just under the status bar), paints the status bar area with it
+  // and sets the icon style by how bright that colour is. If index.html itself calls NeshBars.setColor({color}) (as it does on
+  // Android) that colour is used instead and the automatic reading stops.
+  function startStatusBar() {
+    var strip = null, probe = null, cur = '', style = '', explicit = false, pending = null, timer = 0, lastRgb = null, obs = null, iv = 0;
+
+    function parse(c) {
+      if (!c) return null;
+      c = String(c).trim();
+      var m = c.match(/^#([0-9a-f]{3}|[0-9a-f]{6})$/i);
+      if (m) {
+        var h = m[1];
+        if (h.length === 3) h = h.charAt(0) + h.charAt(0) + h.charAt(1) + h.charAt(1) + h.charAt(2) + h.charAt(2);
+        return [parseInt(h.slice(0, 2), 16), parseInt(h.slice(2, 4), 16), parseInt(h.slice(4, 6), 16), 1];
+      }
+      m = c.match(/^rgba?\(([^)]+)\)$/i);
+      if (!m) return null;
+      var p = m[1].split(/[\s,\/]+/).filter(Boolean).map(parseFloat);
+      if (p.length < 3 || p.some(isNaN)) return null;
+      return [p[0], p[1], p[2], p.length > 3 ? p[3] : 1];
+    }
+
+    function ensure() {
+      if (!document.body) return false;
+      if (!probe || !probe.isConnected) {
+        probe = document.createElement('div');
+        probe.id = 'nesh-sb-probe';
+        probe.style.cssText = 'position:fixed;left:0;top:0;width:1px;height:env(safe-area-inset-top,0px);visibility:hidden;pointer-events:none';
+        document.body.appendChild(probe);
+      }
+      if (!strip || !strip.isConnected) {
+        strip = document.createElement('div');
+        strip.id = 'nesh-sb';
+        strip.style.cssText = 'position:fixed;left:0;right:0;top:0;height:env(safe-area-inset-top,0px);z-index:2147483600;pointer-events:none;background:rgba(242,183,5,' + BAR_ALPHA + ');transition:background-color .12s linear' +
+          (FROSTED_STATUS_BAR ? ';-webkit-backdrop-filter:saturate(180%) blur(20px);backdrop-filter:saturate(180%) blur(20px)' : '');
+        document.body.appendChild(strip);
+        cur = '';
+      }
+      return true;
+    }
+
+    function apply(rgb) {
+      if (!ensure()) { pending = rgb; return; }
+      lastRgb = rgb;
+      var r = Math.round(rgb[0]), g = Math.round(rgb[1]), b = Math.round(rgb[2]);
+      var css = BAR_ALPHA >= 1 ? 'rgb(' + r + ',' + g + ',' + b + ')' : 'rgba(' + r + ',' + g + ',' + b + ',' + BAR_ALPHA + ')';
+      if (css !== cur) { cur = css; strip.style.background = css; }
+      // Capacitor naming: LIGHT = dark icons (for a bright bar), DARK = light icons (for a dark bar)
+      var st = ((0.299 * r + 0.587 * g + 0.114 * b) / 255) > 0.5 ? 'LIGHT' : 'DARK';
+      if (st !== style) {
+        style = st;
+        try {
+          var SB = plugin('StatusBar');
+          if (SB && SB.setStyle) Promise.resolve(SB.setStyle({ style: st })).catch(function () {});
+        } catch (e) {}
+      }
+    }
+
+    function sample() {
+      if (explicit || !ensure()) return;
+      var top = probe.getBoundingClientRect().height || 0;
+      var els = document.elementsFromPoint ? document.elementsFromPoint(Math.round(window.innerWidth / 2), Math.round(top) + 2) : [];
+      for (var i = 0; i < els.length; i++) {
+        var el = els[i];
+        if (el === strip || el === probe) continue;
+        var c = parse(getComputedStyle(el).backgroundColor);
+        if (c && c[3] >= 0.9) { apply(c); return; }   // first solid colour; see-through dark overlays are skipped
+      }
+    }
+
+    // Once index.html sends the colour itself (it does, like on Android) the page no longer needs to be watched: less work while scrolling.
+    function stopWatching() {
+      try { if (obs && obs.disconnect) obs.disconnect(); } catch (e) {}
+      try { if (iv && typeof clearInterval === 'function') clearInterval(iv); } catch (e) {}
+      obs = null; iv = 0;
+    }
+
+    function later() {
+      if (timer) return;
+      timer = setTimeout(function () { timer = 0; try { sample(); } catch (e) {} }, 150);
+    }
+
+    var NeshBars = {
+      setColor: function (o) {
+        try {
+          var c = parse(o && o.color);
+          if (c) { explicit = true; stopWatching(); apply(c); }
+        } catch (e) {}
+        return Promise.resolve();
+      }
+    };
+    try {
+      if (!C.Plugins) C.Plugins = {};
+      if (!C.Plugins.NeshBars) C.Plugins.NeshBars = NeshBars;
+    } catch (e) {
+      try { Object.defineProperty(C.Plugins, 'NeshBars', { value: NeshBars, configurable: true }); } catch (x) {}
+    }
+
+    function boot() {
+      try {
+        if (!ensure()) return;
+        if (pending) { var p = pending; pending = null; apply(p); } else { apply([242, 183, 5, 1]); }
+        sample();
+        if (!explicit) {
+          obs = new MutationObserver(function (muts) {
+            for (var i = 0; i < muts.length; i++) {
+              var t = muts[i].target;
+              if (t !== strip && t !== probe) { later(); return; }
+            }
+          });
+          obs.observe(document.documentElement, { subtree: true, childList: true, attributes: true, attributeFilter: ['class', 'style', 'hidden'] });
+        }
+        ['resize', 'orientationchange', 'pageshow', 'load'].forEach(function (n) { window.addEventListener(n, later, { passive: true }); });
+        document.addEventListener('visibilitychange', function () {
+          if (document.visibilityState !== 'visible') return;
+          // iOS can reset the icon colour while the app is in the background: send it again
+          if (lastRgb) { style = ''; try { apply(lastRgb); } catch (e) {} }
+          later();
+        });
+        if (!explicit) iv = setInterval(later, 2500);
+      } catch (e) {}
+    }
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
+    else boot();
+  }
+  if (STATUS_BAR_LIKE_ANDROID) { try { startStatusBar(); } catch (e) {} }
+
+  // ---- 6) Native iPhone feel: no zoom, swipe from the left edge = back ----
+  // NATIVE_FEEL = false switches this whole block off.
+  function startNativeFeel() {
+    // a) no pinch zoom and no double-tap zoom anywhere in the app (Leaflet map pinch is NOT affected: it uses touch events, not gesture events)
+    ['gesturestart', 'gesturechange', 'gestureend'].forEach(function (n) {
+      document.addEventListener(n, function (e) { try { e.preventDefault(); } catch (x) {} }, { passive: false });
+    });
+    try {
+      var zs = document.createElement('style');
+      zs.textContent = 'html.nesh-ios,html.nesh-ios body{touch-action:manipulation}';
+      (document.head || document.documentElement).appendChild(zs);
+    } catch (e) {}
+
+    // b) iOS zooms into any text field whose font is smaller than 16px when it is tapped. Raise such a field to 16px only while it is
+    //    being used (big fields such as the OTP boxes are never touched) and put its own size back afterwards.
+    var bumped = null, oldInline = '';
+    function isText(el) {
+      if (!el || !el.tagName) return false;
+      var t = el.tagName;
+      if (t === 'TEXTAREA' || t === 'SELECT') return true;
+      if (t !== 'INPUT') return false;
+      return !/^(checkbox|radio|range|file|button|submit|reset|hidden|color|image)$/i.test(el.type || 'text');
+    }
+    function bump(el) {
+      try {
+        if (!isText(el) || el === bumped) return;
+        var fs = parseFloat(getComputedStyle(el).fontSize);
+        if (!(fs < 16)) return;
+        unbump();
+        bumped = el; oldInline = el.style.fontSize || '';
+        el.style.setProperty('font-size', '16px', 'important');
+      } catch (e) {}
+    }
+    function unbump() {
+      try {
+        if (bumped) { bumped.style.removeProperty('font-size'); if (oldInline) bumped.style.fontSize = oldInline; }
+      } catch (e) {}
+      bumped = null; oldInline = '';
+    }
+    document.addEventListener('touchstart', function (e) { bump(e.target); }, { passive: true, capture: true });
+    document.addEventListener('focusin', function (e) { bump(e.target); }, true);
+    document.addEventListener('focusout', unbump, true);
+
+    // c) swipe in from the left edge = the same "back" the Android back button does (closes the open sheet / screen).
+    //    It never closes the app (iPhone apps do not do that); on the home screen it simply does nothing.
+    var sx = 0, sy = 0, st = 0, on = false;
+    document.addEventListener('touchstart', function (e) {
+      on = false;
+      try {
+        if (e.touches.length !== 1) return;
+        var t = e.touches[0];
+        if (t.clientX > 22) return;
+        var el = e.target;
+        if (el && el.closest && el.closest('input,textarea,select,[contenteditable="true"],#nesh-upi-ov')) return;
+        sx = t.clientX; sy = t.clientY; st = Date.now(); on = true;
+      } catch (x) {}
+    }, { passive: true, capture: true });
+    document.addEventListener('touchend', function (e) {
+      if (!on) return;
+      on = false;
+      try {
+        var t = e.changedTouches && e.changedTouches[0];
+        if (!t) return;
+        var dx = t.clientX - sx, dy = Math.abs(t.clientY - sy);
+        if (dx >= 70 && dy <= 45 && dx > dy * 2 && Date.now() - st <= 700 && typeof window.neshHandleBack === 'function') window.neshHandleBack();
+      } catch (x) {}
+    }, { passive: true, capture: true });
+    document.addEventListener('touchcancel', function () { on = false; }, { passive: true, capture: true });
+
+    // d) a light "tick" from the Taptic Engine when a bottom-bar tab is tapped, like a native tab bar
+    var lastTick = 0;
+    document.addEventListener('click', function (e) {
+      try {
+        var el = e.target && e.target.closest ? e.target.closest('#nesh-fnav button,#nesh-bnav button,#ab-nav button') : null;
+        if (!el) return;
+        var now = Date.now();
+        if (now - lastTick < 120) return;
+        lastTick = now;
+        var H = plugin('Haptics');
+        if (H && H.impact) Promise.resolve(H.impact({ style: 'LIGHT' })).catch(function () {});
+      } catch (x) {}
+    }, { passive: true, capture: true });
+  }
+  if (NATIVE_FEEL) { try { startNativeFeel(); } catch (e) {} }
 })();
