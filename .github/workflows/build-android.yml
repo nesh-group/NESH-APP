@@ -26,6 +26,7 @@ on:
       - 'icon-1024.png'
       - 'splash.png'
       - 'google-services.json'
+      - 'nesh-ios-compat.js'
 
 jobs:
   build:
@@ -453,6 +454,38 @@ jobs:
           """
           assert "</head>" in h, "no </head> found"
           h = h.replace("</head>", css + "</head>", 1)
+          open(p, "w", encoding="utf-8").write(h)
+          PYEOF
+
+      # iOS support. The SAME www/ bundle is used by the Android app, the iOS app and the live updates (OTA),
+      # so iOS-only behaviour lives in nesh-ios-compat.js, which does nothing on Android / in a browser.
+      # Fail-soft: if the file or a pattern is missing, a warning is printed and the build goes on.
+      - name: App-only iOS compatibility shim + approximate-location fallback
+        run: |
+          python3 - << 'PYEOF'
+          import re
+          p = "www/index.html"
+          h = open(p, encoding="utf-8").read()
+          shim = None
+          try:
+              shim = open("nesh-ios-compat.js", encoding="utf-8").read()
+          except Exception as e:
+              print("::warning::nesh-ios-compat.js is not in the repo - iOS shim skipped:", e)
+          if shim:
+              m = re.search(r"<head[^>]*>", h)
+              if m:
+                  tag = '<script id="nesh-ios-compat">' + shim + '</script>'
+                  h = h[:m.end()] + tag + h[m.end():]
+                  print("iOS shim injected (" + str(len(shim)) + " bytes)")
+              else:
+                  print("::warning::no <head> tag found - iOS shim skipped")
+          a = 'if(o.strict){failNow({code:3,message:"timeout"});return}'
+          b = 'if(o.strict&&!(window.__neshLooseStrict&&best&&acc(best)<=3e3)){failNow({code:3,message:"timeout"});return}'
+          if h.count(a) == 1:
+              h = h.replace(a, b)
+              print("location fallback patched (only active when the shim sets __neshLooseStrict, i.e. iOS)")
+          else:
+              print("::warning::location pattern found", h.count(a), "times - not patched")
           open(p, "w", encoding="utf-8").write(h)
           PYEOF
 
