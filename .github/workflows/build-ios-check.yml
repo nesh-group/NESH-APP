@@ -1353,9 +1353,15 @@ jobs:
           for ic in icons:
               out = subprocess.run(["sips", "-g", "hasAlpha", ic], capture_output=True, text=True).stdout
               chk("hasAlpha: no" in out, "icon has no transparency: " + os.path.basename(ic))
-          binary = subprocess.run(["strings", "-a", app + "/App"], capture_output=True, text=True).stdout
-          chk("FIRMessaging" in binary, "Firebase Messaging is linked into the app (FCM token)")
-          chk("FIRApp" in binary or "FirebaseApp" in binary, "Firebase core is linked into the app")
+          fwdir = app + "/Frameworks"
+          fw = sorted(os.listdir(fwdir)) if os.path.isdir(fwdir) else []
+          print("embedded frameworks:", ", ".join(fw) if fw else "(none)")
+          files = [app + "/App"] + [p for p in glob.glob(fwdir + "/*/*") if os.path.isfile(p)]
+          blob = ""
+          for fpath in files:
+              blob += subprocess.run(["strings", "-a", fpath], capture_output=True, text=True).stdout
+          chk("FIRMessaging" in blob or any("FirebaseMessaging" in x for x in fw), "Firebase Messaging is linked into the app (FCM token)")
+          chk("FIRApp" in blob or any("FirebaseCore" in x for x in fw), "Firebase core is linked into the app")
           ad = open("ios/App/App/AppDelegate.swift", encoding="utf-8").read()
           chk("FirebaseApp.configure" in ad, "AppDelegate calls FirebaseApp.configure()")
           chk("Messaging.messaging()" in ad, "AppDelegate uses Messaging (FCM token code)")
@@ -1375,6 +1381,7 @@ jobs:
           PYEOF
 
       - name: "TEST 2 - Server CORS for the iPhone app (capacitor://localhost)"
+        if: ${{ always() }}
         continue-on-error: true
         run: |
           mkdir -p "$RUNNER_TEMP/results"
@@ -1398,6 +1405,7 @@ jobs:
           exit $BAD
 
       - name: "TEST 3 - Script checks (iOS shim syntax, push wrapper logic)"
+        if: ${{ always() }}
         run: |
           node --check nesh-ios-compat.js && echo "nesh-ios-compat.js: syntax OK"
           if [ -f nesh-ios-push.js ]; then
@@ -1421,7 +1429,7 @@ jobs:
 
       # ---------------- iPhone simulator (best effort, never blocks the checks above) ----------------
       - name: "SIM 1 - Build the app for the iPhone simulator"
-        if: ${{ inputs.run_simulator }}
+        if: ${{ always() && inputs.run_simulator }}
         continue-on-error: true
         run: |
           set -o pipefail
@@ -1435,7 +1443,7 @@ jobs:
             || { echo "::error::simulator App.app was not produced"; exit 1; }
 
       - name: "SIM 2 - Run in simulator: screenshots, crash check, test notification"
-        if: ${{ inputs.run_simulator }}
+        if: ${{ always() && inputs.run_simulator }}
         continue-on-error: true
         run: |
           R="$RUNNER_TEMP/results"; mkdir -p "$R"
