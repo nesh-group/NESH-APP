@@ -680,8 +680,6 @@ jobs:
                   print(s); sys.exit("::error::didFinishLaunching not found (AppDelegate printed above)")
               s = s[:m.end()] + "\n        if FirebaseApp.app() == nil { FirebaseApp.configure() }" + s[m.end():]
               pat = r"NotificationCenter\.default\.post\(name: \.capacitorDidRegisterForRemoteNotifications, object: deviceToken\)"
-              if not re.search(pat, s):
-                  print(s); sys.exit("::error::push token hook not found (AppDelegate printed above)")
               new = ("Messaging.messaging().apnsToken = deviceToken\n"
                      "        Messaging.messaging().token(completion: { (token, error) in\n"
                      "            if let error = error {\n"
@@ -690,7 +688,24 @@ jobs:
                      "                NotificationCenter.default.post(name: .capacitorDidRegisterForRemoteNotifications, object: token)\n"
                      "            }\n"
                      "        })")
-              s = re.sub(pat, lambda _m: new, s, count=1)
+              if re.search(pat, s):
+                  s = re.sub(pat, lambda _m: new, s, count=1)
+              else:
+                  # Capacitor 8 AppDelegate template has NO remote-notification methods: add them
+                  methods = ("    func application(_ application: UIApplication, didRegisterForRemoteNotificationsWithDeviceToken deviceToken: Data) {\n"
+                             "        " + new + "\n"
+                             "    }\n\n"
+                             "    func application(_ application: UIApplication, didFailToRegisterForRemoteNotificationsWithError error: Error) {\n"
+                             "        NotificationCenter.default.post(name: .capacitorDidFailToRegisterForRemoteNotifications, object: error)\n"
+                             "    }\n\n")
+                  m2 = re.search(r"[ \t]*func applicationWillResignActive", s)
+                  if m2:
+                      s = s[:m2.start()] + methods + s[m2.start():]
+                  else:
+                      i = s.rstrip().rfind("}")
+                      if i < 0:
+                          print(s); sys.exit("::error::cannot place push token methods (AppDelegate printed above)")
+                      s = s[:i] + "\n" + methods + s[i:]
               open(p, "w", encoding="utf-8").write(s)
           print("AppDelegate OK")
           print(open(p, encoding="utf-8").read())
