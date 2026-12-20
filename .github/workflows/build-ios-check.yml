@@ -1,0 +1,1609 @@
+name: iOS CHECK (test only - no secrets, no Apple account, no upload)
+
+# TEST COPY of build-ios.yml. It can NEVER sign or upload anything, and it has its own run counter,
+# so the real "build-ios.yml" keeps starting at build number 101.
+# Run: Actions tab -> "iOS CHECK (test only ...)" -> Run workflow.
+# Needs in repo root: index.html, icon-1024.png, GoogleService-Info.plist (no secrets).
+# Results: green/red steps + the "ios-check-results" artifact (screenshots, logs).
+on:
+  workflow_dispatch:
+    inputs:
+      marketing_version:
+        description: 'Version text (only used for the test build)'
+        type: string
+        default: '1.0.0'
+      skip_minify:
+        description: 'Skip the app-only minify step'
+        type: boolean
+        default: false
+      with_notification_extension:
+        description: 'Include the NESH Notification Service Extension (same as the real build)'
+        type: boolean
+        default: true
+      run_simulator:
+        description: 'Also run the app in an iPhone simulator (screenshots + test notification). Best effort.'
+        type: boolean
+        default: true
+
+jobs:
+  build:
+    runs-on: macos-26
+    timeout-minutes: 75
+    permissions:
+      contents: read
+    env:
+      BUNDLE_ID: com.neshgroup.nesh
+      EXT_BUNDLE_ID: com.neshgroup.nesh.NotificationService
+      CHECK_ONLY: ${{ true && '1' || '0' }}
+      WITH_EXT: ${{ inputs.with_notification_extension && '1' || '0' }}
+      APP_NAME: NESH
+      API_URL: https://api.neshapp.in
+      ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+      ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+      ASC_KEY_P8_BASE64: ${{ secrets.ASC_KEY_P8_BASE64 }}
+    steps:
+      - name: Checkout repo
+        uses: actions/checkout@v4
+
+      - name: Check secrets, files and Xcode version
+        run: |
+          set -e
+          miss=0
+          SECRETS="ASC_KEY_ID ASC_ISSUER_ID ASC_KEY_P8_BASE64"
+          if [ "$CHECK_ONLY" = "1" ]; then SECRETS=""; echo "CHECK ONLY: secrets are not needed for this run"; fi
+          for n in $SECRETS; do
+            eval "v=\$$n"
+            if [ -z "$v" ]; then echo "::error::GitHub secret $n is missing (Settings > Secrets and variables > Actions)"; miss=1; fi
+          done
+          for f in index.html icon-1024.png GoogleService-Info.plist; do
+            if [ ! -f "$f" ]; then echo "::error::$f is not in the repo root"; miss=1; fi
+          done
+          if [ "$miss" != "0" ]; then exit 1; fi
+          xcodebuild -version
+          XV=$(xcodebuild -version | head -1 | awk '{print $2}' | cut -d. -f1)
+          if [ "$XV" -lt 26 ]; then echo "::error::Xcode $XV is too old - the App Store needs Xcode 26 or newer"; exit 1; fi
+          sw_vers
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Prepare web assets folder
+        run: |
+          mkdir -p www
+          cp index.html www/
+          cp manifest.json www/ || true
+          cp sw.js www/ || true
+          cp icon-192.png www/ || true
+          cp icon-512.png www/ || true
+          cp icon-1024.png www/ || true
+
+      # Downloads fonts, Leaflet, Firebase compat scripts and the fixed
+      # Unsplash stock images at build time and bundles them INTO THE APP
+      # only (www/ copy). The repo's index.html (website) is not changed.
+      # Shop/item photos from Firebase stay online. Each download is
+      # wrapped in try/except: if one fails, that link just stays online.
+      - name: Bundle fonts, Leaflet, Firebase and stock images
+        run: |
+          python3 - << 'PYEOF'
+          import re, os, hashlib, urllib.request
+          UA = "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Mobile Safari/537.36"
+          def get(u):
+              r = urllib.request.Request(u, headers={"User-Agent": UA})
+              return urllib.request.urlopen(r, timeout=60).read()
+          B = "www/web-assets"
+          for d in ("fonts", "leaflet/images", "firebase", "img"):
+              os.makedirs(B + "/" + d, exist_ok=True)
+          html = open("www/index.html", encoding="utf-8").read()
+
+          # Google Fonts
+          try:
+              gf = re.search(r'https://fonts\.googleapis\.com/css2\?[^"\'\s]+', html).group(0)
+              css = get(gf.replace("&amp;", "&")).decode()
+              for i, u in enumerate(sorted(set(re.findall(r'url\((https://fonts\.gstatic\.com/[^)]+)\)', css)))):
+                  name = "f%d.woff2" % i
+                  open(B + "/fonts/" + name, "wb").write(get(u))
+                  css = css.replace(u, name)
+              open(B + "/fonts/fonts.css", "w").write(css)
+              html = html.replace(gf, "web-assets/fonts/fonts.css")
+              print("fonts ok")
+          except Exception as e:
+              print("fonts skipped:", e)
+
+          # Leaflet
+          L = "https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/"
+          try:
+              for n in ("leaflet.min.css", "leaflet.min.js"):
+                  open(B + "/leaflet/" + n, "wb").write(get(L + n))
+                  html = html.replace(L + n, "web-assets/leaflet/" + n)
+              for n in ("layers.png", "layers-2x.png", "marker-icon.png", "marker-icon-2x.png", "marker-shadow.png"):
+                  open(B + "/leaflet/images/" + n, "wb").write(get(L + "images/" + n))
+              print("leaflet ok")
+          except Exception as e:
+              print("leaflet skipped:", e)
+
+          # Firebase (compat scripts only)
+          G = "https://www.gstatic.com/firebasejs/10.12.0/"
+          for n in ("firebase-app-compat.js", "firebase-messaging-compat.js"):
+              try:
+                  open(B + "/firebase/" + n, "wb").write(get(G + n))
+                  html = html.replace(G + n, "web-assets/firebase/" + n)
+                  print(n, "ok")
+              except Exception as e:
+                  print(n, "skipped:", e)
+
+          # Firebase ES modules (firebase-app.js + firebase-database.js).
+          # IMPORTANT: inside `import ... from "..."` a path must start with "./"
+          # (a bare "web-assets/..." is treated as a package name and the whole
+          # module script dies -> no shops). That was the earlier bug.
+          # All-or-nothing: if only one were local the app would run two
+          # separate Firebase instances and the database would break.
+          try:
+              mods = {}
+              for n in ("firebase-app.js", "firebase-database.js"):
+                  mods[n] = get(G + n).decode("utf-8")
+              for n in mods:
+                  for m in mods:
+                      mods[n] = mods[n].replace(G + m, "./" + m)
+              for n, c in mods.items():
+                  open(B + "/firebase/" + n, "w", encoding="utf-8").write(c)
+                  html = html.replace(G + n, "./web-assets/firebase/" + n)
+              print("firebase modules ok")
+          except Exception as e:
+              print("firebase modules skipped:", e)
+
+          # Fixed Unsplash images. Width stays 1100px (that is what the phone has to decode, so the app opens without lag).
+          # Only the JPEG quality is raised (95 -> 100) and WebP/AVIF auto-format is forced to plain JPEG:
+          # sharper photos and a bigger app (MB), with the SAME decode cost (pixel size unchanged, so no lag).
+          urls = sorted(set(re.findall(r'https://images\.unsplash\.com/[^"\'\s)`<>]+', html)), key=len, reverse=True)
+          ok = 0
+          for u in urls:
+              try:
+                  big = re.sub(r"w=\d+", "w=1100", u)
+                  big = re.sub(r"q=\d+", "q=100", big)
+                  # force plain JPEG (auto=format would hand us smaller WebP/AVIF)
+                  big = big.replace("auto=format", "fm=jpg")
+                  big = re.sub(r"fm=\w+", "fm=jpg", big)
+                  if "fm=jpg" not in big:
+                      big += ("&" if "?" in big else "?") + "fm=jpg"
+                  name = "img/" + hashlib.sha1(big.encode()).hexdigest()[:12] + ".jpg"
+                  if not os.path.exists(B + "/" + name):
+                      open(B + "/" + name, "wb").write(get(big))
+                  html = html.replace(u, "web-assets/" + name)
+                  ok += 1
+              except Exception as e:
+                  print("skip", u, e)
+          print("images", ok, "of", len(urls))
+          try:
+              tot = sum(os.path.getsize(B + "/img/" + f) for f in os.listdir(B + "/img"))
+              print("bundled image MB: %.1f" % (tot / 1048576.0))
+          except Exception as e:
+              print("size print skipped:", e)
+
+          open("www/index.html", "w", encoding="utf-8").write(html)
+          PYEOF
+          du -sh www/web-assets
+
+      # App-only "native feel" tweaks. Patches ONLY the www/ copy (the one packed into
+      # the APK/AAB), so the website (repo index.html) is not changed:
+      #  - no text selection / long-press highlight (inputs still work normally)
+      #  - no "save image" long-press menu on photos
+      #  - (no screen slide/fade any more: screens switch instantly, no white flicker)
+      - name: App-only native feel (no text select, no image menu)
+        run: |
+          python3 - << 'PYEOF'
+          p = "www/index.html"
+          h = open(p, encoding="utf-8").read()
+          inject = """<style id="nesh-app-feel">
+          html,body{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;}
+          input,textarea,[contenteditable="true"]{-webkit-user-select:text;user-select:text;-webkit-touch-callout:default;}
+          img{-webkit-user-drag:none;-webkit-touch-callout:none;}
+          /* Android (Material) feel */
+          *{-webkit-tap-highlight-color:transparent;}
+          html,body{overscroll-behavior:none;}
+          button,a,.add-btn,.btn-primary,.cat-card,.rest-card2,.item-card2,.food-card,.fo-card,.food-item-tile{touch-action:manipulation;}
+          .food-card:active,.food-item-tile:active,#food-offers .fo-card:active{transform:none !important;}
+          html:not(.nesh-lite) .btn-primary,html:not(.nesh-lite) .add-btn{box-shadow:0 1px 3px rgba(0,0,0,.20),0 2px 6px rgba(43,36,16,.16);}
+          #nesh-ripple{position:fixed;overflow:hidden;pointer-events:none;z-index:99990;}
+          #nesh-ripple i{position:absolute;border-radius:50%;background:rgba(43,36,16,.16);transform:scale(0);opacity:1;animation:neshRip .45s cubic-bezier(.4,0,.2,1) forwards;}
+          @keyframes neshRip{to{transform:scale(1);opacity:0;}}
+          /* No screen fade/slide: it showed the white page behind for a moment (looked like a flicker/hang) and moved the layout. Screens switch instantly. */
+          </style>
+          <script>
+          // Weak phones (3 GB RAM or less, or 4 cores or less) get "lite" mode: cheaper card shadows.
+          // Stronger phones keep the full look.
+          try {
+            var _m = navigator.deviceMemory, _c = navigator.hardwareConcurrency;
+            if ((_m && _m <= 3) || (_c && _c <= 4)) document.documentElement.classList.add('nesh-lite');
+          } catch (e) {}
+          document.addEventListener('contextmenu', function (e) {
+            var t = e.target;
+            if (t && t.tagName !== 'INPUT' && t.tagName !== 'TEXTAREA') e.preventDefault();
+          });
+          // Material ripple: a soft circle spreads from the touch point, clipped to the tapped button / card.
+          // One fixed overlay (compositor-only transform/opacity), the page layout is never changed. Skipped while scrolling.
+          (function () {
+            var SEL = 'button,.add-btn,.btn-primary,.cat-card,.rest-card2,.item-card2,.food-card,.fo-card,.food-item-tile,.food-chip,.nf-tab,[role="button"]';
+            var t0 = null, sx = 0, sy = 0, tgt = null, host = null, td = 0, r0 = null;
+            function clear() { clearTimeout(t0); t0 = null; if (host) { host.remove(); host = null; } }
+            document.addEventListener('pointerdown', function (e) {
+              try {
+                clear();
+                tgt = e.target && e.target.closest ? e.target.closest(SEL) : null;
+                if (!tgt || tgt.disabled) return;
+                sx = e.clientX; sy = e.clientY;
+                td = performance.now(); r0 = tgt.getBoundingClientRect();
+                t0 = setTimeout(function () {
+                  try {
+                    // main thread was busy (heavy screen build) or the screen already changed -> no late ripple
+                    if (!tgt || !tgt.isConnected || performance.now() - td > 160) return;
+                    var r = tgt.getBoundingClientRect();
+                    if (Math.abs(r.left - r0.left) > 2 || Math.abs(r.top - r0.top) > 2 || Math.abs(r.width - r0.width) > 2) return;
+                    if (r.width < 24 || r.height < 24 || r.width > innerWidth * 1.05 && r.height > innerHeight * 0.6) return;
+                    host = document.createElement('div'); host.id = 'nesh-ripple';
+                    host.style.cssText = 'left:' + r.left + 'px;top:' + r.top + 'px;width:' + r.width + 'px;height:' + r.height + 'px;border-radius:' + getComputedStyle(tgt).borderRadius;
+                    var d = Math.max(r.width, r.height) * 2, i = document.createElement('i');
+                    i.style.cssText = 'width:' + d + 'px;height:' + d + 'px;left:' + (sx - r.left - d / 2) + 'px;top:' + (sy - r.top - d / 2) + 'px';
+                    host.appendChild(i); document.body.appendChild(host);
+                    setTimeout(function () { if (host) { host.remove(); host = null; } }, 520);
+                  } catch (x) {}
+                }, 40);
+              } catch (x) {}
+            }, { passive: true, capture: true });
+            document.addEventListener('pointermove', function (e) { if (t0 && (Math.abs(e.clientX - sx) > 8 || Math.abs(e.clientY - sy) > 8)) clear(); }, { passive: true, capture: true });
+            document.addEventListener('click', function () {
+              if (!host) return;
+              requestAnimationFrame(function () { requestAnimationFrame(function () {
+                try {
+                  if (!host) return;
+                  var r = tgt && tgt.isConnected ? tgt.getBoundingClientRect() : null;
+                  if (!r || !r0 || r.width < 1 || Math.abs(r.left - r0.left) > 2 || Math.abs(r.top - r0.top) > 2) clear();
+                } catch (x) { clear(); }
+              }); });
+            }, { passive: true, capture: true });
+            ['pointercancel', 'scroll'].forEach(function (n) { document.addEventListener(n, function () { if (t0) clear(); }, { passive: true, capture: true }); });
+          })();
+          // (tap vibration now comes from index.html neshHaptic(), only when an item is really added to the cart)
+          </script>
+          """.replace("\n          ", "\n")
+          assert "</head>" in h, "no </head> found"
+          h = h.replace("</head>", inject + "</head>", 1)
+          open(p, "w", encoding="utf-8").write(h)
+          print("app-feel injected")
+          PYEOF
+
+      # App-only scroll smoothness for Food / Grocery lists (www/ copy only, website untouched).
+      #  - cheaper shadows on the repeated list cards, ONLY on weak phones (html.nesh-lite); strong phones keep the full look
+      #  - soft placeholder colour behind list images so a not-yet-loaded image is not a white hole
+      #  - decoding="async" on list images that lacked it (decode off the main thread)
+      # Every text patch is optional: if the app text changed, it prints a warning and the build goes on.
+      - name: App-only scroll smoothness (Food / Grocery lists)
+        run: |
+          python3 - << 'PYEOF'
+          p = "www/index.html"
+          h = open(p, encoding="utf-8").read()
+          css = """<style id="nesh-scroll-smooth">
+          html.nesh-lite .rest-card2{ box-shadow:0 3px 10px rgba(43,36,16,.10) !important; }
+          html.nesh-lite .item-card2{ box-shadow:0 2px 8px rgba(43,36,16,.08) !important; }
+          img.rest-img, img.item-img, img.food-card-photo, img.food-item-img{ background-color:#F4EDD6; }
+          </style>
+          """
+          assert "</head>" in h, "no </head> found"
+          h = h.replace("</head>", css + "</head>", 1)
+          for a, b in [
+              ('<img class="rest-img" src="${r.bannerImage || r.image}" alt="${r.name}" loading="lazy"',
+               '<img class="rest-img" src="${r.bannerImage || r.image}" alt="${r.name}" loading="lazy" decoding="async"'),
+              ('<img class="item-img" src="${it.image || \'\'}" alt="${escapeHtml(it.name)}" loading="lazy" onerror',
+               '<img class="item-img" src="${it.image || \'\'}" alt="${escapeHtml(it.name)}" loading="lazy" decoding="async" onerror'),
+          ]:
+              if h.count(a) >= 1:
+                  h = h.replace(a, b)
+                  print("patched:", a[:40])
+              else:
+                  print("::warning::smoothness patch text not found:", a[:40])
+          open(p, "w", encoding="utf-8").write(h)
+          print("scroll smoothness injected")
+          PYEOF
+
+      # App-only NESH splash look (www/ copy only): service chips orbit the logo, rising growth arrows, logo-colour loader.
+      # Only decoration: the splash logic (when it lifts) is not touched. If the splash markup changed, it warns and goes on.
+      - name: App-only NESH splash look
+        run: |
+          python3 - << 'PYEOF'
+          import re
+          p = "www/index.html"
+          h = open(p, encoding="utf-8").read()
+          css = """
+          <style id="nesh-splash-brand">
+          /* NESH brand splash: service chips orbiting the logo, rising growth arrows, logo-colour loader, staged tagline */
+          #nesh-splash .sp-deco{ background-image:radial-gradient(rgba(255,255,255,.2) 1.3px, transparent 1.5px); background-size:24px 24px; }
+          #nesh-splash .sp-ring{ display:none; }
+          #nesh-splash .sp-orbit{
+            --r:min(41vw,162px); position:absolute; left:50%; top:46%; width:calc(var(--r)*2); height:calc(var(--r)*2);
+            margin:calc(var(--r)*-1) 0 0 calc(var(--r)*-1); border:1.5px dashed rgba(43,36,16,.22); border-radius:50%;
+            animation:spOrb 24s linear infinite;
+          }
+          #nesh-splash .sp-orbit .o{
+            position:absolute; left:50%; top:50%; width:46px; height:46px; margin:-23px 0 0 -23px;
+            transform:rotate(var(--a)) translateY(calc(var(--r)*-1)) rotate(calc(var(--a)*-1));
+            opacity:1;
+          }
+          #nesh-splash .sp-orbit .o i{
+            display:flex; align-items:center; justify-content:center; width:46px; height:46px; border-radius:50%;
+            background:#FFF8DF; box-shadow:0 6px 14px rgba(43,36,16,.22); font-style:normal; font-size:24px; line-height:1;
+            animation:spOrbBack 24s linear infinite;
+          }
+          #nesh-splash .sp-up{
+            position:absolute; bottom:-8%; width:var(--s,24px); height:var(--s,24px); color:rgba(255,255,255,.6); opacity:0;
+            animation:spRise var(--t,6s) ease-in var(--d,0s) infinite;
+          }
+          #nesh-splash .sp-tag, #nesh-splash.no-loc .sp-tag{
+            top:calc(46% + min(41vw,162px) + 37px); opacity:1; animation:none; font-weight:700; letter-spacing:.2em; color:#2B2410;
+          }
+          #nesh-splash .sp-tag span{ animation:none; opacity:1; }
+          #nesh-splash .sp-tag span:nth-of-type(1){ animation-delay:.45s; }
+          #nesh-splash .sp-tag span:nth-of-type(2){ animation-delay:.6s; }
+          #nesh-splash .sp-tag span:nth-of-type(3){ animation-delay:.75s; }
+          #nesh-splash .sp-tag span:nth-of-type(4){ animation-delay:.9s; }
+          #nesh-splash .sp-tag b{ width:5px; height:5px; opacity:1; background:linear-gradient(135deg,#1E6BFF,#FF2D6F); animation:none; }
+          #nesh-splash::after{ width:96px; margin-left:-48px; height:5px; border-radius:5px; background:rgba(43,36,16,.14); }
+          #nesh-splash::before{ width:36px; margin-left:-48px; height:5px; border-radius:5px; background:linear-gradient(90deg,#1E6BFF,#FF2D6F); animation:spBar3 1.2s ease-in-out infinite; }
+          @keyframes spOrb{ to{ transform:rotate(360deg); } }
+          @keyframes spOrbBack{ to{ transform:rotate(-360deg); } }
+          @keyframes spOrbFade{ from{ opacity:0; } }
+          @keyframes spRise{ 0%{ transform:translateY(0); opacity:0; } 15%{ opacity:.8; } 100%{ transform:translateY(-95vh); opacity:0; } }
+          @keyframes spWord{ from{ opacity:0; transform:translateY(8px); } }
+          @keyframes spBar3{ 0%,100%{ transform:translateX(0); } 50%{ transform:translateX(60px); } }
+          /* weak phones: same look, standing still */
+          html.nesh-lite #nesh-splash .sp-orbit, html.nesh-lite #nesh-splash .sp-orbit .o i, html.nesh-lite #nesh-splash .sp-glow{ animation:none; }
+          html.nesh-lite #nesh-splash .sp-up{ display:none; }
+          /* complete from the first frame (the native splash already shows this logo): no fade-in stages, no pulsing, fewer animations = no "hang" look */
+          #nesh-splash .sp-logo, #nesh-splash.no-loc .sp-logo{ animation:none !important; opacity:1; transform:translate(-50%,-50%); }
+          #nesh-splash .sp-glow{ animation:none !important; }
+          #nesh-splash .sp-up{ display:none !important; }
+          #nesh-splash .sp-orbit{ will-change:transform; }
+          #nesh-splash .sp-orbit .o i{ will-change:transform; }
+          </style>
+          """.replace("\n          ", "\n")
+          deco = """
+          <div class="sp-deco" aria-hidden="true">
+            <i class="sp-glow"></i>
+            <div class="sp-orbit"><span class="o" style="--a:0deg;--d:0.4s"><i>🍔</i></span><span class="o" style="--a:90deg;--d:0.55s"><i>🛒</i></span><span class="o" style="--a:180deg;--d:0.7s"><i>🚕</i></span><span class="o" style="--a:270deg;--d:0.85s"><i>🛍️</i></span></div>
+          </div>
+          """.replace("\n          ", "\n").strip() + "\n  "
+          h2, n = re.subn(r'<div class="sp-deco" aria-hidden="true">.*?</div>\s*(?=<div class="sp-top">)', lambda m: deco, h, count=1, flags=re.S)
+          if n != 1:
+              print("::warning::splash markup not found - NESH splash look skipped")
+          else:
+              assert "</head>" in h2, "no </head> found"
+              h2 = h2.replace("</head>", css + "\n</head>", 1)
+              open(p, "w", encoding="utf-8").write(h2)
+              print("NESH splash look injected")
+          PYEOF
+
+      # LIVE UPDATE (OTA) support, injected into the www/ copy only (the website index.html is not touched):
+      #  - calls notifyAppReady() once the app's own scripts are alive. If a new bundle never gets there
+      #    (blank screen / crash on start), the updater rolls back to the previous bundle by itself.
+      #  - inside the app the service worker is switched off + old registrations removed, so a cached
+      #    index.html can never hide a freshly downloaded bundle.
+      #  - hidden diagnostic: tap the App version text in Settings 6 times -> shows the bundle version + this phone's
+      #    Device ID (needed once, to put your own phone on the TEST channel).
+      - name: App-only live update support (ready signal, no service worker, info gesture)
+        run: |
+          python3 - << 'PYEOF'
+          p = "www/index.html"
+          h = open(p, encoding="utf-8").read()
+          inject = r"""<script id="nesh-ota">
+          (function () {
+            function isNative() { try { return !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform()); } catch (e) { return false; } }
+            function U() { try { return window.Capacitor.Plugins.CapacitorUpdater; } catch (e) { return null; } }
+            if (isNative() && 'serviceWorker' in navigator) {
+              try {
+                navigator.serviceWorker.getRegistrations().then(function (rs) { rs.forEach(function (r) { r.unregister(); }); }).catch(function () {});
+                navigator.serviceWorker.register = function () { return Promise.reject(new Error('service worker is off inside the app')); };
+              } catch (e) {}
+            }
+            var t0 = Date.now();
+            var iv = setInterval(function () {
+              try {
+                var P = U();
+                if (typeof window.setShopLoading === 'function' && P && P.notifyAppReady) { P.notifyAppReady(); clearInterval(iv); }
+                else if (Date.now() - t0 > 18000) clearInterval(iv);
+              } catch (e) {}
+            }, 400);
+            // Safety net: launchAutoHide is OFF (instant update), so the plain yellow native splash must never stay stuck.
+            // Hide it 5 s after load, and again every time the app comes back from the background.
+            function hideSplash() {
+              try { var S = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.SplashScreen; if (S && S.hide) S.hide({ fadeOutDuration: 150 }); } catch (e) {}
+            }
+            window.neshNativeSplashHide = hideSplash;   // index.html calls this once its own splash is really painted
+            if (isNative()) {
+              setTimeout(hideSplash, 4000);
+              document.addEventListener('visibilitychange', function () {
+                if (document.visibilityState === 'visible') { setTimeout(hideSplash, 600); setTimeout(hideSplash, 3000); }
+              });
+            }
+            function showInfo() {
+              try {
+                var P = U(); if (!P) return;
+                Promise.all([P.getDeviceId(), P.current()]).then(function (r) {
+                  var id = r[0].deviceId, v = (r[1].bundle && r[1].bundle.version) || 'builtin';
+                  try { navigator.clipboard.writeText(id); } catch (x) {}
+                  alert('Live update info\nBundle: ' + v + '\nDevice ID: ' + id);
+                });
+              } catch (x) {}
+            }
+            var taps = 0, lastTap = 0;
+            document.addEventListener('click', function (e) {
+              try {
+                var el = e.target && e.target.closest ? e.target.closest('#npf-ver') : null;
+                if (!el) return;
+                var now = Date.now();
+                taps = (now - lastTap < 1500) ? taps + 1 : 1;
+                lastTap = now;
+                if (taps >= 6) { taps = 0; showInfo(); }
+              } catch (x) {}
+            }, true);
+          })();
+          </script>
+          """
+          assert "</head>" in h, "no </head> found"
+          h = h.replace("</head>", inject + "</head>", 1)
+          open(p, "w", encoding="utf-8").write(h)
+          print("ota support injected")
+          PYEOF
+
+      # NO NATIVE (Play Store) UPDATE PROMPTS inside the app. The app is updated ONLY by OTA (live update).
+      # Patches the www/ copy only; the website index.html (and its version.json check) is not touched.
+      #  - the version.json check (banner / forced-update screen / has-update) is switched off in the app
+      #  - any leftover update banner, forced screen or "Update available" link is hidden
+      - name: App-only - no Play Store update prompts (OTA only)
+        run: |
+          python3 - << 'PYEOF'
+          p = "www/index.html"
+          h = open(p, encoding="utf-8").read()
+          a = "function check(force) {"
+          if h.count(a) >= 1:
+              h = h.replace(a, "function check(force) { return; /* OTA only: native update check disabled in the app */", 1)
+              print("native update check disabled")
+          else:
+              print("::warning::update check function not found - CSS hide only")
+          css = """<style id="nesh-no-native-update">
+          #play-banner, #force-update-screen, .update-only, a.native-only[href*="play.google.com"]{display:none !important;}
+          </style>
+          """
+          assert "</head>" in h, "no </head> found"
+          h = h.replace("</head>", css + "</head>", 1)
+          open(p, "w", encoding="utf-8").write(h)
+          PYEOF
+
+      # iOS support. The SAME www/ bundle is used by the Android app, the iOS app and the live updates (OTA),
+      # so iOS-only behaviour lives in nesh-ios-compat.js, which does nothing on Android / in a browser.
+      # Fail-soft: if the file or a pattern is missing, a warning is printed and the build goes on.
+      - name: App-only iOS compatibility shim + approximate-location fallback
+        run: |
+          python3 - << 'PYEOF'
+          import re
+          p = "www/index.html"
+          h = open(p, encoding="utf-8").read()
+          shim = None
+          try:
+              shim = open("nesh-ios-compat.js", encoding="utf-8").read()
+          except Exception as e:
+              print("::warning::nesh-ios-compat.js is not in the repo - iOS shim skipped:", e)
+          if shim:
+              m = re.search(r"<head[^>]*>", h)
+              if m:
+                  tag = '<script id="nesh-ios-compat">' + shim + '</script>'
+                  h = h[:m.end()] + tag + h[m.end():]
+                  print("iOS shim injected (" + str(len(shim)) + " bytes)")
+              else:
+                  print("::warning::no <head> tag found - iOS shim skipped")
+          a = 'if(o.strict){failNow({code:3,message:"timeout"});return}'
+          b = 'if(o.strict&&!(window.__neshLooseStrict&&best&&acc(best)<=3e3)){failNow({code:3,message:"timeout"});return}'
+          if h.count(a) == 1:
+              h = h.replace(a, b)
+              print("location fallback patched (only active when the shim sets __neshLooseStrict, i.e. iOS)")
+          else:
+              print("::warning::location pattern found", h.count(a), "times - not patched")
+          open(p, "w", encoding="utf-8").write(h)
+          PYEOF
+
+      # App-only MINIFY (smaller / faster to parse index.html -> the app opens quicker). Only the www/ copy is changed,
+      # the website index.html is not. Whitespace + syntax only, NO name changes, so nothing that calls a function by name breaks.
+      # It runs BEFORE the smoke test below, so a minified app that fails to list shops stops the build (nothing reaches Play Store).
+      # If minify itself fails, the un-minified app is used. Manual run: tick "skip_minify" to leave it out.
+      - name: App-only minify (index.html)
+        if: ${{ inputs.skip_minify != true }}
+        run: |
+          cp www/index.html www/index.before-minify.html
+          cat > minify-app.js << 'JSEOF'
+          // App-only minify of www/index.html (the website copy in the repo is NOT touched).
+          // Whitespace + syntax minify only: NO renaming of any variable/function names, so inline onclick="..." handlers,
+          // window.* globals and code that shares names between the separate <script> blocks keep working.
+          // Every block is minified on its own; if one block fails, that block simply stays as it was.
+          const fs = require('fs');
+          const esbuild = require(process.env.ESBUILD_PATH || 'esbuild');
+          const file = 'www/index.html';
+          const src = fs.readFileSync(file, 'utf8');
+          let jsDone = 0, jsKept = 0, cssDone = 0, cssKept = 0;
+
+          let out = src.replace(/<script(\s[^>]*)?>([\s\S]*?)<\/script>/gi, (all, attrs, body) => {
+            attrs = attrs || '';
+            if (/\ssrc\s*=/i.test(attrs) || !body.trim()) return all;
+            const t = (attrs.match(/\stype\s*=\s*["']?([^"'\s>]+)/i) || [])[1];
+            if (t && !/^(module|text\/javascript|application\/javascript)$/i.test(t)) return all;   // JSON-LD, templates...
+            try {
+              const r = esbuild.transformSync(body, { minifyWhitespace: true, minifySyntax: true, minifyIdentifiers: false, charset: 'utf8', legalComments: 'none', target: 'esnext' });
+              jsDone++;
+              return '<script' + attrs + '>' + r.code.replace(/\n+$/, '') + '</script>';
+            } catch (e) { jsKept++; console.log('script kept as is:', String(e.message).split('\n')[0]); return all; }
+          });
+
+          out = out.replace(/<style(\s[^>]*)?>([\s\S]*?)<\/style>/gi, (all, attrs, body) => {
+            if (!body.trim()) return all;
+            try {
+              const r = esbuild.transformSync(body, { loader: 'css', minifyWhitespace: true, charset: 'utf8', legalComments: 'none' });
+              cssDone++;
+              return '<style' + (attrs || '') + '>' + r.code.trim() + '</style>';
+            } catch (e) { cssKept++; console.log('style kept as is:', String(e.message).split('\n')[0]); return all; }
+          });
+
+          if (out.length < src.length * 0.4) { console.log('result looks wrong (too small) - keeping the original'); process.exit(0); }
+          fs.writeFileSync(file, out);
+          console.log('minify: scripts ' + jsDone + ' ok / ' + jsKept + ' kept, styles ' + cssDone + ' ok / ' + cssKept + ' kept, ' +
+            Math.round(src.length / 1024) + ' KB -> ' + Math.round(out.length / 1024) + ' KB');
+          JSEOF
+          if npm install --prefix /tmp/esb esbuild --no-audit --no-fund --silent; then
+            ESBUILD_PATH=/tmp/esb/node_modules/esbuild node minify-app.js || cp www/index.before-minify.html www/index.html
+          else
+            echo "esbuild could not be installed - minify skipped, app stays as is"
+          fi
+          rm -f www/index.before-minify.html minify-app.js
+          ls -l www/index.html
+
+      # ------------------------------------------------------------------
+      # iOS part starts here (everything above is the SAME web preparation as the Android build)
+      # ------------------------------------------------------------------
+      - name: Python tools for the iOS steps
+        run: |
+          python3 -m venv "$RUNNER_TEMP/venv"
+          "$RUNNER_TEMP/venv/bin/pip" install --quiet pillow pyjwt cryptography
+          "$RUNNER_TEMP/venv/bin/python" -c "import PIL, jwt, cryptography; print('tools ok')"
+
+      - name: Init npm + install Capacitor (iOS)
+        run: |
+          npm init -y
+          echo "legacy-peer-deps=true" > .npmrc
+          CAP=8
+          npm install @capacitor/core@$CAP @capacitor/ios@$CAP @capacitor/cli@$CAP
+          npm install @capacitor/app@$CAP
+          npm install @capacitor/geolocation@$CAP
+          npm install @capacitor/push-notifications@$CAP
+          npm install @capacitor/local-notifications@$CAP
+          npm install @capacitor/share@$CAP
+          npm install @capacitor/haptics@$CAP
+          npm install @capacitor-firebase/authentication@$CAP firebase
+          npm install @capacitor/camera@$CAP @capacitor/browser@$CAP @capacitor/network@$CAP @capacitor/device@$CAP @capacitor/clipboard@$CAP
+          npm install @capacitor-community/speech-recognition@$CAP
+          npm install @capacitor/splash-screen@$CAP
+          # opens the customer's UPI app (Google Pay / PhonePe / Paytm) from the iOS app
+          npm install @capacitor/app-launcher@$CAP
+          CAP_MAJOR=$(node -p "require('./node_modules/@capacitor/core/package.json').version.split('.')[0]")
+          echo "Capacitor major: $CAP_MAJOR"
+          npm install "@capgo/capacitor-updater@${CAP_MAJOR}"
+          npm install @capacitor/assets --save-dev
+          npm ls --depth=0 || true
+
+      # appId is the same as Android on purpose (com.neshgroup.nesh).
+      - name: Create capacitor.config.json (iOS)
+        env:
+          OTA_UPDATE_URL: ${{ vars.OTA_UPDATE_URL }}
+        run: |
+          python3 - << 'PYEOF'
+          import json, os
+          cfg = {
+              "appId": "com.neshgroup.nesh",
+              "appName": "NESH",
+              "webDir": "www",
+              "backgroundColor": "#F2B705",
+              # contentInset never = the page fills the whole screen and uses env(safe-area-inset-*) itself (like the website)
+              "ios": {"contentInset": "never"},
+              "plugins": {
+                  "SplashScreen": {"launchShowDuration": 0, "launchAutoHide": False, "backgroundColor": "#F2B705", "showSpinner": False},
+                  "FirebaseAuthentication": {"providers": ["phone"]},
+                  "PushNotifications": {"presentationOptions": ["badge", "sound", "alert"]}
+              }
+          }
+          url = os.environ.get("OTA_UPDATE_URL", "").strip()
+          if url:
+              cfg["plugins"]["CapacitorUpdater"] = {
+                  "autoUpdate": True, "updateUrl": url, "statsUrl": "", "channelUrl": "",
+                  "appReadyTimeout": 20000, "directUpdate": "onLaunch", "persistCustomId": True,
+                  "autoSplashscreen": True, "autoSplashscreenTimeout": 2500, "resetWhenUpdate": True,
+                  "autoDeleteFailed": True, "autoDeletePrevious": True
+              }
+              print("Live Update is ON ->", url)
+          else:
+              print("::warning::repo variable OTA_UPDATE_URL is not set - Live Update is OFF in this build")
+          json.dump(cfg, open("capacitor.config.json", "w"), indent=2)
+          print(open("capacitor.config.json").read())
+          PYEOF
+
+      - name: Icon (no transparency - App Store rule) + plain yellow splash
+        run: |
+          mkdir -p assets
+          "$RUNNER_TEMP/venv/bin/python" - << 'PYEOF'
+          from PIL import Image
+          im = Image.open("icon-1024.png").convert("RGBA")
+          bg = Image.new("RGBA", im.size, (242, 183, 5, 255))
+          bg.alpha_composite(im)
+          bg.convert("RGB").resize((1024, 1024), Image.LANCZOS).save("assets/icon-only.png")
+          Image.new("RGB", (2732, 2732), (242, 183, 5)).save("assets/splash.png")
+          Image.new("RGB", (2732, 2732), (242, 183, 5)).save("assets/splash-dark.png")
+          print("icon + splash ready (icon flattened onto yellow, no alpha channel)")
+          PYEOF
+
+      - name: Add iOS platform (CocoaPods)
+        run: |
+          npx cap add ios --packagemanager CocoaPods || npx cap add ios --packagemanager cocoapods
+          ls ios/App
+
+      - name: Generate iOS app icons + splash
+        run: npx capacitor-assets generate --ios --splashBackgroundColor '#F2B705' --splashBackgroundColorDark '#F2B705'
+
+      # Firebase needs the Messaging pod to hand FCM tokens to the push plugin (same tokens as Android).
+      - name: Native setup 1 - Podfile (FirebaseMessaging) + AppDelegate (Firebase + FCM token)
+        run: |
+          python3 - << 'PYEOF'
+          import re, sys
+          # ---- Podfile ----
+          p = "ios/App/Podfile"
+          s = open(p, encoding="utf-8").read()
+          if "FirebaseMessaging" not in s:
+              m = re.search(r"(target 'App' do\s*\n\s*capacitor_pods[^\n]*\n)", s)
+              if not m:
+                  print(s); sys.exit("::error::Podfile layout not recognised (printed above)")
+              s = s[:m.end()] + "  pod 'FirebaseMessaging'\n" + s[m.end():]
+              open(p, "w", encoding="utf-8").write(s)
+          print("Podfile OK")
+          # ---- AppDelegate.swift ----
+          p = "ios/App/App/AppDelegate.swift"
+          s = open(p, encoding="utf-8").read()
+          if "FirebaseMessaging" not in s:
+              if "import Capacitor" not in s:
+                  print(s); sys.exit("::error::AppDelegate.swift layout not recognised (printed above)")
+              s = s.replace("import Capacitor", "import Capacitor\nimport FirebaseCore\nimport FirebaseMessaging", 1)
+              m = re.search(r"didFinishLaunchingWithOptions[^{]*\{", s)
+              if not m:
+                  print(s); sys.exit("::error::didFinishLaunching not found (AppDelegate printed above)")
+              s = s[:m.end()] + "\n        if FirebaseApp.app() == nil { FirebaseApp.configure() }" + s[m.end():]
+              pat = r"NotificationCenter\.default\.post\(name: \.capacitorDidRegisterForRemoteNotifications, object: deviceToken\)"
+              if not re.search(pat, s):
+                  print(s); sys.exit("::error::push token hook not found (AppDelegate printed above)")
+              new = ("Messaging.messaging().apnsToken = deviceToken\n"
+                     "        Messaging.messaging().token(completion: { (token, error) in\n"
+                     "            if let error = error {\n"
+                     "                NotificationCenter.default.post(name: .capacitorDidFailToRegisterForRemoteNotifications, object: error)\n"
+                     "            } else if let token = token {\n"
+                     "                NotificationCenter.default.post(name: .capacitorDidRegisterForRemoteNotifications, object: token)\n"
+                     "            }\n"
+                     "        })")
+              s = re.sub(pat, lambda _m: new, s, count=1)
+              open(p, "w", encoding="utf-8").write(s)
+          print("AppDelegate OK")
+          print(open(p, encoding="utf-8").read())
+          PYEOF
+
+      - name: Native setup 2 - Info.plist, entitlements, Firebase file, iPhone-only
+        run: |
+          python3 - << 'PYEOF'
+          import plistlib, shutil, os
+          # Firebase config file (not a secret: it only holds public identifiers)
+          shutil.copy("GoogleService-Info.plist", "ios/App/App/GoogleService-Info.plist")
+          gs = plistlib.load(open("GoogleService-Info.plist", "rb"))
+
+          p = "ios/App/App/Info.plist"
+          d = plistlib.load(open(p, "rb"))
+          d["CFBundleDisplayName"] = "NESH"
+          d["NSLocationWhenInUseUsageDescription"] = "NESH uses your location to show shops and delivery options near you and to set your delivery address."
+          d["NSCameraUsageDescription"] = "NESH uses the camera so you can take a photo to send in a chat with a shop or delivery partner."
+          d["NSPhotoLibraryUsageDescription"] = "NESH lets you choose a photo from your library to send in a chat."
+          d["NSPhotoLibraryAddUsageDescription"] = "NESH may save a photo you took inside the app to your library."
+          d["NSMicrophoneUsageDescription"] = "NESH uses the microphone for voice messages and the NESH voice assistant."
+          d["NSSpeechRecognitionUsageDescription"] = "NESH uses speech recognition so you can search and order by speaking."
+          # lets the app see which UPI apps are installed (Google Pay, PhonePe, Paytm ...)
+          d["LSApplicationQueriesSchemes"] = ["upi", "tez", "gpay", "phonepe", "paytmmp", "paytm", "bhim", "credpay", "amazonpay", "mobikwik", "freecharge", "navi", "whatsapp"]
+          d["UIBackgroundModes"] = sorted(set(d.get("UIBackgroundModes", [])) | {"remote-notification"})
+          d["ITSAppUsesNonExemptEncryption"] = False     # only standard HTTPS: no export-compliance questions
+          d["UIUserInterfaceStyle"] = "Light"
+          d["UISupportedInterfaceOrientations"] = ["UIInterfaceOrientationPortrait"]
+          d.pop("UISupportedInterfaceOrientations~ipad", None)
+          # Firebase phone login: reCAPTCHA fallback needs these URL schemes
+          schemes = []
+          gid = gs.get("GOOGLE_APP_ID")
+          if gid: schemes.append("app-" + gid.replace(":", "-"))
+          if gs.get("REVERSED_CLIENT_ID"): schemes.append(gs["REVERSED_CLIENT_ID"])
+          if schemes:
+              types = d.get("CFBundleURLTypes", [])
+              types.append({"CFBundleURLName": "firebase-auth", "CFBundleTypeRole": "Editor", "CFBundleURLSchemes": schemes})
+              d["CFBundleURLTypes"] = types
+          plistlib.dump(d, open(p, "wb"))
+          print("URL schemes:", schemes)
+
+          # Push notifications entitlement (App Store build = production)
+          plistlib.dump({"aps-environment": "production"}, open("ios/App/App/App.entitlements", "wb"))
+          PYEOF
+          plutil -p ios/App/App/Info.plist
+
+      - name: Add GoogleService-Info.plist to the Xcode project
+        run: |
+          gem list -i xcodeproj >/dev/null 2>&1 || gem install xcodeproj --no-document || sudo gem install xcodeproj --no-document
+          ruby -e '
+          require "xcodeproj"
+          proj = Xcodeproj::Project.open("ios/App/App.xcodeproj")
+          target = proj.targets.find { |t| t.name == "App" } or abort("target App not found")
+          group = proj.main_group.find_subpath("App", false) or abort("group App not found")
+          ref = group.files.find { |f| f.path == "GoogleService-Info.plist" } || group.new_file("GoogleService-Info.plist")
+          unless target.resources_build_phase.files_references.include?(ref)
+            target.add_resources([ref])
+          end
+          proj.save
+          puts "GoogleService-Info.plist added to target App"
+          '
+
+      # ------------------------------------------------------------------
+      # Notification Service Extension (optional tick). Gives iPhone notifications the same content as Android:
+      # reel picture with the round shop logo on it, and an "Ends at ..." line. It reads the same push data keys.
+      # Must run BEFORE "Sync web assets + install pods" so CocoaPods adds its build phases after the embed phase.
+      # ------------------------------------------------------------------
+      - name: Add Notification Service Extension target (shop logo, reel picture)
+        if: ${{ inputs.with_notification_extension }}
+        run: |
+          set -e
+          EXT=ios/App/NESHNotificationService
+          mkdir -p "$EXT"
+          cat > "$EXT/NotificationService.swift" << 'SWIFTEOF'
+          import UserNotifications
+          import UIKit
+
+          // NESH Notification Service Extension.
+          // Runs for every push that has "mutable-content": 1. It reads the same data keys the Android app uses
+          // (image, shop_logo, ends_at, shop) and turns them into: reel picture with the round shop logo on it,
+          // an "Ends at ..." line, and grouping per shop. If anything fails the plain notification is shown.
+          final class NotificationService: UNNotificationServiceExtension {
+
+              private var contentHandler: ((UNNotificationContent) -> Void)?
+              private var bestAttempt: UNMutableNotificationContent?
+              private var finished = false
+              private let lock = NSLock()
+
+              override func didReceive(_ request: UNNotificationRequest,
+                                       withContentHandler contentHandler: @escaping (UNNotificationContent) -> Void) {
+                  self.contentHandler = contentHandler
+                  guard let content = request.content.mutableCopy() as? UNMutableNotificationContent else {
+                      contentHandler(request.content)
+                      return
+                  }
+                  bestAttempt = content
+                  let info = request.content.userInfo
+
+                  if let shop = text(info["shop"]), !shop.isEmpty {
+                      content.threadIdentifier = "shop-" + shop
+                  }
+
+                  // No live countdown on iPhone: show the end time as a line instead.
+                  if let ea = text(info["ends_at"]), let ms = Double(ea.trimmingCharacters(in: .whitespaces)) {
+                      let end = Date(timeIntervalSince1970: ms / 1000.0)
+                      if end > Date() {
+                          let f = DateFormatter()
+                          f.dateStyle = .none
+                          f.timeStyle = .short
+                          let label = text(info["ends_label"]) ?? "Ends at"
+                          let line = "\u{23F3} " + label + " " + f.string(from: end)
+                          content.body = content.body.isEmpty ? line : content.body + "\n" + line
+                      }
+                  }
+
+                  var picURL = text(info["image"])
+                  if picURL == nil, let fo = info["fcm_options"] as? [String: Any] {
+                      picURL = text(fo["image"])
+                  }
+                  let logoURL = text(info["shop_logo"])
+
+                  if picURL == nil && logoURL == nil {
+                      finish(content)
+                      return
+                  }
+
+                  var pic: UIImage?
+                  var logo: UIImage?
+                  let group = DispatchGroup()
+                  group.enter()
+                  fetch(picURL) { img in pic = img; group.leave() }
+                  group.enter()
+                  fetch(logoURL) { img in logo = img; group.leave() }
+                  group.notify(queue: DispatchQueue.global()) { [weak self] in
+                      guard let self = self else { return }
+                      if let att = self.makeAttachment(pic: pic, logo: logo) {
+                          content.attachments = [att]
+                      }
+                      self.finish(content)
+                  }
+              }
+
+              override func serviceExtensionTimeWillExpire() {
+                  if let c = bestAttempt { finish(c) }
+              }
+
+              private func finish(_ c: UNNotificationContent) {
+                  lock.lock()
+                  defer { lock.unlock() }
+                  if finished { return }
+                  finished = true
+                  contentHandler?(c)
+              }
+
+              private func text(_ v: Any?) -> String? {
+                  if let s = v as? String { return s }
+                  if let n = v as? NSNumber { return n.stringValue }
+                  return nil
+              }
+
+              private func fetch(_ s: String?, _ done: @escaping (UIImage?) -> Void) {
+                  guard let s = s, s.lowercased().hasPrefix("https://"), let url = URL(string: s) else {
+                      done(nil)
+                      return
+                  }
+                  var req = URLRequest(url: url)
+                  req.timeoutInterval = 10
+                  URLSession.shared.dataTask(with: req) { data, resp, _ in
+                      if let http = resp as? HTTPURLResponse, !(200..<300).contains(http.statusCode) {
+                          done(nil)
+                          return
+                      }
+                      if let d = data, let img = UIImage(data: d) { done(img) } else { done(nil) }
+                  }.resume()
+              }
+
+              private func makeAttachment(pic: UIImage?, logo: UIImage?) -> UNNotificationAttachment? {
+                  var options: [AnyHashable: Any] = [:]
+                  let image: UIImage
+                  if let pic = pic {
+                      let r = compose(pic: pic, logo: logo)
+                      image = r.0
+                      // only when a shop logo sits on the picture: keep the logo inside the small preview; otherwise iOS crops the centre as usual
+                      if logo != nil { options[UNNotificationAttachmentOptionsThumbnailClippingRectKey] = r.1.dictionaryRepresentation }
+                  } else if let logo = logo {
+                      image = badgeOnly(logo: logo)
+                  } else {
+                      return nil
+                  }
+                  guard let data = image.jpegData(compressionQuality: 0.85) else { return nil }
+                  let dir = URL(fileURLWithPath: NSTemporaryDirectory()).appendingPathComponent(UUID().uuidString, isDirectory: true)
+                  do {
+                      try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+                      let file = dir.appendingPathComponent("nesh.jpg")
+                      try data.write(to: file)
+                      return try UNNotificationAttachment(identifier: "nesh-image", url: file, options: options)
+                  } catch {
+                      return nil
+                  }
+              }
+
+              // Reel picture (max 1200 px) with the round shop logo in the bottom-left corner.
+              // The small preview on the right of the notification is clipped to the bottom-left square, so the logo stays visible there too.
+              private func compose(pic: UIImage, logo: UIImage?) -> (UIImage, CGRect) {
+                  let sw = max(pic.size.width, 1), sh = max(pic.size.height, 1)
+                  let k = min(1, 1200 / max(sw, sh))
+                  let w = (sw * k).rounded(), h = (sh * k).rounded()
+                  let fmt = UIGraphicsImageRendererFormat()
+                  fmt.scale = 1
+                  fmt.opaque = true
+                  let renderer = UIGraphicsImageRenderer(size: CGSize(width: w, height: h), format: fmt)
+                  let side = min(w, h)
+                  let d = side * 0.30
+                  let m = side * 0.05
+                  let out = renderer.image { _ in
+                      pic.draw(in: CGRect(x: 0, y: 0, width: w, height: h))
+                      if let logo = logo {
+                          drawBadge(logo, in: CGRect(x: m, y: h - m - d, width: d, height: d))
+                      }
+                  }
+                  let clip = CGRect(x: 0, y: (h - side) / h, width: side / w, height: side / h)
+                  return (out, clip)
+              }
+
+              private func badgeOnly(logo: UIImage) -> UIImage {
+                  let size = CGSize(width: 600, height: 600)
+                  let fmt = UIGraphicsImageRendererFormat()
+                  fmt.scale = 1
+                  fmt.opaque = true
+                  return UIGraphicsImageRenderer(size: size, format: fmt).image { _ in
+                      UIColor(red: 242.0 / 255.0, green: 183.0 / 255.0, blue: 5.0 / 255.0, alpha: 1).setFill()
+                      UIRectFill(CGRect(origin: .zero, size: size))
+                      drawBadge(logo, in: CGRect(x: 90, y: 90, width: 420, height: 420))
+                  }
+              }
+
+              private func drawBadge(_ logo: UIImage, in rect: CGRect) {
+                  let ringGrow = rect.width * 0.06
+                  UIColor.white.setFill()
+                  UIBezierPath(ovalIn: rect.insetBy(dx: -ringGrow, dy: -ringGrow)).fill()
+                  guard let ctx = UIGraphicsGetCurrentContext() else { return }
+                  ctx.saveGState()
+                  UIBezierPath(ovalIn: rect).addClip()
+                  UIColor.white.setFill()
+                  UIRectFill(rect)
+                  let lw = max(logo.size.width, 1), lh = max(logo.size.height, 1)
+                  let s = max(rect.width / lw, rect.height / lh)
+                  let dw = lw * s, dh = lh * s
+                  logo.draw(in: CGRect(x: rect.midX - dw / 2, y: rect.midY - dh / 2, width: dw, height: dh))
+                  ctx.restoreGState()
+              }
+          }
+          SWIFTEOF
+          cat > "$EXT/Info.plist" << 'PLISTEOF'
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0">
+          <dict>
+            <key>CFBundleDevelopmentRegion</key><string>en</string>
+            <key>CFBundleDisplayName</key><string>NESH</string>
+            <key>CFBundleExecutable</key><string>$(EXECUTABLE_NAME)</string>
+            <key>CFBundleIdentifier</key><string>$(PRODUCT_BUNDLE_IDENTIFIER)</string>
+            <key>CFBundleInfoDictionaryVersion</key><string>6.0</string>
+            <key>CFBundleName</key><string>$(PRODUCT_NAME)</string>
+            <key>CFBundlePackageType</key><string>$(PRODUCT_BUNDLE_PACKAGE_TYPE)</string>
+            <key>CFBundleShortVersionString</key><string>$(MARKETING_VERSION)</string>
+            <key>CFBundleVersion</key><string>$(CURRENT_PROJECT_VERSION)</string>
+            <key>NSExtension</key>
+            <dict>
+              <key>NSExtensionPointIdentifier</key><string>com.apple.usernotifications.service</string>
+              <key>NSExtensionPrincipalClass</key><string>$(PRODUCT_MODULE_NAME).NotificationService</string>
+            </dict>
+          </dict>
+          </plist>
+          PLISTEOF
+          cat > "$RUNNER_TEMP/add_ext.rb" << 'RBEOF'
+          require "xcodeproj"
+          proj = Xcodeproj::Project.open("ios/App/App.xcodeproj")
+          app = proj.targets.find { |t| t.name == "App" } or abort("target App not found")
+          if proj.targets.any? { |t| t.name == "NESHNotificationService" }
+            puts "extension target already exists"
+            exit 0
+          end
+          dep = app.build_configurations.map { |c| c.build_settings["IPHONEOS_DEPLOYMENT_TARGET"] }.compact.first || "15.0"
+          ext = proj.new_target(:app_extension, "NESHNotificationService", :ios, dep, nil, :swift)
+
+          group = proj.main_group.new_group("NESHNotificationService", "NESHNotificationService")
+          swift = group.new_file("NotificationService.swift")
+          group.new_file("Info.plist")
+          ext.add_file_references([swift])
+
+          ext.build_configurations.each do |c|
+            s = c.build_settings
+            s["PRODUCT_BUNDLE_IDENTIFIER"] = ENV["EXT_BUNDLE_ID"]
+            s["PRODUCT_NAME"] = "$(TARGET_NAME)"
+            s["INFOPLIST_FILE"] = "NESHNotificationService/Info.plist"
+            s["GENERATE_INFOPLIST_FILE"] = "NO"
+            s["SWIFT_VERSION"] = "5.0"
+            s["TARGETED_DEVICE_FAMILY"] = "1"
+            s["IPHONEOS_DEPLOYMENT_TARGET"] = dep
+            s["SKIP_INSTALL"] = "YES"
+            s["MARKETING_VERSION"] = "1.0.0"
+            s["CURRENT_PROJECT_VERSION"] = "1"
+            s["LD_RUNPATH_SEARCH_PATHS"] = ["$(inherited)", "@executable_path/Frameworks", "@executable_path/../../Frameworks"]
+            s.delete("CODE_SIGN_ENTITLEMENTS")
+            s.delete("CODE_SIGN_IDENTITY[sdk=iphoneos*]")
+          end
+
+          # Embed the .appex inside the app (before CocoaPods adds its own phases, which avoids build-order cycles)
+          embed = app.copy_files_build_phases.find { |p| p.name == "Embed Foundation Extensions" } || app.new_copy_files_build_phase("Embed Foundation Extensions")
+          embed.symbol_dst_subfolder_spec = :plug_ins
+          bf = embed.add_file_reference(ext.product_reference, true)
+          bf.settings = { "ATTRIBUTES" => ["RemoveHeadersOnCopy"] }
+          app.add_dependency(ext)
+          proj.save
+          puts "extension target NESHNotificationService added and embedded in App (deployment target #{dep})"
+          RBEOF
+          gem list -i xcodeproj >/dev/null 2>&1 || gem install xcodeproj --no-document || sudo gem install xcodeproj --no-document
+          ruby "$RUNNER_TEMP/add_ext.rb"
+          ls -l "$EXT"
+
+      - name: Sync web assets + install pods
+        run: |
+          npx cap sync ios
+          ls ios/App | head -20
+          test -d ios/App/App.xcworkspace
+
+      # ------------------------------------------------------------------
+      # Signing without a Mac: certificate + profile are created through the App Store Connect API for THIS build
+      # and deleted again at the end (so the 3-certificate limit of the Apple account is never used up).
+      # ------------------------------------------------------------------
+      - name: Create signing assets (App Store Connect API)
+        if: ${{ !true }}
+        run: |
+          set -e
+          mkdir -p "$HOME/.appstoreconnect/private_keys" "$HOME/Library/MobileDevice/Provisioning Profiles"
+          echo "$ASC_KEY_P8_BASE64" | base64 --decode > "$HOME/.appstoreconnect/private_keys/AuthKey_${ASC_KEY_ID}.p8"
+          cat > "$RUNNER_TEMP/signing.py" << 'PYEOF'
+          import os, sys, json, time, base64, subprocess, urllib.request, urllib.error, urllib.parse
+          import jwt
+
+          KEY_ID = os.environ["ASC_KEY_ID"]; ISSUER = os.environ["ASC_ISSUER_ID"]; BUNDLE = os.environ["BUNDLE_ID"]
+          TMP = os.environ["RUNNER_TEMP"]
+          P8 = open(os.path.expanduser("~/.appstoreconnect/private_keys/AuthKey_%s.p8" % KEY_ID)).read()
+          API = "https://api.appstoreconnect.apple.com"
+          OSSL = "/usr/bin/openssl"
+
+          def token():
+              now = int(time.time())
+              t = jwt.encode({"iss": ISSUER, "iat": now, "exp": now + 1100, "aud": "appstoreconnect-v1"}, P8,
+                             algorithm="ES256", headers={"kid": KEY_ID, "typ": "JWT"})
+              return t if isinstance(t, str) else t.decode()
+
+          def call(method, path, body=None):
+              req = urllib.request.Request(API + path, method=method,
+                                           data=json.dumps(body).encode() if body is not None else None,
+                                           headers={"Authorization": "Bearer " + token(), "Content-Type": "application/json"})
+              try:
+                  with urllib.request.urlopen(req, timeout=90) as r:
+                      raw = r.read().decode()
+                      return r.status, (json.loads(raw) if raw else {})
+              except urllib.error.HTTPError as e:
+                  raw = e.read().decode()
+                  try: return e.code, json.loads(raw)
+                  except Exception: return e.code, {"raw": raw}
+
+          def need(st, j, what, okcodes=(200, 201, 204)):
+              if st not in okcodes:
+                  print("::error::App Store Connect API failed while: " + what)
+                  print(json.dumps(j, indent=2)[:3000])
+                  if st in (401, 403):
+                      print("::error::The API key is not accepted. Check ASC_KEY_ID, ASC_ISSUER_ID and that the key has the ADMIN role.")
+                  sys.exit(1)
+              return j
+
+          def run(cmd, **kw):
+              return subprocess.run(cmd, check=True, **kw)
+
+          # 1) bundle id (App ID) + push capability
+          q = urllib.parse.quote(BUNDLE)
+          st, j = call("GET", "/v1/bundleIds?filter[identifier]=%s&limit=200" % q)
+          need(st, j, "looking up the bundle id")
+          found = [x for x in j.get("data", []) if x["attributes"]["identifier"] == BUNDLE]
+          if not found:
+              print("bundle id not registered yet - creating it")
+              st, j = call("POST", "/v1/bundleIds", {"data": {"type": "bundleIds", "attributes": {"identifier": BUNDLE, "name": "NESH", "platform": "IOS"}}})
+              need(st, j, "creating the bundle id")
+              bid = j["data"]["id"]; team = j["data"]["attributes"].get("seedId", "")
+          else:
+              bid = found[0]["id"]; team = found[0]["attributes"].get("seedId", "")
+          if not team:
+              sys.exit("::error::could not read the Team ID from the bundle id")
+          print("bundle id", bid, "team", team)
+          st, j = call("POST", "/v1/bundleIdCapabilities", {"data": {"type": "bundleIdCapabilities", "attributes": {"capabilityType": "PUSH_NOTIFICATIONS"},
+                       "relationships": {"bundleId": {"data": {"type": "bundleIds", "id": bid}}}}})
+          if st not in (200, 201, 409):
+              print("::warning::push capability call returned", st, json.dumps(j)[:500])
+
+          # 2) private key + certificate signing request
+          key = TMP + "/dist.key"; csr = TMP + "/dist.csr"
+          run([OSSL, "genrsa", "-out", key, "2048"], stderr=subprocess.DEVNULL)
+          run([OSSL, "req", "-new", "-key", key, "-out", csr, "-subj", "/CN=NESH CI/O=NESH/C=IN"])
+          csr_txt = open(csr).read()
+
+          # 3) distribution certificate
+          cert = None
+          for ct in ("DISTRIBUTION", "IOS_DISTRIBUTION"):
+              st, j = call("POST", "/v1/certificates", {"data": {"type": "certificates", "attributes": {"certificateType": ct, "csrContent": csr_txt}}})
+              if st in (200, 201):
+                  cert = j["data"]; break
+              print("certificate type", ct, "->", st, json.dumps(j)[:600])
+          if not cert:
+              print("::error::Could not create a distribution certificate. If the message above says you already have the maximum number,")
+              print("::error::open developer.apple.com > Certificates and revoke old unused 'Distribution' certificates, then run again.")
+              st, j = call("GET", "/v1/certificates?limit=50")
+              for c in j.get("data", []):
+                  a = c["attributes"]; print(" existing:", c["id"], a.get("certificateType"), a.get("displayName"), a.get("expirationDate"))
+              sys.exit(1)
+          cid = cert["id"]
+          open(TMP + "/dist.cer", "wb").write(base64.b64decode(cert["attributes"]["certificateContent"]))
+          state = {"cert_id": cid, "team": team}
+          open(TMP + "/signing.json", "w").write(json.dumps(state))   # written early so the cleanup step can always revoke it
+
+          run([OSSL, "x509", "-inform", "der", "-in", TMP + "/dist.cer", "-out", TMP + "/dist.pem"])
+          p12pw = "nesh-ci-" + str(int(time.time()))
+          run([OSSL, "pkcs12", "-export", "-inkey", key, "-in", TMP + "/dist.pem", "-out", TMP + "/dist.p12", "-passout", "pass:" + p12pw])
+
+          # 4) keychain
+          kc = os.path.expanduser("~/Library/Keychains/nesh-ci.keychain-db"); kcpw = "nesh-kc-" + str(int(time.time()))
+          for cmd in (["security", "create-keychain", "-p", kcpw, kc],
+                      ["security", "set-keychain-settings", "-lut", "21600", kc],
+                      ["security", "unlock-keychain", "-p", kcpw, kc]):
+              run(cmd)
+          old = subprocess.run(["security", "list-keychains", "-d", "user"], capture_output=True, text=True).stdout.replace('"', "").split()
+          run(["security", "list-keychains", "-d", "user", "-s", kc] + old)
+          run(["security", "default-keychain", "-s", kc])
+          for url, fn in (("https://www.apple.com/certificateauthority/AppleWWDRCAG3.cer", "wwdr3.cer"),
+                          ("https://www.apple.com/certificateauthority/AppleWWDRCAG6.cer", "wwdr6.cer")):
+              try:
+                  subprocess.run(["curl", "-fsSL", url, "-o", TMP + "/" + fn], check=True)
+                  subprocess.run(["security", "import", TMP + "/" + fn, "-k", kc, "-T", "/usr/bin/codesign"], check=False)
+              except Exception as e:
+                  print("::warning::could not fetch", url, e)
+          run(["security", "import", TMP + "/dist.p12", "-k", kc, "-P", p12pw, "-f", "pkcs12", "-T", "/usr/bin/codesign", "-T", "/usr/bin/security"])
+          run(["security", "set-key-partition-list", "-S", "apple-tool:,apple:,codesign:", "-s", "-k", kcpw, kc], stdout=subprocess.DEVNULL)
+          ident = subprocess.run(["security", "find-identity", "-v", "-p", "codesigning", kc], capture_output=True, text=True).stdout
+          print(ident)
+          sha = ""
+          for line in ident.splitlines():
+              if "Distribution" in line:
+                  sha = line.split()[1]; break
+          if not sha:
+              sys.exit("::error::the distribution certificate was not found in the keychain after import")
+
+          # 5) provisioning profile (App Store)
+          pname = "NESH AppStore CI %d" % int(time.time())
+          st, j = call("POST", "/v1/profiles", {"data": {"type": "profiles", "attributes": {"name": pname, "profileType": "IOS_APP_STORE"},
+                       "relationships": {"bundleId": {"data": {"type": "bundleIds", "id": bid}},
+                                         "certificates": {"data": [{"type": "certificates", "id": cid}]}}}})
+          need(st, j, "creating the provisioning profile")
+          prof = j["data"]; uuid = prof["attributes"]["uuid"]
+          path = os.path.expanduser("~/Library/MobileDevice/Provisioning Profiles/%s.mobileprovision" % uuid)
+          open(path, "wb").write(base64.b64decode(prof["attributes"]["profileContent"]))
+          state.update({"profile_id": prof["id"], "profile_name": pname, "profile_uuid": uuid, "keychain": kc})
+          open(TMP + "/signing.json", "w").write(json.dumps(state))
+
+          # 6) Notification Service Extension: its own bundle id + its own App Store profile (only when ticked)
+          if os.environ.get("WITH_EXT") == "1":
+              EXT = os.environ["EXT_BUNDLE_ID"]
+              st, j = call("GET", "/v1/bundleIds?filter[identifier]=%s&limit=200" % urllib.parse.quote(EXT))
+              need(st, j, "looking up the extension bundle id")
+              f2 = [x for x in j.get("data", []) if x["attributes"]["identifier"] == EXT]
+              if not f2:
+                  print("extension bundle id not registered yet - creating it")
+                  st, j = call("POST", "/v1/bundleIds", {"data": {"type": "bundleIds", "attributes": {"identifier": EXT, "name": "NESH Notification Service", "platform": "IOS"}}})
+                  need(st, j, "creating the extension bundle id")
+                  ebid = j["data"]["id"]
+              else:
+                  ebid = f2[0]["id"]
+              ename = "NESH NSE AppStore CI %d" % int(time.time())
+              st, j = call("POST", "/v1/profiles", {"data": {"type": "profiles", "attributes": {"name": ename, "profileType": "IOS_APP_STORE"},
+                           "relationships": {"bundleId": {"data": {"type": "bundleIds", "id": ebid}},
+                                             "certificates": {"data": [{"type": "certificates", "id": cid}]}}}})
+              need(st, j, "creating the extension provisioning profile")
+              eprof = j["data"]; euuid = eprof["attributes"]["uuid"]
+              epath = os.path.expanduser("~/Library/MobileDevice/Provisioning Profiles/%s.mobileprovision" % euuid)
+              open(epath, "wb").write(base64.b64decode(eprof["attributes"]["profileContent"]))
+              state.update({"ext_profile_id": eprof["id"]})
+              open(TMP + "/signing.json", "w").write(json.dumps(state))
+              with open(os.environ["GITHUB_ENV"], "a") as f:
+                  f.write("EXT_PROFILE_NAME=%s\nEXT_PROFILE_UUID=%s\n" % (ename, euuid))
+              print("extension signing ready: profile", ename)
+
+          with open(os.environ["GITHUB_ENV"], "a") as f:
+              f.write("TEAM_ID=%s\nPROFILE_NAME=%s\nPROFILE_UUID=%s\nSIGN_IDENTITY=%s\nKEYCHAIN_PATH=%s\n" % (team, pname, uuid, sha, kc))
+          print("signing assets ready: team", team, "profile", pname)
+          PYEOF
+          "$RUNNER_TEMP/venv/bin/python" "$RUNNER_TEMP/signing.py"
+
+      - name: Configure Xcode project (manual signing, version, iPhone only)
+        if: ${{ !true }}
+        run: |
+          BUILD_NUMBER=$((100 + ${{ github.run_number }}))
+          echo "BUILD_NUMBER=$BUILD_NUMBER" >> "$GITHUB_ENV"
+          echo "Version ${{ inputs.marketing_version }} build $BUILD_NUMBER"
+          gem list -i xcodeproj >/dev/null 2>&1 || gem install xcodeproj --no-document || sudo gem install xcodeproj --no-document
+          MV="${{ inputs.marketing_version }}" BN="$BUILD_NUMBER" ruby -e '
+          require "xcodeproj"
+          proj = Xcodeproj::Project.open("ios/App/App.xcodeproj")
+          t = proj.targets.find { |x| x.name == "App" } or abort("target App not found")
+          t.build_configurations.each do |c|
+            s = c.build_settings
+            s["TARGETED_DEVICE_FAMILY"] = "1"
+            s["MARKETING_VERSION"] = ENV["MV"]
+            s["CURRENT_PROJECT_VERSION"] = ENV["BN"]
+            s["PRODUCT_BUNDLE_IDENTIFIER"] = ENV["BUNDLE_ID"]
+            s["CODE_SIGN_ENTITLEMENTS"] = "App/App.entitlements"
+            if c.name == "Release"
+              s["CODE_SIGN_STYLE"] = "Manual"
+              s["DEVELOPMENT_TEAM"] = ENV["TEAM_ID"]
+              s["CODE_SIGN_IDENTITY"] = ENV["SIGN_IDENTITY"]
+              s.delete("CODE_SIGN_IDENTITY[sdk=iphoneos*]")
+              s["PROVISIONING_PROFILE_SPECIFIER"] = ENV["PROFILE_NAME"]
+              s["OTHER_CODE_SIGN_FLAGS"] = "--keychain " + ENV["KEYCHAIN_PATH"]
+            end
+          end
+          if ENV["WITH_EXT"] == "1"
+            e = proj.targets.find { |x| x.name == "NESHNotificationService" } or abort("extension target not found")
+            e.build_configurations.each do |c|
+              s = c.build_settings
+              s["TARGETED_DEVICE_FAMILY"] = "1"
+              s["MARKETING_VERSION"] = ENV["MV"]
+              s["CURRENT_PROJECT_VERSION"] = ENV["BN"]
+              s["PRODUCT_BUNDLE_IDENTIFIER"] = ENV["EXT_BUNDLE_ID"]
+              s.delete("CODE_SIGN_ENTITLEMENTS")
+              if c.name == "Release"
+                s["CODE_SIGN_STYLE"] = "Manual"
+                s["DEVELOPMENT_TEAM"] = ENV["TEAM_ID"]
+                s["CODE_SIGN_IDENTITY"] = ENV["SIGN_IDENTITY"]
+                s.delete("CODE_SIGN_IDENTITY[sdk=iphoneos*]")
+                s["PROVISIONING_PROFILE_SPECIFIER"] = ENV["EXT_PROFILE_NAME"]
+                s["OTHER_CODE_SIGN_FLAGS"] = "--keychain " + ENV["KEYCHAIN_PATH"]
+              end
+            end
+            puts "extension signing settings written"
+          end
+          proj.save
+          puts "project settings written"
+          '
+
+      # ------------------------------------------------------------------
+      # CHECK ONLY (tick "check_only"): compiles the app + notification extension without any signing.
+      # Needs no secrets and no Apple account. Finds Swift / Xcode project / CocoaPods errors early.
+      # It cannot test signing, the App Store Connect API, the upload or push (those need the real keys).
+      # ------------------------------------------------------------------
+      - name: Check-only - project settings without signing
+        if: ${{ true }}
+        run: |
+          gem list -i xcodeproj >/dev/null 2>&1 || gem install xcodeproj --no-document || sudo gem install xcodeproj --no-document
+          ruby -e '
+          require "xcodeproj"
+          proj = Xcodeproj::Project.open("ios/App/App.xcodeproj")
+          t = proj.targets.find { |x| x.name == "App" } or abort("target App not found")
+          t.build_configurations.each do |c|
+            s = c.build_settings
+            s["TARGETED_DEVICE_FAMILY"] = "1"
+            s["PRODUCT_BUNDLE_IDENTIFIER"] = ENV["BUNDLE_ID"]
+            s["CODE_SIGN_ENTITLEMENTS"] = "App/App.entitlements"
+          end
+          if ENV["WITH_EXT"] == "1"
+            e = proj.targets.find { |x| x.name == "NESHNotificationService" } or abort("extension target not found")
+            e.build_configurations.each do |c|
+              s = c.build_settings
+              s["TARGETED_DEVICE_FAMILY"] = "1"
+              s["PRODUCT_BUNDLE_IDENTIFIER"] = ENV["EXT_BUNDLE_ID"]
+            end
+          end
+          proj.save
+          puts "check-only project settings written"
+          '
+
+      - name: Check-only - compile app + extension (no signing)
+        if: ${{ true }}
+        run: |
+          set -o pipefail
+          xcodebuild build \
+            -workspace ios/App/App.xcworkspace -scheme App -configuration Release \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath "$RUNNER_TEMP/dd" \
+            -skipPackagePluginValidation \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
+            | tee "$RUNNER_TEMP/archive.log" | tail -n 60
+          APPDIR=$(find "$RUNNER_TEMP/dd" -name "App.app" -path "*Release-iphoneos*" -maxdepth 6 | head -1)
+          echo "app: $APPDIR"
+          test -n "$APPDIR" || { echo "::error::App.app was not produced"; exit 1; }
+          if [ "$WITH_EXT" = "1" ]; then
+            test -d "$APPDIR/PlugIns/NESHNotificationService.appex" || { echo "::error::the notification extension is not inside the app"; exit 1; }
+            /usr/libexec/PlistBuddy -c "Print :CFBundleIdentifier" "$APPDIR/PlugIns/NESHNotificationService.appex/Info.plist"
+            echo "Extension compiled and embedded."
+          fi
+          echo "CHECK ONLY: the app (and extension) compile. Signing, upload and push are NOT tested by this run."
+
+      # ==================================================================
+      # EXTRA TESTS (only in this test workflow)
+      # ==================================================================
+      - name: "TEST 1 - Built app contents (permissions, UPI, push, Firebase, extension)"
+        run: |
+          mkdir -p "$RUNNER_TEMP/results"
+          APPDIR=$(find "$RUNNER_TEMP/dd" -name "App.app" -path "*Release-iphoneos*" -maxdepth 6 | head -1)
+          test -n "$APPDIR" || { echo "::error::App.app not found"; exit 1; }
+          python3 - "$APPDIR" << 'PYEOF'
+          import sys, os, plistlib, subprocess, glob
+          app = sys.argv[1]
+          fails, lines = [], []
+          def chk(cond, msg):
+              if cond:
+                  print("PASS:", msg); lines.append("- PASS: " + msg)
+              else:
+                  print("::error::FAIL: " + msg); fails.append(msg); lines.append("- **FAIL: " + msg + "**")
+          info = plistlib.load(open(app + "/Info.plist", "rb"))
+          chk(info.get("CFBundleIdentifier") == os.environ["BUNDLE_ID"], "bundle id is " + os.environ["BUNDLE_ID"])
+          for k in ["NSLocationWhenInUseUsageDescription", "NSCameraUsageDescription", "NSPhotoLibraryUsageDescription",
+                    "NSMicrophoneUsageDescription", "NSSpeechRecognitionUsageDescription"]:
+              chk(bool(info.get(k)), k + " text present (else Apple email ITMS-90683)")
+          q = info.get("LSApplicationQueriesSchemes", [])
+          for s in ["upi", "tez", "phonepe", "paytmmp"]:
+              chk(s in q, "UPI scheme '" + s + "' declared")
+          chk("remote-notification" in info.get("UIBackgroundModes", []), "background mode remote-notification (push / silent push)")
+          chk(info.get("UIDeviceFamily") == [1], "iPhone only (UIDeviceFamily = [1]); got " + str(info.get("UIDeviceFamily")))
+          chk(info.get("ITSAppUsesNonExemptEncryption") is False, "export compliance answer pre-set")
+          chk(info.get("UISupportedInterfaceOrientations") == ["UIInterfaceOrientationPortrait"], "portrait only")
+          urls = [s for t in info.get("CFBundleURLTypes", []) for s in t.get("CFBundleURLSchemes", [])]
+          chk(any(s.startswith("com.googleusercontent.apps") for s in urls), "Firebase reversed client id URL scheme (phone login reCAPTCHA)")
+          chk(any(s.startswith("app-") for s in urls), "Firebase app-... URL scheme")
+          chk(os.path.isfile(app + "/GoogleService-Info.plist"), "GoogleService-Info.plist is inside the app")
+          idx = app + "/public/index.html"
+          chk(os.path.isfile(idx), "web app (public/index.html) is inside the app")
+          if os.path.isfile(idx):
+              h = open(idx, encoding="utf-8", errors="ignore").read()
+              chk("nesh-ios-compat" in h, "iOS shim is injected into the app's index.html")
+          ent = plistlib.load(open("ios/App/App/App.entitlements", "rb"))
+          chk(ent.get("aps-environment") == "production", "push entitlement aps-environment = production")
+          icons = glob.glob("ios/App/App/Assets.xcassets/AppIcon.appiconset/*.png")
+          chk(len(icons) > 0, "app icon file exists")
+          for ic in icons:
+              out = subprocess.run(["sips", "-g", "hasAlpha", ic], capture_output=True, text=True).stdout
+              chk("hasAlpha: no" in out, "icon has no transparency: " + os.path.basename(ic))
+          binary = subprocess.run(["strings", "-a", app + "/App"], capture_output=True, text=True).stdout
+          chk("FIRMessaging" in binary, "Firebase Messaging is linked into the app (FCM token)")
+          chk("FIRApp" in binary or "FirebaseApp" in binary, "Firebase core is linked into the app")
+          ad = open("ios/App/App/AppDelegate.swift", encoding="utf-8").read()
+          chk("FirebaseApp.configure" in ad, "AppDelegate calls FirebaseApp.configure()")
+          chk("Messaging.messaging()" in ad, "AppDelegate uses Messaging (FCM token code)")
+          if os.environ.get("WITH_EXT") == "1":
+              ex = app + "/PlugIns/NESHNotificationService.appex/Info.plist"
+              chk(os.path.isfile(ex), "notification extension is embedded in the app")
+              if os.path.isfile(ex):
+                  e = plistlib.load(open(ex, "rb"))
+                  chk(e.get("NSExtension", {}).get("NSExtensionPointIdentifier") == "com.apple.usernotifications.service", "extension type = notification service")
+                  chk(e.get("CFBundleIdentifier") == os.environ["EXT_BUNDLE_ID"], "extension bundle id " + os.environ["EXT_BUNDLE_ID"])
+          with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as f:
+              f.write("### TEST 1 - built app contents\n" + "\n".join(lines) + "\n\n")
+          open(os.environ["RUNNER_TEMP"] + "/results/test1.txt", "w").write("\n".join(lines))
+          if fails:
+              print("\n" + str(len(fails)) + " check(s) failed"); sys.exit(1)
+          print("\nAll built-app checks passed")
+          PYEOF
+
+      - name: "TEST 2 - Server CORS for the iPhone app (capacitor://localhost)"
+        continue-on-error: true
+        run: |
+          mkdir -p "$RUNNER_TEMP/results"
+          echo "### TEST 2 - server CORS ($API_URL)" >> "$GITHUB_STEP_SUMMARY"
+          BAD=0
+          for ORIGIN in "https://localhost" "capacitor://localhost"; do
+            H=$(curl -s -o /dev/null -D - -X OPTIONS -m 25 \
+                -H "Origin: $ORIGIN" -H "Access-Control-Request-Method: POST" \
+                -H "Access-Control-Request-Headers: content-type,authorization" "$API_URL/" | tr -d '\r' || true)
+            ACAO=$(echo "$H" | grep -i '^access-control-allow-origin' | head -1)
+            echo "origin $ORIGIN -> ${ACAO:-NO Access-Control-Allow-Origin header}"
+            if echo "$ACAO" | grep -qiE "(: \*|: $ORIGIN)\s*$"; then
+              echo "- PASS: $ORIGIN is allowed" >> "$GITHUB_STEP_SUMMARY"
+            else
+              echo "- **WARNING: $ORIGIN is NOT allowed by $API_URL** (answer: ${ACAO:-none})" >> "$GITHUB_STEP_SUMMARY"
+              echo "::warning::CORS: $ORIGIN not allowed by $API_URL"
+              BAD=1
+            fi
+          done
+          echo "(Checked the site root with an OPTIONS request. If the capacitor origin shows NOT allowed, add it in server.js - guide A5. Other servers, e.g. the Cloudflare Workers, must be checked the same way.)" >> "$GITHUB_STEP_SUMMARY"
+          exit $BAD
+
+      - name: "TEST 3 - Script checks (iOS shim syntax, push wrapper logic)"
+        run: |
+          node --check nesh-ios-compat.js && echo "nesh-ios-compat.js: syntax OK"
+          if [ -f nesh-ios-push.js ]; then
+            node -e "
+            const assert = require('assert');
+            const { addIosPush } = require('./nesh-ios-push');
+            const r = addIosPush({ token: 't', data: { nesh_rich: '1', title: 'T', body: 'B', image: 'https://x/y.jpg', shop: 's1' } });
+            assert.strictEqual(r.apns.payload.aps.alert.title, 'T');
+            assert.strictEqual(r.apns.payload.aps['mutable-content'], 1);
+            assert.strictEqual(r.apns.payload.aps['thread-id'], 'shop-s1');
+            assert.strictEqual(r.apns.headers['apns-push-type'], 'alert');
+            assert.strictEqual(r.apns.headers['apns-priority'], '10');
+            assert.strictEqual(r.apns.fcm_options.image, 'https://x/y.jpg');
+            assert.strictEqual(r.data.nesh_rich, '1');
+            assert.strictEqual(addIosPush({ data: { nesh_ota: '1' } }).apns, undefined);
+            console.log('nesh-ios-push.js: push wrapper logic OK');
+            "
+          else
+            echo "nesh-ios-push.js is not in the repo root: push wrapper test skipped (it lives on the server)"
+          fi
+
+      # ---------------- iPhone simulator (best effort, never blocks the checks above) ----------------
+      - name: "SIM 1 - Build the app for the iPhone simulator"
+        if: ${{ inputs.run_simulator }}
+        continue-on-error: true
+        run: |
+          set -o pipefail
+          xcodebuild build \
+            -workspace ios/App/App.xcworkspace -scheme App -configuration Release \
+            -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath "$RUNNER_TEMP/dd-sim" -skipPackagePluginValidation \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
+            | tee "$RUNNER_TEMP/sim-build.log" | tail -n 40
+          find "$RUNNER_TEMP/dd-sim" -name "App.app" -path "*Release-iphonesimulator*" -maxdepth 6 | head -1 | grep -q . \
+            || { echo "::error::simulator App.app was not produced"; exit 1; }
+
+      - name: "SIM 2 - Run in simulator: screenshots, crash check, test notification"
+        if: ${{ inputs.run_simulator }}
+        continue-on-error: true
+        run: |
+          R="$RUNNER_TEMP/results"; mkdir -p "$R"
+          UDID=$(python3 - << 'PYEOF'
+          import json, subprocess
+          d = json.loads(subprocess.check_output(["xcrun", "simctl", "list", "devices", "available", "-j"]))["devices"]
+          best = None
+          for rt, devs in d.items():
+              if "iOS-" not in rt: continue
+              ver = tuple(int(x) for x in rt.split("iOS-")[-1].split("-") if x.isdigit())
+              for dv in devs:
+                  if not dv["name"].startswith("iPhone"): continue
+                  score = (ver, " Pro" in dv["name"] and "Max" not in dv["name"])
+                  if best is None or score > best[0]: best = (score, dv["udid"], dv["name"], rt)
+          print(best[1])
+          import sys; print("using " + best[2] + " / " + best[3], file=sys.stderr)
+          PYEOF
+          )
+          echo "simulator: $UDID"
+          xcrun simctl boot "$UDID" || true
+          xcrun simctl bootstatus "$UDID" -b
+          SIMAPP=$(find "$RUNNER_TEMP/dd-sim" -name "App.app" -path "*Release-iphonesimulator*" -maxdepth 6 | head -1)
+          xcrun simctl install "$UDID" "$SIMAPP"
+          xcrun simctl privacy "$UDID" grant location "$BUNDLE_ID" || true
+          xcrun simctl location "$UDID" set 11.2588,75.7804 || true
+          xcrun simctl launch "$UDID" "$BUNDLE_ID"
+          sleep 30
+          xcrun simctl io "$UDID" screenshot "$R/01-after-launch-30s.png"
+          xcrun simctl spawn "$UDID" log show --last 3m --style compact --predicate 'process == "App"' > "$R/app-log.txt" 2>&1 || true
+          echo "### SIM - iPhone simulator" >> "$GITHUB_STEP_SUMMARY"
+          if xcrun simctl spawn "$UDID" launchctl list | grep -q "$BUNDLE_ID"; then
+            echo "- PASS: app is still running 30 s after launch (no crash)" >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "- **FAIL: app is not running 30 s after launch (crashed?)**" >> "$GITHUB_STEP_SUMMARY"
+            ls ~/Library/Logs/DiagnosticReports/ 2>/dev/null | head; cp ~/Library/Logs/DiagnosticReports/App* "$R/" 2>/dev/null || true
+            exit 1
+          fi
+          # test notification, same keys the server sends (see nesh-ios-push.js + the extension)
+          ENDS=$(( ($(date +%s) + 1800) * 1000 ))
+          cat > "$RUNNER_TEMP/push.json" << JSON
+          {"aps": {"alert": {"title": "NESH test shop", "body": "Your order is accepted"}, "sound": "default", "mutable-content": 1, "thread-id": "shop-test"},
+           "shop": "test", "ends_at": "$ENDS", "ends_label": "Ends at",
+           "image": "https://picsum.photos/id/1080/800/400.jpg", "shop_logo": "https://picsum.photos/id/237/200/200.jpg"}
+          JSON
+          xcrun simctl push "$UDID" "$BUNDLE_ID" "$RUNNER_TEMP/push.json" || true
+          sleep 10
+          xcrun simctl io "$UDID" screenshot "$R/02-after-test-notification.png"
+          echo "- Screenshots saved in the artifact. The notification banner only shows if the app already asked for and got notification permission (needs a login tap in a real run), so a missing banner here is NOT proof of a problem." >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload test results (screenshots, logs)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ios-check-results
+          path: ${{ runner.temp }}/results/
+          if-no-files-found: ignore
+          retention-days: 14
+
+      - name: Build archive (Release)
+        if: ${{ !true }}
+        run: |
+          set -o pipefail
+          xcodebuild archive \
+            -workspace ios/App/App.xcworkspace -scheme App -configuration Release \
+            -destination 'generic/platform=iOS' \
+            -archivePath "$RUNNER_TEMP/NESH.xcarchive" \
+            -skipPackagePluginValidation \
+            | tee "$RUNNER_TEMP/archive.log" | tail -n 60
+
+      - name: Export IPA
+        if: ${{ !true }}
+        run: |
+          EXT_ENTRY=""
+          if [ "$WITH_EXT" = "1" ]; then
+            EXT_ENTRY="<key>${EXT_BUNDLE_ID}</key><string>${EXT_PROFILE_NAME}</string>"
+          fi
+          cat > "$RUNNER_TEMP/ExportOptions.plist" << EOF
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0">
+          <dict>
+            <key>method</key><string>app-store-connect</string>
+            <key>destination</key><string>export</string>
+            <key>teamID</key><string>${TEAM_ID}</string>
+            <key>signingStyle</key><string>manual</string>
+            <key>signingCertificate</key><string>${SIGN_IDENTITY}</string>
+            <key>provisioningProfiles</key>
+            <dict><key>${BUNDLE_ID}</key><string>${PROFILE_NAME}</string>${EXT_ENTRY}</dict>
+            <key>uploadSymbols</key><true/>
+            <key>stripSwiftSymbols</key><true/>
+          </dict>
+          </plist>
+          EOF
+          xcodebuild -exportArchive \
+            -archivePath "$RUNNER_TEMP/NESH.xcarchive" \
+            -exportPath "$RUNNER_TEMP/export" \
+            -exportOptionsPlist "$RUNNER_TEMP/ExportOptions.plist"
+          ls -l "$RUNNER_TEMP/export"
+          echo "IPA_PATH=$(ls "$RUNNER_TEMP"/export/*.ipa | head -1)" >> "$GITHUB_ENV"
+
+      - name: Check the IPA (entitlements, version)
+        if: ${{ !true }}
+        run: |
+          rm -rf "$RUNNER_TEMP/ipacheck" && mkdir "$RUNNER_TEMP/ipacheck"
+          unzip -q "$IPA_PATH" -d "$RUNNER_TEMP/ipacheck"
+          APP=$(ls -d "$RUNNER_TEMP"/ipacheck/Payload/*.app)
+          codesign -d --entitlements :- "$APP" 2>/dev/null || true
+          /usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" "$APP/Info.plist"
+          /usr/libexec/PlistBuddy -c "Print :CFBundleVersion" "$APP/Info.plist"
+          if [ "$WITH_EXT" = "1" ]; then
+            AX="$APP/PlugIns/NESHNotificationService.appex"
+            if [ ! -d "$AX" ]; then echo "::error::the notification extension is not inside the IPA"; exit 1; fi
+            /usr/libexec/PlistBuddy -c "Print :CFBundleIdentifier" "$AX/Info.plist"
+            /usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" "$AX/Info.plist"
+            echo "Notification extension is inside the IPA"
+          fi
+
+      - name: Upload to App Store Connect (TestFlight)
+        if: ${{ false && !true }}
+        run: |
+          set +e
+          xcrun altool --upload-app --type ios --file "$IPA_PATH" --apiKey "$ASC_KEY_ID" --apiIssuer "$ASC_ISSUER_ID" 2>&1 | tee "$RUNNER_TEMP/upload.log"
+          RC=${PIPESTATUS[0]}
+          if [ "$RC" != "0" ]; then
+            echo "::warning::altool failed (exit $RC) - trying fastlane pilot instead"
+            "$RUNNER_TEMP/venv/bin/python" - << 'PYEOF'
+          import json, os
+          k = open(os.path.expanduser("~/.appstoreconnect/private_keys/AuthKey_%s.p8" % os.environ["ASC_KEY_ID"])).read()
+          json.dump({"key_id": os.environ["ASC_KEY_ID"], "issuer_id": os.environ["ASC_ISSUER_ID"], "key": k, "in_house": False},
+                    open(os.environ["RUNNER_TEMP"] + "/asc_key.json", "w"))
+          PYEOF
+            fastlane pilot upload --api_key_path "$RUNNER_TEMP/asc_key.json" --ipa "$IPA_PATH" --skip_waiting_for_build_processing true
+            RC=$?
+          fi
+          if [ "$RC" != "0" ]; then echo "::error::Upload to App Store Connect failed"; exit 1; fi
+          echo "Uploaded. In App Store Connect > TestFlight the build shows 'Processing' for 5-30 minutes."
+
+      # Always runs (even after a failure): revoke the temporary certificate + delete the temporary profile.
+      - name: Cleanup signing assets
+        if: ${{ always() && !true }}
+        run: |
+          "$RUNNER_TEMP/venv/bin/python" - << 'PYEOF'
+          import os, json, sys, time, urllib.request, urllib.error
+          import jwt
+          try:
+              st = json.load(open(os.environ["RUNNER_TEMP"] + "/signing.json"))
+          except Exception:
+              print("nothing to clean up"); sys.exit(0)
+          KEY_ID = os.environ["ASC_KEY_ID"]; ISSUER = os.environ["ASC_ISSUER_ID"]
+          P8 = open(os.path.expanduser("~/.appstoreconnect/private_keys/AuthKey_%s.p8" % KEY_ID)).read()
+          def tok():
+              n = int(time.time())
+              t = jwt.encode({"iss": ISSUER, "iat": n, "exp": n + 600, "aud": "appstoreconnect-v1"}, P8, algorithm="ES256", headers={"kid": KEY_ID, "typ": "JWT"})
+              return t if isinstance(t, str) else t.decode()
+          def delete(path):
+              req = urllib.request.Request("https://api.appstoreconnect.apple.com" + path, method="DELETE", headers={"Authorization": "Bearer " + tok()})
+              try:
+                  urllib.request.urlopen(req, timeout=60); print("deleted", path)
+              except urllib.error.HTTPError as e:
+                  print("could not delete", path, e.code)
+          if st.get("profile_id"): delete("/v1/profiles/" + st["profile_id"])
+          if st.get("ext_profile_id"): delete("/v1/profiles/" + st["ext_profile_id"])
+          if st.get("cert_id"): delete("/v1/certificates/" + st["cert_id"])
+          PYEOF
+          security delete-keychain "$HOME/Library/Keychains/nesh-ci.keychain-db" 2>/dev/null || true
+          rm -f "$HOME/.appstoreconnect/private_keys/AuthKey_${ASC_KEY_ID}.p8" "$RUNNER_TEMP/dist.key" "$RUNNER_TEMP/dist.p12"
+
+      - name: Upload IPA artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: NESH-ios-ipa
+          path: ${{ runner.temp }}/export/*.ipa
+          if-no-files-found: ignore
+          retention-days: 14
+
+      - name: Upload build logs
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ios-build-logs
+          path: |
+            ${{ runner.temp }}/archive.log
+            ${{ runner.temp }}/upload.log
+          if-no-files-found: ignore
+          retention-days: 7
