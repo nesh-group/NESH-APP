@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>CLIENT_ID</key>
+	<string>98800730432-4rj2ekg2dqj4q08jm81blgerm3kl0me1.apps.googleusercontent.com</string>
+	<key>REVERSED_CLIENT_ID</key>
+	<string>com.googleusercontent.apps.98800730432-4rj2ekg2dqj4q08jm81blgerm3kl0me1</string>
+	<key>ANDROID_CLIENT_ID</key>
+	<string>98800730432-crcj7okifatbsdv46h39ti0sdd6uge8g.apps.googleusercontent.com</string>
+	<key>API_KEY</key>
+	<string>AIzaSyCWMOcWFQ5g2x_jJejjoa4Z0XAKuMAWpkc</string>
+	<key>GCM_SENDER_ID</key>
+	<string>98800730432</string>
+	<key>PLIST_VERSION</key>
+	<string>1</string>
+	<key>BUNDLE_ID</key>
+	<string>com.neshgroup.nesh</string>
+	<key>PROJECT_ID</key>
+	<string>texi-and-food</string>
+	<key>STORAGE_BUCKET</key>
+	<string>texi-and-food.firebasestorage.app</string>
+	<key>IS_ADS_ENABLED</key>
+	<false></false>
+	<key>IS_ANALYTICS_ENABLED</key>
+	<false></false>
+	<key>IS_APPINVITE_ENABLED</key>
+	<true></true>
+	<key>IS_GCM_ENABLED</key>
+	<true></true>
+	<key>IS_SIGNIN_ENABLED</key>
+	<true></true>
+	<key>GOOGLE_APP_ID</key>
+	<string>1:98800730432:ios:f2e1c413d2f323eefabaa5</string>
+	<key>DATABASE_URL</key>
+	<string>https://texi-and-food-default-rtdb.firebaseio.com</string>
+</dict>
+</plist>
