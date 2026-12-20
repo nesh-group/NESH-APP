@@ -21,7 +21,7 @@ on:
         type: boolean
         default: true
       run_simulator:
-        description: 'Also run the app in an iPhone simulator (screenshots + test notification). Best effort.'
+        description: 'Also run the app in an iPhone simulator (location, notification permission, test notifications, screenshots). Best effort.'
         type: boolean
         default: true
 
@@ -38,6 +38,11 @@ jobs:
       WITH_EXT: ${{ inputs.with_notification_extension && '1' || '0' }}
       APP_NAME: NESH
       API_URL: https://api.neshapp.in
+      # Place the simulated iPhone is 'standing' in during the simulator test (change here to test another place).
+      # Vazhakkad (Malappuram), next to Azhinjilam, so the shops of the delivery area are listed.
+      TEST_PLACE: Vazhakkad
+      TEST_LAT: "11.2500"
+      TEST_LNG: "75.9600"
       ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
       ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
       ASC_KEY_P8_BASE64: ${{ secrets.ASC_KEY_P8_BASE64 }}
@@ -590,6 +595,8 @@ jobs:
           npm install @capacitor/splash-screen@$CAP
           # opens the customer's UPI app (Google Pay / PhonePe / Paytm) from the iOS app
           npm install @capacitor/app-launcher@$CAP
+          # status bar icons (dark / light) follow the screen colour, like the Android app
+          npm install @capacitor/status-bar@$CAP
           CAP_MAJOR=$(node -p "require('./node_modules/@capacitor/core/package.json').version.split('.')[0]")
           echo "Capacitor major: $CAP_MAJOR"
           npm install "@capgo/capacitor-updater@${CAP_MAJOR}"
@@ -640,8 +647,25 @@ jobs:
           bg = Image.new("RGBA", im.size, (242, 183, 5, 255))
           bg.alpha_composite(im)
           bg.convert("RGB").resize((1024, 1024), Image.LANCZOS).save("assets/icon-only.png")
-          Image.new("RGB", (2732, 2732), (242, 183, 5)).save("assets/splash.png")
-          Image.new("RGB", (2732, 2732), (242, 183, 5)).save("assets/splash-dark.png")
+          # Splash like Android: yellow screen with the NESH logo in the middle. The logo is taken from the in-app splash
+          # (index.html), so both always match. If anything fails, the plain yellow splash is used.
+          import re, base64, io
+          sp = Image.new("RGB", (2732, 2732), (242, 183, 5))
+          try:
+              html = open("index.html", encoding="utf-8").read()
+              m = re.search(r'<div class="sp-logo">\s*<img[^>]*src="data:image/(?:webp|png);base64,([^"]+)"', html)
+              assert m, "splash logo not found in index.html"
+              logo = Image.open(io.BytesIO(base64.b64decode(m.group(1)))).convert("RGBA")
+              bb = logo.getchannel("A").point(lambda a: 255 if a > 20 else 0).getbbox()
+              if bb: logo = logo.crop(bb)
+              # the splash image is centre-cropped to the phone screen: about 300 px here = about 95 pt on the phone (Android shows about 90 dp)
+              logo.thumbnail((300, 300), Image.LANCZOS)
+              sp.paste(logo, ((2732 - logo.width) // 2, (2732 - logo.height) // 2), logo)
+              print("splash with NESH logo", logo.size)
+          except Exception as e:
+              print("::warning::splash logo skipped (plain yellow splash kept):", e)
+          sp.save("assets/splash.png")
+          sp.save("assets/splash-dark.png")
           print("icon + splash ready (icon flattened onto yellow, no alpha channel)")
           PYEOF
 
@@ -782,6 +806,7 @@ jobs:
           cat > "$EXT/NotificationService.swift" << 'SWIFTEOF'
           import UserNotifications
           import UIKit
+          import ImageIO
 
           // NESH Notification Service Extension.
           // Runs for every push that has "mutable-content": 1. It reads the same data keys the Android app uses
@@ -878,8 +903,23 @@ jobs:
                           done(nil)
                           return
                       }
-                      if let d = data, let img = UIImage(data: d) { done(img) } else { done(nil) }
+                      if let d = data, let img = NotificationService.downsample(d, maxPixel: 1200) { done(img) } else { done(nil) }
                   }.resume()
+              }
+
+              // Decode a downloaded picture at most maxPixel wide/high. A notification extension is killed by iOS at about 24 MB of memory,
+              // and a full-size photo decoded as a bitmap can be far bigger than that. If this fails the plain notification is shown.
+              private static func downsample(_ data: Data, maxPixel: CGFloat) -> UIImage? {
+                  let srcOpts = [kCGImageSourceShouldCache: false] as CFDictionary
+                  guard let src = CGImageSourceCreateWithData(data as CFData, srcOpts) else { return nil }
+                  let opts = [
+                      kCGImageSourceCreateThumbnailFromImageAlways: true,
+                      kCGImageSourceShouldCacheImmediately: true,
+                      kCGImageSourceCreateThumbnailWithTransform: true,
+                      kCGImageSourceThumbnailMaxPixelSize: maxPixel
+                  ] as CFDictionary
+                  guard let cg = CGImageSourceCreateThumbnailAtIndex(src, 0, opts) else { return nil }
+                  return UIImage(cgImage: cg)
               }
 
               private func makeAttachment(pic: UIImage?, logo: UIImage?) -> UNNotificationAttachment? {
@@ -1346,6 +1386,8 @@ jobs:
           if os.path.isfile(idx):
               h = open(idx, encoding="utf-8", errors="ignore").read()
               chk("nesh-ios-compat" in h, "iOS shim is injected into the app's index.html")
+              chk("nesh-sb" in h, "status bar colour code (like Android) is inside the app's index.html")
+              chk("body::before{display:none!important}" in h, "iPhone shim hides the page's flat yellow status-bar block (frosted bar replaces it)")
           ent = plistlib.load(open("ios/App/App/App.entitlements", "rb"))
           chk(ent.get("aps-environment") == "production", "push entitlement aps-environment = production")
           icons = glob.glob("ios/App/App/Assets.xcassets/AppIcon.appiconset/*.png")
@@ -1362,6 +1404,7 @@ jobs:
               blob += subprocess.run(["strings", "-a", fpath], capture_output=True, text=True).stdout
           chk("FIRMessaging" in blob or any("FirebaseMessaging" in x for x in fw), "Firebase Messaging is linked into the app (FCM token)")
           chk("FIRApp" in blob or any("FirebaseCore" in x for x in fw), "Firebase core is linked into the app")
+          chk("StatusBarPlugin" in blob, "Capacitor StatusBar plugin is linked (status bar icons dark / light like Android)")
           ad = open("ios/App/App/AppDelegate.swift", encoding="utf-8").read()
           chk("FirebaseApp.configure" in ad, "AppDelegate calls FirebaseApp.configure()")
           chk("Messaging.messaging()" in ad, "AppDelegate uses Messaging (FCM token code)")
@@ -1427,6 +1470,110 @@ jobs:
             echo "nesh-ios-push.js is not in the repo root: push wrapper test skipped (it lives on the server)"
           fi
 
+      - name: "TEST 4 - Status bar logic (colour + icon style) in a fake iPhone"
+        if: ${{ always() }}
+        run: |
+          cat > "$RUNNER_TEMP/statusbar-test.js" << 'JSEOF'
+          // Fake iPhone environment: checks the status bar logic of nesh-ios-compat.js without a browser
+          const fs = require('fs'), assert = require('assert');
+          const calls = [];
+          function mkEl(id, bg) { return { id, _bg: bg, style: {}, isConnected: true, getBoundingClientRect() { return { height: this.id === 'nesh-sb-probe' ? 59 : 0 }; } }; }
+          function run(topColor, afterSetColor) {
+            calls.length = 0;
+            let body = { appended: [], appendChild(e) { this.appended.push(e); } };
+            let topEls = [];
+            const mo = [];
+            global.window = global;
+            global.innerWidth = 393;
+            global.Capacitor = { getPlatform: () => 'ios', Plugins: { StatusBar: { setStyle: (o) => { calls.push(o.style); return Promise.resolve(); } } } };
+            global.localStorage = { getItem: () => null, setItem() {} };
+            global.MutationObserver = function (cb) { this.observe = () => mo.push(cb); };
+            global.getComputedStyle = (el) => ({ backgroundColor: el._bg || 'rgba(0, 0, 0, 0)' });
+            global.addEventListener = () => {};
+            global.document = {
+              readyState: 'complete', head: { appendChild() {} }, body, documentElement: { classList: { add() {} } },
+              createElement: (t) => mkEl('', null), addEventListener() {},
+              elementsFromPoint: () => topEls,
+              visibilityState: 'visible',
+            };
+            const realSet = global.setTimeout; global.setTimeout = (f) => { f(); return 1; }; global.setInterval = () => 1;
+            topEls = [Object.assign(mkEl('overlay', 'rgba(0, 0, 0, 0.45)')), Object.assign(mkEl('hdr', topColor))];
+            eval(fs.readFileSync('nesh-ios-compat.js', 'utf8'));
+            const strip = body.appended.find(e => e.id === 'nesh-sb');
+            assert(strip, 'strip created');
+            return { strip, body, topEls, mo };
+          }
+          let r = run('rgb(242, 183, 5)');
+          assert.strictEqual(r.strip.style.background, 'rgba(242,183,5,0.88)'); assert.strictEqual(calls[calls.length-1], 'LIGHT');
+          console.log('yellow header  -> bar', r.strip.style.background, 'icons', calls.join());
+          r = run('rgb(255, 255, 255)');
+          assert.strictEqual(r.strip.style.background, 'rgba(255,255,255,0.88)'); assert.strictEqual(calls[calls.length-1], 'LIGHT');
+          console.log('white screen   -> bar', r.strip.style.background, 'icons', calls.join());
+          r = run('rgb(20, 20, 20)');
+          assert.strictEqual(r.strip.style.background, 'rgba(20,20,20,0.88)'); assert.strictEqual(calls[calls.length-1], 'DARK');
+          console.log('dark screen    -> bar', r.strip.style.background, 'icons', calls.join());
+          // index.html calling NeshBars.setColor like on Android
+          r = run('rgb(242, 183, 5)'); calls.length = 0;
+          Capacitor.Plugins.NeshBars.setColor({ color: '#101010' });
+          assert.strictEqual(r.strip.style.background, 'rgba(16,16,16,0.88)'); assert.strictEqual(calls[calls.length-1], 'DARK');
+          console.log('setColor #101010 -> bar', r.strip.style.background, 'icons', calls.join());
+          // Android / browser: must do nothing
+          global.Capacitor = { getPlatform: () => 'android', Plugins: {} };
+          const body2 = { appended: [], appendChild(e) { this.appended.push(e); } }; global.document.body = body2;
+          eval(fs.readFileSync('nesh-ios-compat.js', 'utf8'));
+          assert.strictEqual(body2.appended.length, 0); assert(!Capacitor.Plugins.NeshBars);
+          console.log('android        -> shim does nothing (OK)');
+          JSEOF
+          cp "$RUNNER_TEMP/statusbar-test.js" ./statusbar-test.js
+          node statusbar-test.js
+          rm -f statusbar-test.js
+
+      - name: "TEST 5 - Native feel logic (no zoom, swipe-back, small text fields, tab haptics) in a fake iPhone"
+        if: ${{ always() }}
+        run: |
+          cat > ./native-feel-test.js << 'JSEOF'
+          const fs=require('fs'),assert=require('assert');
+          const L={};let backs=0;
+          global.window=global;global.innerWidth=393;
+          let ticks=0;global.Capacitor={getPlatform:()=>'ios',Plugins:{StatusBar:{setStyle(){return Promise.resolve()}},Haptics:{impact(o){ticks++;assert.strictEqual(o.style,'LIGHT');return Promise.resolve()}}}};
+          global.localStorage={getItem:()=>null,setItem(){}};
+          global.MutationObserver=function(){this.observe=()=>{}};
+          global.getComputedStyle=()=>({backgroundColor:'rgba(0,0,0,0)',fontSize:'14px'});
+          global.addEventListener=()=>{};
+          const el=()=>({style:{setProperty(k,v){this[k]=v},removeProperty(k){delete this[k]},cssText:''},getBoundingClientRect:()=>({height:0}),isConnected:true});
+          global.document={readyState:'complete',head:{appendChild(){}},body:{appendChild(){}},documentElement:{classList:{add(){}}},createElement:()=>el(),
+           addEventListener(n,f){(L[n]=L[n]||[]).push(f)},elementsFromPoint:()=>[],visibilityState:'visible'};
+          global.setTimeout=f=>{f();return 1};global.setInterval=()=>1;
+          window.neshHandleBack=()=>{backs++;return 'stay'};
+          eval(fs.readFileSync('nesh-ios-compat.js','utf8'));
+          const fire=(n,e)=>(L[n]||[]).forEach(f=>f(e));
+          const plain={tagName:'DIV',closest:()=>null};
+          // good swipe
+          fire('touchstart',{touches:[{clientX:5,clientY:300}],target:plain});
+          fire('touchend',{changedTouches:[{clientX:130,clientY:310}]});assert.strictEqual(backs,1);
+          // starts away from edge
+          fire('touchstart',{touches:[{clientX:80,clientY:300}],target:plain});
+          fire('touchend',{changedTouches:[{clientX:220,clientY:300}]});assert.strictEqual(backs,1);
+          // too vertical
+          fire('touchstart',{touches:[{clientX:5,clientY:300}],target:plain});
+          fire('touchend',{changedTouches:[{clientX:100,clientY:400}]});assert.strictEqual(backs,1);
+          // on an input
+          fire('touchstart',{touches:[{clientX:5,clientY:300}],target:{tagName:'INPUT',closest:()=>({})}});
+          fire('touchend',{changedTouches:[{clientX:130,clientY:300}]});assert.strictEqual(backs,1);
+          // pinch prevented
+          let pd=0;fire('gesturestart',{preventDefault(){pd++}});assert.strictEqual(pd,1);
+          // small input bumped then restored
+          const inp={tagName:'INPUT',type:'text',style:{setProperty(k,v){this[k]=v},removeProperty(k){delete this[k]}}};
+          fire('focusin',{target:inp});assert.strictEqual(inp.style['font-size'],'16px');
+          fire('focusout',{target:inp});assert.strictEqual(inp.style['font-size'],undefined);
+          const tab={closest:(q)=>/nesh-fnav/.test(q)?{}:null};
+          fire('click',{target:tab});assert.strictEqual(ticks,1);
+          fire('click',{target:plain});assert.strictEqual(ticks,1);
+          console.log('native feel tests OK');
+          JSEOF
+          node native-feel-test.js
+          rm -f native-feel-test.js
+
       # ---------------- iPhone simulator (best effort, never blocks the checks above) ----------------
       - name: "SIM 1 - Build the app for the iPhone simulator"
         if: ${{ always() && inputs.run_simulator }}
@@ -1442,11 +1589,15 @@ jobs:
           find "$RUNNER_TEMP/dd-sim" -name "App.app" -path "*Release-iphonesimulator*" -maxdepth 6 | head -1 | grep -q . \
             || { echo "::error::simulator App.app was not produced"; exit 1; }
 
-      - name: "SIM 2 - Run in simulator: screenshots, crash check, test notification"
+      - name: "SIM 2 - Run in simulator: location, notification permission, test notifications, screenshots"
         if: ${{ always() && inputs.run_simulator }}
         continue-on-error: true
         run: |
           R="$RUNNER_TEMP/results"; mkdir -p "$R"
+          export HOMEBREW_NO_AUTO_UPDATE=1 HOMEBREW_NO_INSTALL_CLEANUP=1
+          SUM="$GITHUB_STEP_SUMMARY"
+          echo "### SIM - iPhone simulator (test place: $TEST_PLACE $TEST_LAT,$TEST_LNG)" >> "$SUM"
+
           UDID=$(python3 - << 'PYEOF'
           import json, subprocess
           d = json.loads(subprocess.check_output(["xcrun", "simctl", "list", "devices", "available", "-j"]))["devices"]
@@ -1462,36 +1613,155 @@ jobs:
           import sys; print("using " + best[2] + " / " + best[3], file=sys.stderr)
           PYEOF
           )
+          export UDID
           echo "simulator: $UDID"
+          shot() { xcrun simctl io "$UDID" screenshot "$R/$1.png" >/dev/null 2>&1 || true; }
+
           xcrun simctl boot "$UDID" || true
           xcrun simctl bootstatus "$UDID" -b
           SIMAPP=$(find "$RUNNER_TEMP/dd-sim" -name "App.app" -path "*Release-iphonesimulator*" -maxdepth 6 | head -1)
           xcrun simctl install "$UDID" "$SIMAPP"
           xcrun simctl privacy "$UDID" grant location "$BUNDLE_ID" || true
-          xcrun simctl location "$UDID" set 11.2588,75.7804 || true
+          xcrun simctl location "$UDID" set "$TEST_LAT,$TEST_LNG" || true
+
+          # ---- helper that can see and tap the system "Allow" button (idb). Best effort: if it cannot be installed, a fallback is used below ----
+          IDB=0
+          export IDB_BIN="$RUNNER_TEMP/venv/bin/idb"
+          if timeout 900 brew install facebook/fb/idb-companion > "$R/idb-install.log" 2>&1 \
+             && "$RUNNER_TEMP/venv/bin/pip" install --quiet fb-idb >> "$R/idb-install.log" 2>&1; then
+            (idb_companion --udid "$UDID" --grpc-port 10880 > "$R/idb-companion.log" 2>&1 &)
+            sleep 8
+            "$IDB_BIN" connect localhost 10880 >> "$R/idb-install.log" 2>&1 || true
+            IDB=1
+            echo "idb ready"
+          else
+            echo "::warning::idb could not be installed - the Allow button cannot be tapped automatically (fallback is used)"
+            tail -n 15 "$R/idb-install.log" || true
+          fi
+          cat > "$RUNNER_TEMP/axtap.py" << 'PYEOF'
+          import json, os, subprocess, sys
+          label, mode = sys.argv[1].lower(), sys.argv[2]          # mode: find | tap
+          udid, idb = os.environ["UDID"], os.environ["IDB_BIN"]
+          out = subprocess.run([idb, "ui", "describe-all", "--udid", udid, "--json"], capture_output=True, text=True).stdout
+          try:
+              items = json.loads(out)
+          except Exception:
+              items = []
+              for l in out.splitlines():
+                  l = l.strip()
+                  if l.startswith("{"):
+                      try: items.append(json.loads(l))
+                      except Exception: pass
+          def walk(x):
+              if isinstance(x, list):
+                  for i in x: yield from walk(i)
+              elif isinstance(x, dict):
+                  yield x
+                  yield from walk(x.get("children", []))
+          for e in walk(items):
+              lab = str(e.get("AXLabel") or e.get("label") or "").strip().lower()
+              f = e.get("frame") or {}
+              if lab == label and f.get("width", 0) > 0:
+                  if mode == "find": print("found", label); sys.exit(0)
+                  x, y = f["x"] + f["width"] / 2, f["y"] + f["height"] / 2
+                  subprocess.run([idb, "ui", "tap", "--udid", udid, str(int(x)), str(int(y))])
+                  print("tapped", label, int(x), int(y)); sys.exit(0)
+          print("not found:", label); sys.exit(1)
+          PYEOF
+
+          # ---- start the app ----
           xcrun simctl launch "$UDID" "$BUNDLE_ID"
           sleep 30
-          xcrun simctl io "$UDID" screenshot "$R/01-after-launch-30s.png"
+          shot 01-home-at-$TEST_PLACE
           xcrun simctl spawn "$UDID" log show --last 3m --style compact --predicate 'process == "App"' > "$R/app-log.txt" 2>&1 || true
-          echo "### SIM - iPhone simulator" >> "$GITHUB_STEP_SUMMARY"
           if xcrun simctl spawn "$UDID" launchctl list | grep -q "$BUNDLE_ID"; then
-            echo "- PASS: app is still running 30 s after launch (no crash)" >> "$GITHUB_STEP_SUMMARY"
+            echo "- PASS: app is still running 30 s after launch (no crash)" >> "$SUM"
           else
-            echo "- **FAIL: app is not running 30 s after launch (crashed?)**" >> "$GITHUB_STEP_SUMMARY"
+            echo "- **FAIL: app is not running 30 s after launch (crashed?)**" >> "$SUM"
             ls ~/Library/Logs/DiagnosticReports/ 2>/dev/null | head; cp ~/Library/Logs/DiagnosticReports/App* "$R/" 2>/dev/null || true
             exit 1
           fi
-          # test notification, same keys the server sends (see nesh-ios-push.js + the extension)
-          ENDS=$(( ($(date +%s) + 1800) * 1000 ))
-          cat > "$RUNNER_TEMP/push.json" << JSON
+
+          # ---- notification permission: the app asks by itself, we wait for the Apple dialog, take a picture of it and tap Allow ----
+          FOUND=0
+          if [ "$IDB" = "1" ]; then
+            for i in $(seq 1 16); do
+              if python3 "$RUNNER_TEMP/axtap.py" Allow find > /dev/null 2>&1; then FOUND=1; break; fi
+              sleep 5
+            done
+          else
+            sleep 45
+          fi
+          shot 02-permission-dialog
+          ALLOWED=0
+          if [ "$FOUND" = "1" ] && python3 "$RUNNER_TEMP/axtap.py" Allow tap; then ALLOWED=1; fi
+          sleep 3
+          shot 03-after-tapping-allow
+          if [ "$ALLOWED" = "1" ]; then
+            echo "- PASS: notification permission dialog appeared and Allow was tapped (02-permission-dialog.png, 03-after-tapping-allow.png)" >> "$SUM"
+          else
+            # fallback: switch the permission on in the simulator settings, restart the simulator and open the app again
+            echo "::warning::Allow was not tapped automatically - granting the notification permission through applesimutils instead"
+            if timeout 900 brew tap wix/brew > "$R/asu.log" 2>&1 && timeout 900 brew install applesimutils >> "$R/asu.log" 2>&1; then
+              xcrun simctl terminate "$UDID" "$BUNDLE_ID" || true
+              applesimutils --byId "$UDID" --bundle "$BUNDLE_ID" --setPermissions "notifications=YES" >> "$R/asu.log" 2>&1 && ALLOWED=2
+              xcrun simctl shutdown "$UDID" || true
+              xcrun simctl boot "$UDID" || true
+              xcrun simctl bootstatus "$UDID" -b
+              xcrun simctl location "$UDID" set "$TEST_LAT,$TEST_LNG" || true
+              xcrun simctl launch "$UDID" "$BUNDLE_ID"
+              sleep 25
+              shot 03-after-permission-fallback
+            fi
+            if [ "$ALLOWED" = "2" ]; then
+              echo "- NOTE: the Allow button could not be tapped, so the permission was switched on through the simulator settings (the dialog picture 02 may be empty)" >> "$SUM"
+            else
+              echo "- **WARNING: notification permission was NOT granted - the banners below will probably not appear (see 02-permission-dialog.png and the idb / asu logs)**" >> "$SUM"
+            fi
+          fi
+
+          # ---- test notifications. Same keys the server sends (see nesh-ios-push.js + the extension) ----
+          push_rich() {
+            ENDS=$(( ($(date +%s) + 1800) * 1000 ))
+            cat > "$RUNNER_TEMP/push-rich.json" << JSON
           {"aps": {"alert": {"title": "NESH test shop", "body": "Your order is accepted"}, "sound": "default", "mutable-content": 1, "thread-id": "shop-test"},
            "shop": "test", "ends_at": "$ENDS", "ends_label": "Ends at",
            "image": "https://picsum.photos/id/1080/800/400.jpg", "shop_logo": "https://picsum.photos/id/237/200/200.jpg"}
           JSON
-          xcrun simctl push "$UDID" "$BUNDLE_ID" "$RUNNER_TEMP/push.json" || true
-          sleep 10
-          xcrun simctl io "$UDID" screenshot "$R/02-after-test-notification.png"
-          echo "- Screenshots saved in the artifact. The notification banner only shows if the app already asked for and got notification permission (needs a login tap in a real run), so a missing banner here is NOT proof of a problem." >> "$GITHUB_STEP_SUMMARY"
+            xcrun simctl push "$UDID" "$BUNDLE_ID" "$RUNNER_TEMP/push-rich.json" || true
+          }
+          push_plain() {
+            cat > "$RUNNER_TEMP/push-plain.json" << JSON
+          {"aps": {"alert": {"title": "NESH", "body": "Plain notification, no picture"}, "sound": "default"}}
+          JSON
+            xcrun simctl push "$UDID" "$BUNDLE_ID" "$RUNNER_TEMP/push-plain.json" || true
+          }
+
+          # 1) app open (foreground): banner on top of the app
+          push_rich
+          sleep 6
+          shot 04-notification-app-open
+
+          # 2) app in the background (Settings app open): the banner as a customer sees it
+          xcrun simctl launch "$UDID" com.apple.Preferences || true
+          sleep 3
+          push_rich
+          sleep 5
+          shot 05-notification-banner-rich
+          sleep 8
+          push_plain
+          sleep 4
+          shot 06-notification-banner-plain
+
+          # 3) notification centre (swipe down from the top) - all notifications in the list
+          if [ "$IDB" = "1" ]; then
+            "$IDB_BIN" ui swipe --udid "$UDID" 200 8 200 800 || true
+            sleep 3
+            shot 07-notification-centre
+          fi
+
+          echo "- Screenshots: 01 home at $TEST_PLACE, 02 permission dialog, 03 after Allow, 04 notification with app open, 05 / 06 banner (rich / plain), 07 notification centre. All in the artifact **ios-check-results**." >> "$SUM"
+          echo "- Not a failure if 05-07 are empty: a banner disappears after about 5 s and the picture on a banner is only shown when the notification is pulled open." >> "$SUM"
 
       - name: Upload test results (screenshots, logs)
         if: always()

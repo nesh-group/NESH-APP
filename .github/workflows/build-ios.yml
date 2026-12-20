@@ -590,6 +590,8 @@ jobs:
           npm install @capacitor/splash-screen@$CAP
           # opens the customer's UPI app (Google Pay / PhonePe / Paytm) from the iOS app
           npm install @capacitor/app-launcher@$CAP
+          # status bar icons (dark / light) follow the screen colour, like the Android app
+          npm install @capacitor/status-bar@$CAP
           CAP_MAJOR=$(node -p "require('./node_modules/@capacitor/core/package.json').version.split('.')[0]")
           echo "Capacitor major: $CAP_MAJOR"
           npm install "@capgo/capacitor-updater@${CAP_MAJOR}"
@@ -640,8 +642,25 @@ jobs:
           bg = Image.new("RGBA", im.size, (242, 183, 5, 255))
           bg.alpha_composite(im)
           bg.convert("RGB").resize((1024, 1024), Image.LANCZOS).save("assets/icon-only.png")
-          Image.new("RGB", (2732, 2732), (242, 183, 5)).save("assets/splash.png")
-          Image.new("RGB", (2732, 2732), (242, 183, 5)).save("assets/splash-dark.png")
+          # Splash like Android: yellow screen with the NESH logo in the middle. The logo is taken from the in-app splash
+          # (index.html), so both always match. If anything fails, the plain yellow splash is used.
+          import re, base64, io
+          sp = Image.new("RGB", (2732, 2732), (242, 183, 5))
+          try:
+              html = open("index.html", encoding="utf-8").read()
+              m = re.search(r'<div class="sp-logo">\s*<img[^>]*src="data:image/(?:webp|png);base64,([^"]+)"', html)
+              assert m, "splash logo not found in index.html"
+              logo = Image.open(io.BytesIO(base64.b64decode(m.group(1)))).convert("RGBA")
+              bb = logo.getchannel("A").point(lambda a: 255 if a > 20 else 0).getbbox()
+              if bb: logo = logo.crop(bb)
+              # the splash image is centre-cropped to the phone screen: about 300 px here = about 95 pt on the phone (Android shows about 90 dp)
+              logo.thumbnail((300, 300), Image.LANCZOS)
+              sp.paste(logo, ((2732 - logo.width) // 2, (2732 - logo.height) // 2), logo)
+              print("splash with NESH logo", logo.size)
+          except Exception as e:
+              print("::warning::splash logo skipped (plain yellow splash kept):", e)
+          sp.save("assets/splash.png")
+          sp.save("assets/splash-dark.png")
           print("icon + splash ready (icon flattened onto yellow, no alpha channel)")
           PYEOF
 
@@ -782,6 +801,7 @@ jobs:
           cat > "$EXT/NotificationService.swift" << 'SWIFTEOF'
           import UserNotifications
           import UIKit
+          import ImageIO
 
           // NESH Notification Service Extension.
           // Runs for every push that has "mutable-content": 1. It reads the same data keys the Android app uses
@@ -878,8 +898,23 @@ jobs:
                           done(nil)
                           return
                       }
-                      if let d = data, let img = UIImage(data: d) { done(img) } else { done(nil) }
+                      if let d = data, let img = NotificationService.downsample(d, maxPixel: 1200) { done(img) } else { done(nil) }
                   }.resume()
+              }
+
+              // Decode a downloaded picture at most maxPixel wide/high. A notification extension is killed by iOS at about 24 MB of memory,
+              // and a full-size photo decoded as a bitmap can be far bigger than that. If this fails the plain notification is shown.
+              private static func downsample(_ data: Data, maxPixel: CGFloat) -> UIImage? {
+                  let srcOpts = [kCGImageSourceShouldCache: false] as CFDictionary
+                  guard let src = CGImageSourceCreateWithData(data as CFData, srcOpts) else { return nil }
+                  let opts = [
+                      kCGImageSourceCreateThumbnailFromImageAlways: true,
+                      kCGImageSourceShouldCacheImmediately: true,
+                      kCGImageSourceCreateThumbnailWithTransform: true,
+                      kCGImageSourceThumbnailMaxPixelSize: maxPixel
+                  ] as CFDictionary
+                  guard let cg = CGImageSourceCreateThumbnailAtIndex(src, 0, opts) else { return nil }
+                  return UIImage(cgImage: cg)
               }
 
               private func makeAttachment(pic: UIImage?, logo: UIImage?) -> UNNotificationAttachment? {
