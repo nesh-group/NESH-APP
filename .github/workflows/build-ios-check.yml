@@ -1625,6 +1625,18 @@ jobs:
 
           xcrun simctl boot "$UDID" || true
           xcrun simctl bootstatus "$UDID" -b
+          # ---- screen recording of the whole simulator test (open, screens, notification dialog, banners, close, reopen) ----
+          REC_PID=""
+          start_rec() {
+            xcrun simctl io "$UDID" recordVideo --codec h264 --force "$R/app-test.mp4" > "$R/recording.log" 2>&1 &
+            REC_PID=$!
+            sleep 3
+          }
+          stop_rec() {
+            if [ -n "$REC_PID" ]; then kill -INT "$REC_PID" 2>/dev/null || true; wait "$REC_PID" 2>/dev/null || true; REC_PID=""; fi
+          }
+          trap stop_rec EXIT
+          start_rec
           SIMAPP=$(find "$RUNNER_TEMP/dd-sim" -name "App.app" -path "*Release-iphonesimulator*" -maxdepth 6 | head -1)
           xcrun simctl install "$UDID" "$SIMAPP"
           xcrun simctl privacy "$UDID" grant location "$BUNDLE_ID" || true
@@ -1633,7 +1645,7 @@ jobs:
           # ---- helper that can see and tap the system "Allow" button (idb). Best effort: if it cannot be installed, a fallback is used below ----
           IDB=0
           export IDB_BIN="$RUNNER_TEMP/venv/bin/idb"
-          if timeout 900 brew install facebook/fb/idb-companion > "$R/idb-install.log" 2>&1 \
+          if brew install facebook/fb/idb-companion > "$R/idb-install.log" 2>&1 \
              && "$RUNNER_TEMP/venv/bin/pip" install --quiet fb-idb >> "$R/idb-install.log" 2>&1; then
             (idb_companion --udid "$UDID" --grpc-port 10880 > "$R/idb-companion.log" 2>&1 &)
             sleep 8
@@ -1708,7 +1720,7 @@ jobs:
           else
             # fallback: switch the permission on in the simulator settings, restart the simulator and open the app again
             echo "::warning::Allow was not tapped automatically - granting the notification permission through applesimutils instead"
-            if timeout 900 brew tap wix/brew > "$R/asu.log" 2>&1 && timeout 900 brew install applesimutils >> "$R/asu.log" 2>&1; then
+            if brew tap wix/brew > "$R/asu.log" 2>&1 && brew install applesimutils >> "$R/asu.log" 2>&1; then
               xcrun simctl terminate "$UDID" "$BUNDLE_ID" || true
               applesimutils --byId "$UDID" --bundle "$BUNDLE_ID" --setPermissions "notifications=YES" >> "$R/asu.log" 2>&1 && ALLOWED=2
               xcrun simctl shutdown "$UDID" || true
@@ -1722,7 +1734,9 @@ jobs:
             if [ "$ALLOWED" = "2" ]; then
               echo "- NOTE: the Allow button could not be tapped, so the permission was switched on through the simulator settings (the dialog picture 02 may be empty)" >> "$SUM"
             else
-              echo "- **WARNING: notification permission was NOT granted - the banners below will probably not appear (see 02-permission-dialog.png and the idb / asu logs)**" >> "$SUM"
+              echo "- **FAIL: notification permission was NOT granted - the notification tests below are meaningless (see 02-permission-dialog.png and the idb / asu logs)**" >> "$SUM"
+              echo "::error::notification permission was not granted in the simulator - this step is marked failed on purpose"
+              NOTIF_FAIL=1
             fi
           fi
 
@@ -1772,7 +1786,7 @@ jobs:
           PYEOF
           navshot() {   # navshot <file-name> <what the screen is>
             shot "$1"
-            if python3 "$RUNNER_TEMP/barcheck.py" "$R/$1.png" > "$R/$1-bar.txt" 2>&1; then
+            if "$RUNNER_TEMP/venv/bin/python" "$RUNNER_TEMP/barcheck.py" "$R/$1.png" > "$R/$1-bar.txt" 2>&1; then
               echo "- PASS: $2 - status bar colour matches the screen ($1.png)" >> "$SUM"
             else
               echo "- **WARNING: $2 - status bar colour does NOT match the screen under it ($1.png): $(cat "$R/$1-bar.txt")**" >> "$SUM"
@@ -1850,8 +1864,52 @@ jobs:
             shot 09-lock-screen-notification-expanded
           fi
 
+          # 5) close and open the app again like a customer (swipe-kill, then launch), with a notification arriving in between
+          xcrun simctl terminate "$UDID" "$BUNDLE_ID" || true
+          sleep 3
+          push_rich
+          sleep 4
+          xcrun simctl launch "$UDID" "$BUNDLE_ID" || true
+          sleep 20
+          shot 12-after-close-and-reopen
+
+          stop_rec
+          if [ "${NOTIF_FAIL:-0}" = "1" ]; then echo "notification permission failed" ; fi
+          if [ -s "$R/app-test.mp4" ]; then echo "- Screen recording of the whole test: **app-test.mp4** (in the artifact ios-check-results)" >> "$SUM"; else echo "- NOTE: screen recording was not created (see recording.log)" >> "$SUM"; fi
           echo "- Screenshots: 01 home at $TEST_PLACE, 02 permission dialog, 03 after Allow, 04 notification with app open, 05 / 06 banner (rich / plain), 07 notification centre, 08-home / 09-shop-page / 10-dish-page / 11-dish-page-scrolled (status bar included), 08-lock-screen-notification / 09-lock-screen-notification-expanded. All in the artifact **ios-check-results**." >> "$SUM"
           echo "- Not a failure if 05-07 are empty: a banner disappears after about 5 s and the picture on a banner is only shown when the notification is pulled open." >> "$SUM"
+          if [ "${NOTIF_FAIL:-0}" = "1" ]; then exit 1; fi
+
+      - name: Shrink test results (keeps GitHub storage small)
+        if: always()
+        run: |
+          R="$RUNNER_TEMP/results"
+          [ -d "$R" ] || exit 0
+          "$RUNNER_TEMP/venv/bin/python" - << 'PYEOF'
+          import os, glob
+          from PIL import Image
+          R = os.path.join(os.environ["RUNNER_TEMP"], "results")
+          for f in glob.glob(R + "/*.png"):
+              try:
+                  im = Image.open(f).convert("RGB")
+                  im.thumbnail((720, 1560))
+                  im.save(f[:-4] + ".jpg", quality=72, optimize=True)
+                  os.remove(f)
+              except Exception as e:
+                  print("kept as png:", f, e)
+          # the video: more than 60 MB is deleted (the pictures are enough then), so one run can never fill the storage
+          v = R + "/app-test.mp4"
+          if os.path.isfile(v) and os.path.getsize(v) > 60 * 1048576:
+              os.remove(v); print("video was larger than 60 MB - removed")
+          # the iPhone log is large and rarely needed: keep only the last part
+          lg = R + "/app-log.txt"
+          if os.path.isfile(lg) and os.path.getsize(lg) > 300000:
+              d = open(lg, "rb").read()[-300000:]; open(lg, "wb").write(d)
+          tot = sum(os.path.getsize(x) for x in glob.glob(R + "/*"))
+          print("results size: %.1f MB" % (tot / 1048576.0))
+          with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as g:
+              g.write("- Result files total: **%.1f MB** (kept 3 days, then GitHub deletes them)\n" % (tot / 1048576.0))
+          PYEOF
 
       - name: Upload test results (screenshots, logs)
         if: always()
@@ -1860,7 +1918,7 @@ jobs:
           name: ios-check-results
           path: ${{ runner.temp }}/results/
           if-no-files-found: ignore
-          retention-days: 14
+          retention-days: 3
 
       - name: Build archive (Release)
         if: ${{ !true }}
