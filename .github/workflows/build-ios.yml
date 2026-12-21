@@ -742,6 +742,7 @@ jobs:
           d = plistlib.load(open(p, "rb"))
           d["CFBundleDisplayName"] = "NESH"
           d["NSLocationWhenInUseUsageDescription"] = "NESH uses your location to show shops and delivery options near you and to set your delivery address."
+          d["NSLocationAlwaysAndWhenInUseUsageDescription"] = "NESH uses your location to show shops and delivery options near you and to set your delivery address."
           d["NSCameraUsageDescription"] = "NESH uses the camera so you can take a photo to send in a chat with a shop or delivery partner."
           d["NSPhotoLibraryUsageDescription"] = "NESH lets you choose a photo from your library to send in a chat."
           d["NSPhotoLibraryAddUsageDescription"] = "NESH may save a photo you took inside the app to your library."

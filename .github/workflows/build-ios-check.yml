@@ -43,6 +43,9 @@ jobs:
       TEST_PLACE: Vazhakkad
       TEST_LAT: "11.2500"
       TEST_LNG: "75.9600"
+      # Screens the simulator opens for screenshots (text as shown in the app; if not found, the first shop / first priced dish is tapped)
+      TEST_SHOP: "INDIAN KUZHIMANTHI"
+      TEST_ITEM: "Beef Mandi"
       ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
       ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
       ASC_KEY_P8_BASE64: ${{ secrets.ASC_KEY_P8_BASE64 }}
@@ -1477,6 +1480,9 @@ jobs:
           // Fake iPhone environment: checks the status bar logic of nesh-ios-compat.js without a browser
           const fs = require('fs'), assert = require('assert');
           const calls = [];
+          // bar colour text depends on the shim setting: solid (FROSTED_STATUS_BAR = false) or see-through (true)
+          const FR = /var FROSTED_STATUS_BAR = true/.test(fs.readFileSync('nesh-ios-compat.js', 'utf8'));
+          const E = (r, g, b) => FR ? 'rgba(' + r + ',' + g + ',' + b + ',0.88)' : 'rgb(' + r + ',' + g + ',' + b + ')';
           function mkEl(id, bg) { return { id, _bg: bg, style: {}, isConnected: true, getBoundingClientRect() { return { height: this.id === 'nesh-sb-probe' ? 59 : 0 }; } }; }
           function run(topColor, afterSetColor) {
             calls.length = 0;
@@ -1504,18 +1510,18 @@ jobs:
             return { strip, body, topEls, mo };
           }
           let r = run('rgb(242, 183, 5)');
-          assert.strictEqual(r.strip.style.background, 'rgba(242,183,5,0.88)'); assert.strictEqual(calls[calls.length-1], 'LIGHT');
+          assert.strictEqual(r.strip.style.background, E(242,183,5)); assert.strictEqual(calls[calls.length-1], 'LIGHT');
           console.log('yellow header  -> bar', r.strip.style.background, 'icons', calls.join());
           r = run('rgb(255, 255, 255)');
-          assert.strictEqual(r.strip.style.background, 'rgba(255,255,255,0.88)'); assert.strictEqual(calls[calls.length-1], 'LIGHT');
+          assert.strictEqual(r.strip.style.background, E(255,255,255)); assert.strictEqual(calls[calls.length-1], 'LIGHT');
           console.log('white screen   -> bar', r.strip.style.background, 'icons', calls.join());
           r = run('rgb(20, 20, 20)');
-          assert.strictEqual(r.strip.style.background, 'rgba(20,20,20,0.88)'); assert.strictEqual(calls[calls.length-1], 'DARK');
+          assert.strictEqual(r.strip.style.background, E(20,20,20)); assert.strictEqual(calls[calls.length-1], 'DARK');
           console.log('dark screen    -> bar', r.strip.style.background, 'icons', calls.join());
           // index.html calling NeshBars.setColor like on Android
           r = run('rgb(242, 183, 5)'); calls.length = 0;
           Capacitor.Plugins.NeshBars.setColor({ color: '#101010' });
-          assert.strictEqual(r.strip.style.background, 'rgba(16,16,16,0.88)'); assert.strictEqual(calls[calls.length-1], 'DARK');
+          assert.strictEqual(r.strip.style.background, E(16,16,16)); assert.strictEqual(calls[calls.length-1], 'DARK');
           console.log('setColor #101010 -> bar', r.strip.style.background, 'icons', calls.join());
           // Android / browser: must do nothing
           global.Capacitor = { getPlatform: () => 'android', Plugins: {} };
@@ -1720,6 +1726,76 @@ jobs:
             fi
           fi
 
+          # ---- SCREENS: home -> shop page -> dish page (same screens as the bug screenshots), with the status bar ----
+          cat > "$RUNNER_TEMP/axtap2.py" << 'PYEOF'
+          import json, os, re, subprocess, sys
+          want, mode = sys.argv[1], sys.argv[2]            # want: text (contains, any case) or "re:<regex>"; mode: find | tap
+          udid, idb = os.environ["UDID"], os.environ["IDB_BIN"]
+          out = subprocess.run([idb, "ui", "describe-all", "--udid", udid, "--json"], capture_output=True, text=True).stdout
+          try: items = json.loads(out)
+          except Exception:
+              items = []
+              for l in out.splitlines():
+                  l = l.strip()
+                  if l.startswith("{"):
+                      try: items.append(json.loads(l))
+                      except Exception: pass
+          def walk(x):
+              if isinstance(x, list):
+                  for i in x: yield from walk(i)
+              elif isinstance(x, dict):
+                  yield x
+                  yield from walk(x.get("children", []))
+          def ok(lab):
+              return re.search(want[3:], lab) if want.startswith("re:") else want.lower() in lab.lower()
+          for e in walk(items):
+              lab = str(e.get("AXLabel") or e.get("label") or "").strip()
+              f = e.get("frame") or {}
+              if lab and ok(lab) and f.get("width", 0) > 0 and f.get("y", 0) > 80:
+                  if mode == "find": print("found", lab); sys.exit(0)
+                  x, y = f["x"] + f["width"] / 2, f["y"] + f["height"] / 2
+                  subprocess.run([idb, "ui", "tap", "--udid", udid, str(int(x)), str(int(y))])
+                  print("tapped", lab, int(x), int(y)); sys.exit(0)
+          print("not found:", want); sys.exit(1)
+          PYEOF
+          cat > "$RUNNER_TEMP/barcheck.py" << 'PYEOF'
+          # Looks at one screenshot: colour in the status bar area vs. the colour right under it (left edge, away from content).
+          # A big difference = the bar colour does not match the screen (the yellow-bar-on-white-screen bug).
+          import sys
+          from PIL import Image
+          im = Image.open(sys.argv[1]).convert("RGB"); w, h = im.size; k = w / 393.0
+          top = im.getpixel((int(6 * k), int(8 * k)))
+          below = im.getpixel((int(6 * k), int(72 * k)))
+          d = max(abs(a - b) for a, b in zip(top, below))
+          print("status bar colour", top, "colour under it", below, "difference", d)
+          sys.exit(1 if d > 40 else 0)
+          PYEOF
+          navshot() {   # navshot <file-name> <what the screen is>
+            shot "$1"
+            if python3 "$RUNNER_TEMP/barcheck.py" "$R/$1.png" > "$R/$1-bar.txt" 2>&1; then
+              echo "- PASS: $2 - status bar colour matches the screen ($1.png)" >> "$SUM"
+            else
+              echo "- **WARNING: $2 - status bar colour does NOT match the screen under it ($1.png): $(cat "$R/$1-bar.txt")**" >> "$SUM"
+            fi
+          }
+          if [ "$IDB" = "1" ]; then
+            navshot 08-home "Home screen"
+            if python3 "$RUNNER_TEMP/axtap2.py" "$TEST_SHOP" tap || python3 "$RUNNER_TEMP/axtap2.py" "re:[0-9.]+ ?km" tap; then
+              sleep 6; navshot 09-shop-page "Shop page"
+              if python3 "$RUNNER_TEMP/axtap2.py" "$TEST_ITEM" tap || python3 "$RUNNER_TEMP/axtap2.py" "re:^.?[0-9]{2,4}$" tap; then
+                sleep 6; navshot 10-dish-page "Dish page ($TEST_ITEM)"
+                "$IDB_BIN" ui swipe --udid "$UDID" 200 600 200 250 || true
+                sleep 2; navshot 11-dish-page-scrolled "Dish page scrolled"
+              else
+                echo "- **WARNING: dish '$TEST_ITEM' was not found on the shop page (see 09-shop-page.png) - change TEST_ITEM at the top of the workflow**" >> "$SUM"
+              fi
+            else
+              echo "- **WARNING: shop '$TEST_SHOP' / any shop was not found on the home screen (see 08-home.png) - the shops may not be listed at $TEST_PLACE, change TEST_LAT / TEST_LNG / TEST_SHOP at the top of the workflow**" >> "$SUM"
+            fi
+          else
+            echo "- NOTE: screen navigation (shop page, dish page) needs idb, which could not be installed in this run" >> "$SUM"
+          fi
+
           # ---- test notifications. Same keys the server sends (see nesh-ios-push.js + the extension) ----
           push_rich() {
             ENDS=$(( ($(date +%s) + 1800) * 1000 ))
@@ -1760,7 +1836,21 @@ jobs:
             shot 07-notification-centre
           fi
 
-          echo "- Screenshots: 01 home at $TEST_PLACE, 02 permission dialog, 03 after Allow, 04 notification with app open, 05 / 06 banner (rich / plain), 07 notification centre. All in the artifact **ios-check-results**." >> "$SUM"
+          # 4) lock screen: notifications with the picture + shop logo, as a customer sees them on a locked iPhone
+          if [ "$IDB" = "1" ]; then
+            "$IDB_BIN" ui button --udid "$UDID" HOME || true
+            sleep 2
+            "$IDB_BIN" ui button --udid "$UDID" LOCK || true
+            sleep 3
+            push_rich
+            sleep 6
+            shot 08-lock-screen-notification
+            "$IDB_BIN" ui tap --udid "$UDID" 200 420 --duration 1.2 || true    # long press = expands the notification (big picture)
+            sleep 3
+            shot 09-lock-screen-notification-expanded
+          fi
+
+          echo "- Screenshots: 01 home at $TEST_PLACE, 02 permission dialog, 03 after Allow, 04 notification with app open, 05 / 06 banner (rich / plain), 07 notification centre, 08-home / 09-shop-page / 10-dish-page / 11-dish-page-scrolled (status bar included), 08-lock-screen-notification / 09-lock-screen-notification-expanded. All in the artifact **ios-check-results**." >> "$SUM"
           echo "- Not a failure if 05-07 are empty: a banner disappears after about 5 s and the picture on a banner is only shown when the notification is pulled open." >> "$SUM"
 
       - name: Upload test results (screenshots, logs)
