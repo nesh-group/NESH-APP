@@ -592,6 +592,8 @@ jobs:
           npm install @capacitor/app-launcher@$CAP
           # status bar icons (dark / light) follow the screen colour, like the Android app
           npm install @capacitor/status-bar@$CAP
+          # keyboard: the page is resized when the keyboard opens (same as Android), nothing slides under it
+          npm install @capacitor/keyboard@$CAP
           CAP_MAJOR=$(node -p "require('./node_modules/@capacitor/core/package.json').version.split('.')[0]")
           echo "Capacitor major: $CAP_MAJOR"
           npm install "@capgo/capacitor-updater@${CAP_MAJOR}"
@@ -615,7 +617,8 @@ jobs:
               "plugins": {
                   "SplashScreen": {"launchShowDuration": 0, "launchAutoHide": False, "backgroundColor": "#F2B705", "showSpinner": False},
                   "FirebaseAuthentication": {"providers": ["phone"]},
-                  "PushNotifications": {"presentationOptions": ["badge", "sound", "alert"]}
+                  "PushNotifications": {"presentationOptions": ["badge", "sound", "alert"]},
+                  "Keyboard": {"resize": "native", "resizeOnFullScreen": True}
               }
           }
           url = os.environ.get("OTA_UPDATE_URL", "").strip()
