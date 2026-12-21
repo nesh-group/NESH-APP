@@ -1595,6 +1595,22 @@ jobs:
           find "$RUNNER_TEMP/dd-sim" -name "App.app" -path "*Release-iphonesimulator*" -maxdepth 6 | head -1 | grep -q . \
             || { echo "::error::simulator App.app was not produced"; exit 1; }
 
+      - name: Zip simulator app for Appetize
+        if: ${{ always() && inputs.run_simulator }}
+        run: |
+          APP=$(find "$RUNNER_TEMP/dd-sim" -name "App.app" -path "*Release-iphonesimulator*" | head -1)
+          test -n "$APP" || exit 0
+          ditto -c -k --keepParent "$APP" "$RUNNER_TEMP/NESH-sim.zip"
+
+      - name: Upload simulator app
+        if: ${{ always() && inputs.run_simulator }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: NESH-simulator-app
+          path: ${{ runner.temp }}/NESH-sim.zip
+          if-no-files-found: ignore
+          retention-days: 3
+
       - name: "SIM 2 - Run in simulator: location, notification permission, test notifications, screenshots"
         if: ${{ always() && inputs.run_simulator }}
         continue-on-error: true
@@ -1720,7 +1736,9 @@ jobs:
           else
             # fallback: switch the permission on in the simulator settings, restart the simulator and open the app again
             echo "::warning::Allow was not tapped automatically - granting the notification permission through applesimutils instead"
-            if brew tap wix/brew > "$R/asu.log" 2>&1 && brew install applesimutils >> "$R/asu.log" 2>&1; then
+            brew tap wix/brew > "$R/asu.log" 2>&1 || true
+            brew trust wix/brew >> "$R/asu.log" 2>&1 || true
+            if brew install wix/brew/applesimutils >> "$R/asu.log" 2>&1; then
               xcrun simctl terminate "$UDID" "$BUNDLE_ID" || true
               applesimutils --byId "$UDID" --bundle "$BUNDLE_ID" --setPermissions "notifications=YES" >> "$R/asu.log" 2>&1 && ALLOWED=2
               xcrun simctl shutdown "$UDID" || true
@@ -1794,6 +1812,9 @@ jobs:
           }
           if [ "$IDB" = "1" ]; then
             navshot 08-home "Home screen"
+            # shops are inside the Food card, so open it first
+            python3 "$RUNNER_TEMP/axtap2.py" "Order from restaurants" tap || "$IDB_BIN" ui tap --udid "$UDID" 200 500 || true
+            sleep 6; shot 08-food-list
             if python3 "$RUNNER_TEMP/axtap2.py" "$TEST_SHOP" tap || python3 "$RUNNER_TEMP/axtap2.py" "re:[0-9.]+ ?km" tap; then
               sleep 6; navshot 09-shop-page "Shop page"
               if python3 "$RUNNER_TEMP/axtap2.py" "$TEST_ITEM" tap || python3 "$RUNNER_TEMP/axtap2.py" "re:^.?[0-9]{2,4}$" tap; then
@@ -1885,6 +1906,13 @@ jobs:
         run: |
           R="$RUNNER_TEMP/results"
           [ -d "$R" ] || exit 0
+          if [ -f "$R/app-test.mp4" ]; then
+            if avconvert -s "$R/app-test.mp4" -p PresetMediumQuality -o "$R/small.mp4"; then
+              mv "$R/small.mp4" "$R/app-test.mp4"
+            else
+              rm -f "$R/small.mp4"
+            fi
+          fi
           "$RUNNER_TEMP/venv/bin/python" - << 'PYEOF'
           import os, glob
           from PIL import Image
