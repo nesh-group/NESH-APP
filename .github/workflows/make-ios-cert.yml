@@ -1,0 +1,58 @@
+name: Make iOS certificate (run ONCE)
+
+# Creates ONE Apple Distribution certificate and gives it to you as a password-protected .p12 (base64 text).
+# 1) Add secret DIST_P12_PASSWORD (16+ characters)   2) Run this workflow   3) Download the artifact
+# 4) Paste the text into secret DIST_P12_BASE64      5) Delete the artifact from the run page
+on:
+  workflow_dispatch:
+
+jobs:
+  cert:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    env:
+      ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+      ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+      ASC_KEY_P8_BASE64: ${{ secrets.ASC_KEY_P8_BASE64 }}
+      DIST_P12_PASSWORD: ${{ secrets.DIST_P12_PASSWORD }}
+    steps:
+      - name: Create certificate and .p12
+        run: |
+          set -e
+          if [ ${#DIST_P12_PASSWORD} -lt 16 ]; then echo "::error::Set secret DIST_P12_PASSWORD (16+ characters) first"; exit 1; fi
+          pip install --quiet "pyjwt[crypto]==2.9.0"
+          cd "$RUNNER_TEMP"
+          openssl genrsa -out dist.key 2048
+          openssl req -new -key dist.key -out dist.csr -subj "/CN=NESH CI/O=NESH/C=IN"
+          cat > make.py << 'PYEOF'
+          import os, sys, json, time, base64, urllib.request, urllib.error
+          import jwt
+          p8 = base64.b64decode(os.environ["ASC_KEY_P8_BASE64"]).decode()
+          now = int(time.time())
+          tok = jwt.encode({"iss": os.environ["ASC_ISSUER_ID"], "iat": now, "exp": now + 600, "aud": "appstoreconnect-v1"},
+                           p8, algorithm="ES256", headers={"kid": os.environ["ASC_KEY_ID"], "typ": "JWT"})
+          body = {"data": {"type": "certificates", "attributes": {"certificateType": "DISTRIBUTION", "csrContent": open("dist.csr").read()}}}
+          req = urllib.request.Request("https://api.appstoreconnect.apple.com/v1/certificates", data=json.dumps(body).encode(),
+                                       headers={"Authorization": "Bearer " + tok, "Content-Type": "application/json"})
+          try:
+              with urllib.request.urlopen(req, timeout=90) as r:
+                  cert = json.load(r)["data"]
+          except urllib.error.HTTPError as e:
+              sys.exit("::error::Apple refused: " + e.read().decode()[:1500])
+          open("dist.cer", "wb").write(base64.b64decode(cert["attributes"]["certificateContent"]))
+          print("certificate created, expires", cert["attributes"].get("expirationDate"))
+          PYEOF
+          python make.py
+          openssl x509 -inform der -in dist.cer -out dist.pem
+          # 3DES + SHA1 so the macOS keychain can import it
+          openssl pkcs12 -export -inkey dist.key -in dist.pem -out dist.p12 -passout env:DIST_P12_PASSWORD \
+            -keypbe PBE-SHA1-3DES -certpbe PBE-SHA1-3DES -macalg sha1
+          base64 -w0 dist.p12 > DIST_P12_BASE64.txt
+
+      - name: Download this, then delete it
+        uses: actions/upload-artifact@v4
+        with:
+          name: ios-certificate
+          path: ${{ runner.temp }}/DIST_P12_BASE64.txt
+          retention-days: 1

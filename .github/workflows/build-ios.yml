@@ -41,6 +41,8 @@ jobs:
       ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
       ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
       ASC_KEY_P8_BASE64: ${{ secrets.ASC_KEY_P8_BASE64 }}
+      DIST_P12_BASE64: ${{ secrets.DIST_P12_BASE64 }}
+      DIST_P12_PASSWORD: ${{ secrets.DIST_P12_PASSWORD }}
     steps:
       - name: Checkout repo
         uses: actions/checkout@v4
@@ -1143,34 +1145,52 @@ jobs:
           if st not in (200, 201, 409):
               print("::warning::push capability call returned", st, json.dumps(j)[:500])
 
-          # 2) private key + certificate signing request
-          key = TMP + "/dist.key"; csr = TMP + "/dist.csr"
-          run([OSSL, "genrsa", "-out", key, "2048"], stderr=subprocess.DEVNULL)
-          run([OSSL, "req", "-new", "-key", key, "-out", csr, "-subj", "/CN=NESH CI/O=NESH/C=IN"])
-          csr_txt = open(csr).read()
+          # 2+3) certificate: reuse the saved one (secrets) so nothing is created or revoked
+          saved = os.environ.get("DIST_P12_BASE64", "").strip()
+          if saved:
+              p12pw = os.environ.get("DIST_P12_PASSWORD", "")
+              if not p12pw:
+                  sys.exit("::error::DIST_P12_BASE64 is set but DIST_P12_PASSWORD is missing")
+              open(TMP + "/dist.p12", "wb").write(base64.b64decode(saved))
+              pem = subprocess.run([OSSL, "pkcs12", "-in", TMP + "/dist.p12", "-clcerts", "-nokeys", "-passin", "env:DIST_P12_PASSWORD"], check=True, capture_output=True).stdout
+              der = subprocess.run([OSSL, "x509", "-outform", "der"], input=pem, check=True, capture_output=True).stdout
+              st, j = call("GET", "/v1/certificates?limit=200")
+              need(st, j, "listing certificates")
+              cid = next((c["id"] for c in j.get("data", []) if base64.b64decode(c["attributes"]["certificateContent"]) == der), None)
+              if not cid:
+                  sys.exit("::error::The saved certificate is not in this Apple account (expired or revoked). Run 'Make iOS certificate' again.")
+              state = {"team": team}   # no cert_id: the cleanup step must never revoke the saved certificate
+              open(TMP + "/signing.json", "w").write(json.dumps(state))
+              print("using the saved distribution certificate")
+          else:
+              # 2) private key + certificate signing request
+              key = TMP + "/dist.key"; csr = TMP + "/dist.csr"
+              run([OSSL, "genrsa", "-out", key, "2048"], stderr=subprocess.DEVNULL)
+              run([OSSL, "req", "-new", "-key", key, "-out", csr, "-subj", "/CN=NESH CI/O=NESH/C=IN"])
+              csr_txt = open(csr).read()
 
-          # 3) distribution certificate
-          cert = None
-          for ct in ("DISTRIBUTION", "IOS_DISTRIBUTION"):
-              st, j = call("POST", "/v1/certificates", {"data": {"type": "certificates", "attributes": {"certificateType": ct, "csrContent": csr_txt}}})
-              if st in (200, 201):
-                  cert = j["data"]; break
-              print("certificate type", ct, "->", st, json.dumps(j)[:600])
-          if not cert:
-              print("::error::Could not create a distribution certificate. If the message above says you already have the maximum number,")
-              print("::error::open developer.apple.com > Certificates and revoke old unused 'Distribution' certificates, then run again.")
-              st, j = call("GET", "/v1/certificates?limit=50")
-              for c in j.get("data", []):
-                  a = c["attributes"]; print(" existing:", c["id"], a.get("certificateType"), a.get("displayName"), a.get("expirationDate"))
-              sys.exit(1)
-          cid = cert["id"]
-          open(TMP + "/dist.cer", "wb").write(base64.b64decode(cert["attributes"]["certificateContent"]))
-          state = {"cert_id": cid, "team": team}
-          open(TMP + "/signing.json", "w").write(json.dumps(state))   # written early so the cleanup step can always revoke it
+              # 3) distribution certificate
+              cert = None
+              for ct in ("DISTRIBUTION", "IOS_DISTRIBUTION"):
+                  st, j = call("POST", "/v1/certificates", {"data": {"type": "certificates", "attributes": {"certificateType": ct, "csrContent": csr_txt}}})
+                  if st in (200, 201):
+                      cert = j["data"]; break
+                  print("certificate type", ct, "->", st, json.dumps(j)[:600])
+              if not cert:
+                  print("::error::Could not create a distribution certificate. If the message above says you already have the maximum number,")
+                  print("::error::open developer.apple.com > Certificates and revoke old unused 'Distribution' certificates, then run again.")
+                  st, j = call("GET", "/v1/certificates?limit=50")
+                  for c in j.get("data", []):
+                      a = c["attributes"]; print(" existing:", c["id"], a.get("certificateType"), a.get("displayName"), a.get("expirationDate"))
+                  sys.exit(1)
+              cid = cert["id"]
+              open(TMP + "/dist.cer", "wb").write(base64.b64decode(cert["attributes"]["certificateContent"]))
+              state = {"cert_id": cid, "team": team}
+              open(TMP + "/signing.json", "w").write(json.dumps(state))   # written early so the cleanup step can always revoke it
 
-          run([OSSL, "x509", "-inform", "der", "-in", TMP + "/dist.cer", "-out", TMP + "/dist.pem"])
-          p12pw = "nesh-ci-" + str(int(time.time()))
-          run([OSSL, "pkcs12", "-export", "-inkey", key, "-in", TMP + "/dist.pem", "-out", TMP + "/dist.p12", "-passout", "pass:" + p12pw])
+              run([OSSL, "x509", "-inform", "der", "-in", TMP + "/dist.cer", "-out", TMP + "/dist.pem"])
+              p12pw = "nesh-ci-" + str(int(time.time()))
+              run([OSSL, "pkcs12", "-export", "-inkey", key, "-in", TMP + "/dist.pem", "-out", TMP + "/dist.p12", "-passout", "pass:" + p12pw])
 
           # 4) keychain
           kc = os.path.expanduser("~/Library/Keychains/nesh-ci.keychain-db"); kcpw = "nesh-kc-" + str(int(time.time()))
