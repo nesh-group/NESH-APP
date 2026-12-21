@@ -553,4 +553,76 @@
       if (b.style.display !== want) b.style.display = want;
     } catch (e) {}
   }, 1000);
+  // ---- 7) Profile screen: #app already leaves room for the status bar, so the yellow header must not add it again ----
+  try {
+    var pf = document.createElement('style');
+    pf.textContent = 'html.nesh-ios #app #screen-nprofile .npf-head{padding-top:14px!important}';
+    (document.head || document.documentElement).appendChild(pf);
+  } catch (e) {}
+
+  // ---- 8) Notification question before Apple's own prompt: one "Continue" button, no "Not now" (App Review 5.1.1) ----
+  // Only the text and the second button change; the box itself keeps the app's normal design.
+  (function () {
+    function start() {
+      var ov = document.getElementById('info-modal-overlay');
+      if (!ov) return;
+      new MutationObserver(function () {
+        try {
+          if (!ov.classList.contains('show')) return;
+          var t = document.getElementById('info-modal-title');
+          if (!t || t.textContent.indexOf('\uD83D\uDD14') !== 0) return;   // only the bell (notification) question
+          var no = document.getElementById('info-modal-cancel-btn'), ok = document.getElementById('info-modal-ok-btn');
+          if (no) no.style.display = 'none';
+          if (ok) ok.textContent = 'Continue';
+        } catch (e) {}
+      }).observe(ov, { attributes: true, attributeFilter: ['class'] });
+    }
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
+  })();
+
+  // ---- 9) Location box before Apple's own prompt: only "Continue", no "Not now" (App Review 5.1.1) ----
+  // Once Apple's question has been answered, a way out is shown again so nobody gets stuck.
+  (function () {
+    function start() {
+      try {
+        var ov = document.getElementById('loc-off-overlay');
+        if (!ov) return;
+        var busy = false;
+        function set(el, key, text) {
+          if (el && el.dataset.neshSet !== key) { el.dataset.neshSet = key; el.textContent = text; }
+        }
+        function update() {
+          if (busy || !ov.classList.contains('show')) return;
+          var G = window.Capacitor.Plugins.Geolocation;
+          if (!G || !G.checkPermissions) return;
+          busy = true;
+          function paint(notAsked) {
+            busy = false;
+            var no = document.getElementById('loc-off-later-btn'), ok = document.getElementById('loc-off-enable-btn');
+            if (notAsked) {
+              if (no) no.style.display = 'none';
+              if (ok && !ok.disabled) set(ok, 'continue', 'Continue');
+            } else if (no) {
+              no.style.display = '';
+              set(no, 'manual', 'Search location manually');
+            }
+          }
+          G.checkPermissions().then(function (r) {
+            paint(!!r && /^prompt/.test(r.location));
+          }).catch(function () { paint(false); });
+        }
+        new MutationObserver(function (muts) {
+          // the page rewrites the texts every time the box opens: forget what was set before
+          if (muts.some(function (m) { return m.target === ov && m.attributeName === 'class'; })) {
+            ['loc-off-later-btn', 'loc-off-enable-btn'].forEach(function (id) {
+              var el = document.getElementById(id); if (el) delete el.dataset.neshSet;
+            });
+          }
+          update();
+        }).observe(ov, { attributes: true, childList: true, subtree: true, attributeFilter: ['class', 'disabled'] });
+        update();
+      } catch (e) {}
+    }
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
+  })();
 })();
