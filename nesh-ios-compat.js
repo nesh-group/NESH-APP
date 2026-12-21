@@ -27,7 +27,7 @@
 
   // 3b) iPhone look of that bar: a slightly see-through, blurred ("frosted glass") bar tinted with the screen colour, like Apple's own
   //     apps, instead of the flat solid block Android uses. false = flat solid colour (old behaviour).
-  var FROSTED_STATUS_BAR = true;
+  var FROSTED_STATUS_BAR = false;
   var BAR_ALPHA = FROSTED_STATUS_BAR ? 0.88 : 1;
 
   // 4) Native iPhone feel: no pinch / double-tap zoom, no zoom when a small text field is tapped, swipe from the left edge = back.
