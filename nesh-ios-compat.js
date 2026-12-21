@@ -72,6 +72,32 @@
     (document.head || document.documentElement).appendChild(st);
   } catch (e) {}
 
+  // ---- 3c) No other platform's name inside the iOS app (App Review: "Play Store", "Google Play") ----
+  // The CSS above already hides every play.google.com link. This sweep also hides buttons / rows that only mention it in text,
+  // and rewrites plain sentences ("Rate NESH on Play Store") to say "App Store". It does nothing on Android / browsers.
+  (function () {
+    var RX = /(Google\s*Play|Play\s*Store)/i, timer = null;
+    function sweep() {
+      timer = null;
+      try {
+        var w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT, null), n, hits = [];
+        while ((n = w.nextNode())) { if (n.nodeValue && RX.test(n.nodeValue)) hits.push(n); }
+        hits.forEach(function (t) {
+          var p = t.parentNode; if (!p || /^(SCRIPT|STYLE|TEXTAREA|INPUT)$/.test(p.nodeName)) return;
+          var row = p.closest ? p.closest('a,button,[role="button"],li') : null;
+          if (row && (row.matches('a,button,[role="button"]') && row.textContent.length < 80)) { row.style.display = 'none'; return; }
+          t.nodeValue = t.nodeValue.replace(/Google\s*Play/gi, 'App Store').replace(/Play\s*Store/gi, 'App Store');
+        });
+      } catch (e) {}
+    }
+    function later() { if (!timer) timer = setTimeout(sweep, 900); }
+    function start() {
+      sweep();
+      try { new MutationObserver(later).observe(document.body, { childList: true, subtree: true }); } catch (e) {}
+    }
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
+  })();
+
   // ---- 4) "Pay Online" on iPhone: open the customer's own UPI app ----
   // Android uses a native plugin (NeshUpi). iPhone cannot send the payment result back to an app, so this
   // shim only OPENS the UPI app with the amount filled in and answers "unknown". The page then shows its
@@ -493,4 +519,38 @@
     }, { passive: true, capture: true });
   }
   if (NATIVE_FEEL) { try { startNativeFeel(); } catch (e) {} }
+
+  // ---- 5) Refer & Earn: no other platform inside the iOS app (Guideline 2.3.10) ----
+  try {
+    window.__rfPlat = 'iphone';   // the shared message then carries only the iPhone link
+    var rf = document.createElement('style');
+    rf.textContent = 'html.nesh-ios .rf-plat{display:none!important}';
+    (document.head || document.documentElement).appendChild(rf);
+  } catch (e) {}
+
+  // ---- 6) "Browse demo area" on the "Not available in your area" screen (for App Review) ----
+  // Shows only when Test Location is switched ON in the Operator Panel. Switch it off after approval.
+  setInterval(function () {
+    try {
+      var skip = document.getElementById('au-skip-btn');
+      if (!skip) return;
+      var b = document.getElementById('nesh-demo-btn');
+      if (!b) {
+        b = document.createElement('button');
+        b.type = 'button';
+        b.id = 'nesh-demo-btn';
+        b.className = 'au-btn';
+        b.textContent = 'Browse demo area';
+        b.style.cssText = 'display:none;margin-top:10px;background:transparent;color:#2B2410;border:2px solid #2B2410';
+        b.addEventListener('click', function () {
+          var open = document.getElementById('au-loc-btn'), test = document.getElementById('browse-loc-test-btn');
+          if (open) open.click();                 // the picker prepares the test-location button
+          if (test) test.click();                 // picks the test location and confirms it
+        });
+        skip.parentNode.insertBefore(b, skip);
+      }
+      var want = window.TEST_LOCATION ? '' : 'none';
+      if (b.style.display !== want) b.style.display = want;
+    } catch (e) {}
+  }, 1000);
 })();
