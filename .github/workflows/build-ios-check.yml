@@ -1354,6 +1354,22 @@ jobs:
       # ==================================================================
       # EXTRA TESTS (only in this test workflow)
       # ==================================================================
+      - name: Pack unsigned IPA (for BrowserStack upload)
+        run: |
+          APP=$(find "$RUNNER_TEMP/dd" -name "App.app" -path "*Release-iphoneos*" -maxdepth 6 | head -1)
+          test -n "$APP" || exit 0
+          mkdir -p "$RUNNER_TEMP/unsigned/Payload"
+          cp -R "$APP" "$RUNNER_TEMP/unsigned/Payload/"
+          cd "$RUNNER_TEMP/unsigned" && zip -qry ../NESH-unsigned.ipa Payload
+
+      - name: Upload unsigned IPA
+        uses: actions/upload-artifact@v4
+        with:
+          name: NESH-unsigned-ipa
+          path: ${{ runner.temp }}/NESH-unsigned.ipa
+          if-no-files-found: ignore
+          retention-days: 3
+
       - name: "TEST 1 - Built app contents (permissions, UPI, push, Firebase, extension)"
         run: |
           mkdir -p "$RUNNER_TEMP/results"
@@ -1612,6 +1628,7 @@ jobs:
           retention-days: 3
 
       - name: "SIM 2 - Run in simulator: location, notification permission, test notifications, screenshots"
+        timeout-minutes: 20
         if: ${{ always() && inputs.run_simulator }}
         continue-on-error: true
         run: |
