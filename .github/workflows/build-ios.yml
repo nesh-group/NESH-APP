@@ -689,7 +689,7 @@ jobs:
               m = re.search(r"(target 'App' do\s*\n\s*capacitor_pods[^\n]*\n)", s)
               if not m:
                   print(s); sys.exit("::error::Podfile layout not recognised (printed above)")
-              s = s[:m.end()] + "  pod 'FirebaseMessaging'\n" + s[m.end():]
+              s = s[:m.end()] + "  pod 'FirebaseMessaging'\n  pod 'FirebaseAuth'\n" + s[m.end():]
               open(p, "w", encoding="utf-8").write(s)
           print("Podfile OK")
           # ---- AppDelegate.swift ----
@@ -698,13 +698,14 @@ jobs:
           if "FirebaseMessaging" not in s:
               if "import Capacitor" not in s:
                   print(s); sys.exit("::error::AppDelegate.swift layout not recognised (printed above)")
-              s = s.replace("import Capacitor", "import Capacitor\nimport FirebaseCore\nimport FirebaseMessaging", 1)
+              s = s.replace("import Capacitor", "import Capacitor\nimport FirebaseCore\nimport FirebaseMessaging\nimport FirebaseAuth", 1)
               m = re.search(r"didFinishLaunchingWithOptions[^{]*\{", s)
               if not m:
                   print(s); sys.exit("::error::didFinishLaunching not found (AppDelegate printed above)")
               s = s[:m.end()] + "\n        if FirebaseApp.app() == nil { FirebaseApp.configure() }" + s[m.end():]
               pat = r"NotificationCenter\.default\.post\(name: \.capacitorDidRegisterForRemoteNotifications, object: deviceToken\)"
-              new = ("Messaging.messaging().apnsToken = deviceToken\n"
+              new = ("Auth.auth().setAPNSToken(deviceToken, type: .unknown)\n"
+                     "        Messaging.messaging().apnsToken = deviceToken\n"
                      "        Messaging.messaging().token(completion: { (token, error) in\n"
                      "            if let error = error {\n"
                      "                NotificationCenter.default.post(name: .capacitorDidFailToRegisterForRemoteNotifications, object: error)\n"
@@ -730,6 +731,16 @@ jobs:
                       if i < 0:
                           print(s); sys.exit("::error::cannot place push token methods (AppDelegate printed above)")
                       s = s[:i] + "\n" + methods + s[i:]
+              # Firebase phone login: hand the silent verification push to Firebase Auth
+              silent = ("\n    func application(_ application: UIApplication, didReceiveRemoteNotification userInfo: [AnyHashable: Any], fetchCompletionHandler completionHandler: @escaping (UIBackgroundFetchResult) -> Void) {\n"
+                        "        if Auth.auth().canHandleNotification(userInfo) {\n"
+                        "            completionHandler(.noData)\n"
+                        "            return\n"
+                        "        }\n"
+                        "        completionHandler(.noData)\n"
+                        "    }\n")
+              i = s.rstrip().rfind("}")
+              s = s[:i] + silent + s[i:]
               open(p, "w", encoding="utf-8").write(s)
           print("AppDelegate OK")
           print(open(p, encoding="utf-8").read())
@@ -747,7 +758,6 @@ jobs:
           d = plistlib.load(open(p, "rb"))
           d["CFBundleDisplayName"] = "NESH"
           d["NSLocationWhenInUseUsageDescription"] = "NESH uses your location to show shops and delivery options near you and to set your delivery address."
-          d["NSLocationAlwaysAndWhenInUseUsageDescription"] = "NESH uses your location to show shops and delivery options near you and to set your delivery address."
           d["NSCameraUsageDescription"] = "NESH uses the camera so you can take a photo to send in a chat with a shop or delivery partner."
           d["NSPhotoLibraryUsageDescription"] = "NESH lets you choose a photo from your library to send in a chat."
           d["NSPhotoLibraryAddUsageDescription"] = "NESH may save a photo you took inside the app to your library."
@@ -791,6 +801,48 @@ jobs:
           end
           proj.save
           puts "GoogleService-Info.plist added to target App"
+          '
+
+      # App Store privacy manifest (PrivacyInfo.xcprivacy) for the app itself. Capacitor / Firebase SDKs ship their own;
+      # this one declares what NESH collects (matches privacy.html + the App Privacy answers in App Store Connect). No tracking.
+      - name: Add privacy manifest (PrivacyInfo.xcprivacy)
+        run: |
+          python3 - << 'PYEOF'
+          import plistlib
+          def dt(t):
+              return {"NSPrivacyCollectedDataType": t, "NSPrivacyCollectedDataTypeLinked": True,
+                      "NSPrivacyCollectedDataTypeTracking": False,
+                      "NSPrivacyCollectedDataTypePurposes": ["NSPrivacyCollectedDataTypePurposeAppFunctionality"]}
+          m = {
+              "NSPrivacyTracking": False,
+              "NSPrivacyTrackingDomains": [],
+              "NSPrivacyCollectedDataTypes": [dt(x) for x in (
+                  "NSPrivacyCollectedDataTypeName", "NSPrivacyCollectedDataTypePhoneNumber",
+                  "NSPrivacyCollectedDataTypePreciseLocation", "NSPrivacyCollectedDataTypePhysicalAddress",
+                  "NSPrivacyCollectedDataTypePhotosorVideos", "NSPrivacyCollectedDataTypeAudioData",
+                  "NSPrivacyCollectedDataTypeOtherUserContent", "NSPrivacyCollectedDataTypeUserID",
+                  "NSPrivacyCollectedDataTypeDeviceID", "NSPrivacyCollectedDataTypePurchaseHistory")],
+              "NSPrivacyAccessedAPITypes": [
+                  {"NSPrivacyAccessedAPIType": "NSPrivacyAccessedAPICategoryUserDefaults", "NSPrivacyAccessedAPITypeReasons": ["CA92.1"]},
+                  {"NSPrivacyAccessedAPIType": "NSPrivacyAccessedAPICategoryFileTimestamp", "NSPrivacyAccessedAPITypeReasons": ["C617.1"]},
+                  {"NSPrivacyAccessedAPIType": "NSPrivacyAccessedAPICategoryDiskSpace", "NSPrivacyAccessedAPITypeReasons": ["E174.1"]}
+              ]
+          }
+          plistlib.dump(m, open("ios/App/App/PrivacyInfo.xcprivacy", "wb"))
+          print("PrivacyInfo.xcprivacy written")
+          PYEOF
+          gem list -i xcodeproj >/dev/null 2>&1 || gem install xcodeproj --no-document || sudo gem install xcodeproj --no-document
+          ruby -e '
+          require "xcodeproj"
+          proj = Xcodeproj::Project.open("ios/App/App.xcodeproj")
+          target = proj.targets.find { |t| t.name == "App" } or abort("target App not found")
+          group = proj.main_group.find_subpath("App", false) or abort("group App not found")
+          ref = group.files.find { |f| f.path == "PrivacyInfo.xcprivacy" } || group.new_file("PrivacyInfo.xcprivacy")
+          unless target.resources_build_phase.files_references.include?(ref)
+            target.add_resources([ref])
+          end
+          proj.save
+          puts "PrivacyInfo.xcprivacy added to target App"
           '
 
       # ------------------------------------------------------------------

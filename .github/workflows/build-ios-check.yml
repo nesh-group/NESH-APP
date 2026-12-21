@@ -798,6 +798,48 @@ jobs:
           puts "GoogleService-Info.plist added to target App"
           '
 
+      # App Store privacy manifest (PrivacyInfo.xcprivacy) for the app itself. Capacitor / Firebase SDKs ship their own;
+      # this one declares what NESH collects (matches privacy.html + the App Privacy answers in App Store Connect). No tracking.
+      - name: Add privacy manifest (PrivacyInfo.xcprivacy)
+        run: |
+          python3 - << 'PYEOF'
+          import plistlib
+          def dt(t):
+              return {"NSPrivacyCollectedDataType": t, "NSPrivacyCollectedDataTypeLinked": True,
+                      "NSPrivacyCollectedDataTypeTracking": False,
+                      "NSPrivacyCollectedDataTypePurposes": ["NSPrivacyCollectedDataTypePurposeAppFunctionality"]}
+          m = {
+              "NSPrivacyTracking": False,
+              "NSPrivacyTrackingDomains": [],
+              "NSPrivacyCollectedDataTypes": [dt(x) for x in (
+                  "NSPrivacyCollectedDataTypeName", "NSPrivacyCollectedDataTypePhoneNumber",
+                  "NSPrivacyCollectedDataTypePreciseLocation", "NSPrivacyCollectedDataTypePhysicalAddress",
+                  "NSPrivacyCollectedDataTypePhotosorVideos", "NSPrivacyCollectedDataTypeAudioData",
+                  "NSPrivacyCollectedDataTypeOtherUserContent", "NSPrivacyCollectedDataTypeUserID",
+                  "NSPrivacyCollectedDataTypeDeviceID", "NSPrivacyCollectedDataTypePurchaseHistory")],
+              "NSPrivacyAccessedAPITypes": [
+                  {"NSPrivacyAccessedAPIType": "NSPrivacyAccessedAPICategoryUserDefaults", "NSPrivacyAccessedAPITypeReasons": ["CA92.1"]},
+                  {"NSPrivacyAccessedAPIType": "NSPrivacyAccessedAPICategoryFileTimestamp", "NSPrivacyAccessedAPITypeReasons": ["C617.1"]},
+                  {"NSPrivacyAccessedAPIType": "NSPrivacyAccessedAPICategoryDiskSpace", "NSPrivacyAccessedAPITypeReasons": ["E174.1"]}
+              ]
+          }
+          plistlib.dump(m, open("ios/App/App/PrivacyInfo.xcprivacy", "wb"))
+          print("PrivacyInfo.xcprivacy written")
+          PYEOF
+          gem list -i xcodeproj >/dev/null 2>&1 || gem install xcodeproj --no-document || sudo gem install xcodeproj --no-document
+          ruby -e '
+          require "xcodeproj"
+          proj = Xcodeproj::Project.open("ios/App/App.xcodeproj")
+          target = proj.targets.find { |t| t.name == "App" } or abort("target App not found")
+          group = proj.main_group.find_subpath("App", false) or abort("group App not found")
+          ref = group.files.find { |f| f.path == "PrivacyInfo.xcprivacy" } || group.new_file("PrivacyInfo.xcprivacy")
+          unless target.resources_build_phase.files_references.include?(ref)
+            target.add_resources([ref])
+          end
+          proj.save
+          puts "PrivacyInfo.xcprivacy added to target App"
+          '
+
       # ------------------------------------------------------------------
       # Notification Service Extension (optional tick). Gives iPhone notifications the same content as Android:
       # reel picture with the round shop logo on it, and an "Ends at ..." line. It reads the same push data keys.
