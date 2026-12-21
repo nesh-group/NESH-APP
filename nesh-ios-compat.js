@@ -65,6 +65,8 @@
       // the page paints its own solid yellow block behind the status bar (Android look); on iPhone the frosted bar below replaces it
       'html.nesh-ios body::before{display:none!important}' +
       'html.nesh-ios{-webkit-text-size-adjust:100%}' +
+      // safe-area band behind the page = the status-bar colour (set by index.html in --nesh-sb), so no white / light line can show
+      'html.nesh-ios #app{background-image:linear-gradient(var(--nesh-sb,#F2B705),var(--nesh-sb,#F2B705));background-repeat:no-repeat;background-size:100% calc(env(safe-area-inset-top,0px) + 1px);background-position:top}' +
       // iPhone press feedback (a quick dim, like UIKit buttons) instead of the Android ripple
       'html.nesh-ios :is(button,.add-btn,.btn-primary,.cat-card,.rest-card2,.item-card2,.food-card,.fo-card,.food-item-tile,.food-chip,.nf-tab,[role="button"]):active{opacity:.7}';
     (document.head || document.documentElement).appendChild(st);
@@ -183,7 +185,7 @@
       if (!strip || !strip.isConnected) {
         strip = document.createElement('div');
         strip.id = 'nesh-sb';
-        strip.style.cssText = 'position:fixed;left:0;right:0;top:0;height:env(safe-area-inset-top,0px);z-index:2147483600;pointer-events:none;background:rgba(242,183,5,' + BAR_ALPHA + ');transition:background-color .12s linear' +
+        strip.style.cssText = 'position:fixed;left:0;right:0;top:0;height:calc(env(safe-area-inset-top,0px) + 1px);z-index:2147483600;pointer-events:none;background:rgba(242,183,5,' + BAR_ALPHA + ')' +
           (FROSTED_STATUS_BAR ? ';-webkit-backdrop-filter:saturate(180%) blur(20px);backdrop-filter:saturate(180%) blur(20px)' : '');
         document.body.appendChild(strip);
         cur = '';
@@ -232,11 +234,30 @@
       timer = setTimeout(function () { timer = 0; try { sample(); } catch (e) {} }, 150);
     }
 
+    // Colour decided in advance for screens whose top is always the same (Item detail = white / dark theme).
+    function forced() {
+      try {
+        var a = document.querySelector('.screen.active');
+        if (a && a.id === 'screen-item-detail')
+          return document.documentElement.getAttribute('data-theme') === 'dark' ? [23, 20, 13, 1] : [255, 255, 255, 1];
+      } catch (e) {}
+      return null;
+    }
+    function syncNow() { try { var f = window.neshStatusBarSync; if (typeof f === 'function') f(); } catch (e) {} }
+    var earlyT = [];
+    function early() {
+      var f = forced();
+      if (f) apply(f); else syncNow();
+      // the page slides screens in: re-check while it settles (cheap, only runs on a screen change)
+      earlyT.forEach(clearTimeout); earlyT = [];
+      [50, 130, 260, 480].forEach(function (t) { earlyT.push(setTimeout(function () { var g = forced(); if (g) apply(g); else syncNow(); }, t)); });
+    }
+
     var NeshBars = {
       setColor: function (o) {
         try {
           var c = parse(o && o.color);
-          if (c) { explicit = true; stopWatching(); apply(c); }
+          if (c) { explicit = true; stopWatching(); apply(forced() || c); }
         } catch (e) {}
         return Promise.resolve();
       }
@@ -262,6 +283,14 @@
           });
           obs.observe(document.documentElement, { subtree: true, childList: true, attributes: true, attributeFilter: ['class', 'style', 'hidden'] });
         }
+        try {
+          new MutationObserver(function (muts) {
+            for (var i = 0; i < muts.length; i++) {
+              var t = muts[i].target;
+              if (t && t.classList && t.classList.contains('screen')) { early(); return; }
+            }
+          }).observe(document.body, { subtree: true, attributes: true, attributeFilter: ['class'] });
+        } catch (e) {}
         ['resize', 'orientationchange', 'pageshow', 'load'].forEach(function (n) { window.addEventListener(n, later, { passive: true }); });
         document.addEventListener('visibilitychange', function () {
           if (document.visibilityState !== 'visible') return;
@@ -276,6 +305,109 @@
     else boot();
   }
   if (STATUS_BAR_LIKE_ANDROID) { try { startStatusBar(); } catch (e) {} }
+
+  // ---- 5b) Keyboard like Android ----
+  // The Keyboard plugin (resize: "native", set in capacitor.config) shrinks the page when the keyboard opens, exactly like Android's
+  // adjustResize, so the bottom bars / chat box / buttons sit ABOVE the keyboard and the layout never slides or zooms.
+  // Here we only remove iPhone's grey "prev / next / done" strip and fix the blank gap iOS sometimes leaves after the keyboard closes.
+  function startKeyboard() {
+    var K = plugin('Keyboard');
+    function setup() {
+      try { if (K && K.setAccessoryBarVisible) Promise.resolve(K.setAccessoryBarVisible({ isVisible: false })).catch(function () {}); } catch (e) {}
+      try { if (K && K.setResizeMode) Promise.resolve(K.setResizeMode({ mode: 'native' })).catch(function () {}); } catch (e) {}
+    }
+    setup();
+    function settle() {
+      try {
+        var vv = window.visualViewport;
+        // iOS can leave the page shifted / a blank band after the keyboard closes: put the viewport back without moving the scroll position
+        if (vv && (vv.offsetTop > 0 || vv.pageTop > (window.pageYOffset || 0) + 1)) window.scrollTo(window.pageXOffset || 0, window.pageYOffset || 0);
+        document.documentElement.scrollLeft = 0;
+      } catch (e) {}
+    }
+    window.addEventListener('keyboardDidHide', function () { settle(); setTimeout(settle, 120); setTimeout(settle, 350); });
+    window.addEventListener('keyboardDidShow', function () { try { document.documentElement.scrollLeft = 0; } catch (e) {} });
+    document.addEventListener('focusout', function () { setTimeout(settle, 250); }, true);
+    document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') setup(); });
+  }
+  try { startKeyboard(); } catch (e) {}
+
+  // ---- 5c) "Turn on location" like Android (NeshLocation) ----
+  // Android shows Google's "Turn on device location" dialog. iPhone cannot switch location on by itself, so this asks for the
+  // permission (the normal iOS popup) and, if the customer had said No earlier, offers a button that opens NESH's page in Settings.
+  var NeshLocation = {
+    enable: function () {
+      return new Promise(function (resolve) {
+        try {
+          var G = plugin('Geolocation'), AL = plugin('AppLauncher');
+          if (!G || !G.checkPermissions) { resolve({ enabled: true }); return; }
+          function granted(r) { return !!r && (r.location === 'granted' || r.coarseLocation === 'granted'); }
+          G.checkPermissions().then(function (r) {
+            if (granted(r)) { resolve({ enabled: true }); return; }
+            if (r && r.location === 'denied') { settingsSheet(); return; }
+            G.requestPermissions().then(function (r2) {
+              if (granted(r2)) resolve({ enabled: true }); else if (r2 && r2.location === 'denied') settingsSheet(); else resolve({ enabled: false });
+            }).catch(function () { resolve({ enabled: false }); });
+          }).catch(function () { resolve({ enabled: true }); });
+          function settingsSheet() {
+            var ov = document.createElement('div');
+            ov.style.cssText = 'position:fixed;left:0;top:0;right:0;bottom:0;z-index:2147483000;background:rgba(0,0,0,.45);display:flex;align-items:flex-end;justify-content:center';
+            var box = document.createElement('div');
+            box.style.cssText = 'width:100%;max-width:480px;background:#fff;border-radius:22px 22px 0 0;padding:20px 18px calc(18px + env(safe-area-inset-bottom,0px));box-sizing:border-box;text-align:center;font-family:Inter,Poppins,sans-serif;color:#2B2410';
+            box.innerHTML = '<div style="font-weight:800;font-size:18px;margin:2px 0 6px">Location is off for NESH</div><div style="font-size:14px;line-height:1.45;color:#6B5E3D;margin:0 6px 16px">Turn on Location for NESH in Settings to see shops near you.</div>';
+            function btn(t, primary, fn) {
+              var b = document.createElement('button'); b.type = 'button'; b.textContent = t;
+              b.style.cssText = 'display:block;width:100%;padding:14px;margin-top:8px;border:0;border-radius:14px;font-weight:800;font-size:16px;' + (primary ? 'background:#F2B705;color:#2B2410' : 'background:transparent;color:#7a6a3a');
+              b.addEventListener('click', fn); box.appendChild(b);
+            }
+            function done(v) { try { ov.remove(); } catch (e) {} resolve({ enabled: v }); }
+            btn('Open Settings', true, function () { try { if (AL && AL.openUrl) AL.openUrl({ url: 'app-settings:' }).catch(function () {}); } catch (e) {} done(false); });
+            btn('Not now', false, function () { done(false); });
+            ov.appendChild(box); document.body.appendChild(ov);
+          }
+        } catch (e) { resolve({ enabled: false }); }
+      });
+    }
+  };
+  try {
+    if (!C.Plugins) C.Plugins = {};
+    if (!C.Plugins.NeshLocation) C.Plugins.NeshLocation = NeshLocation;
+  } catch (e) {
+    try { Object.defineProperty(C.Plugins, 'NeshLocation', { value: NeshLocation, configurable: true }); } catch (x) {}
+  }
+
+  // ---- 5d) Smooth + cool: the page has ~130 endless decorative animations and ~28 blurred panels. While the finger scrolls,
+  // the animations pause (so the phone only does the scrolling), and they resume 150 ms after the scroll stops.
+  // Older / small iPhones (class nesh-lite) also skip the live blur, which is what makes a phone hot.
+  try {
+    var ps = document.createElement('style');
+    ps.textContent =
+      'html.nesh-ios.nesh-scrolling *,html.nesh-ios.nesh-scrolling *::before,html.nesh-ios.nesh-scrolling *::after{animation-play-state:paused!important}' +
+      'html.nesh-ios.nesh-lite *{-webkit-backdrop-filter:none!important;backdrop-filter:none!important}';
+    (document.head || document.documentElement).appendChild(ps);
+    var scT = 0, scOn = false, root = document.documentElement;
+    window.addEventListener('scroll', function () {
+      if (!scOn) { scOn = true; root.classList.add('nesh-scrolling'); }
+      clearTimeout(scT);
+      scT = setTimeout(function () { scOn = false; root.classList.remove('nesh-scrolling'); }, 150);
+    }, { passive: true, capture: true });
+  } catch (e) {}
+
+  // ---- 5e) Every iPhone width, full screen ----
+  // The page is built as a 420 px column centred on the screen. iPhone Plus / Pro Max models are 428-440 pt wide, so a column of
+  // 420 px leaves cream strips on both sides and looks like a web page in a box. On phones (<= 500 px) let the page and the
+  // fixed bars / sheets use the whole width. Small iPhones (320-390) already fit, bigger ones now fill the screen.
+  try {
+    var ws = document.createElement('style');
+    ws.textContent =
+      '@media (max-width:500px){' +
+      'html.nesh-ios #app,html.nesh-ios #area-unavail,html.nesh-ios #nesh-fnav,html.nesh-ios #nesh-bnav,html.nesh-ios #ab-nav,html.nesh-ios #ab-chats-ov,' +
+      'html.nesh-ios #fo-ov,html.nesh-ios #nz-bar,html.nesh-ios #offline-bar,html.nesh-ios .cart-bar,html.nesh-ios .order-progress-bar,' +
+      'html.nesh-ios .home-cart-stack,html.nesh-ios .loc-sheet,html.nesh-ios .order-summary-sheet,html.nesh-ios .order-summary-sheet.cart-page{max-width:none!important}' +
+      'html.nesh-ios .home-cart-stack{width:calc(100% - 24px)!important}' +
+      '}';
+    (document.head || document.documentElement).appendChild(ws);
+  } catch (e) {}
 
   // ---- 6) Native iPhone feel: no zoom, swipe from the left edge = back ----
   // NATIVE_FEEL = false switches this whole block off.
@@ -350,7 +482,7 @@
     var lastTick = 0;
     document.addEventListener('click', function (e) {
       try {
-        var el = e.target && e.target.closest ? e.target.closest('#nesh-fnav button,#nesh-bnav button,#ab-nav button') : null;
+        var el = e.target && e.target.closest ? e.target.closest('#nesh-fnav button,#nesh-bnav button,#ab-nav button,.add-btn,.lc-add,.tr-add,.qty-wrap button,.mp-qty button,.lc-stp button,.tr-stepper button,.cart-btn,.btn-primary,.cp-pay') : null;
         if (!el) return;
         var now = Date.now();
         if (now - lastTick < 120) return;
