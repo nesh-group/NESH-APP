@@ -991,7 +991,7 @@
   try { if (!window.Capacitor || window.Capacitor.getPlatform() !== 'ios') return; } catch (e) { return; }
   var W = ' #screen-menu #menu-search-wrap';
   function solid(sel, c) {
-    return sel + '{background:' + c + '!important;box-shadow:0 calc(0px - env(safe-area-inset-top,0px)) 0 0 ' + c + '!important}';
+    return sel + '.nesh-pinned{background:' + c + '!important;box-shadow:0 calc(0px - env(safe-area-inset-top,0px)) 0 0 ' + c + '!important}';
   }
   var st = document.createElement('style');
   st.textContent =
@@ -1002,24 +1002,24 @@
   (document.head || document.documentElement).appendChild(st);
 })();
 
-/* iOS only: inside a shop, pin the search bar with position:fixed (position:sticky trembles on iPhone).
+/* iOS only: pin the search bar with position:fixed (position:sticky trembles on iPhone): inside a shop and on the Food / Mart home.
    A same-size placeholder keeps the list from jumping. Delete this block to go back to the old behaviour. */
 (function () {
   'use strict';
   try { if (!window.Capacitor || window.Capacitor.getPlatform() !== 'ios') return; } catch (e) { return; }
-  function start() {
-    var screen = document.getElementById('screen-menu'), bar = document.getElementById('menu-search-wrap');
+  function pin(screen, bar, holdId, allowed) {
     if (!screen || !bar) return;
     var hold = document.createElement('div'), pinned = false, top = 0;
-    hold.id = 'nesh-search-hold';
+    hold.id = holdId;
     function unpin() {
       if (!pinned) return;
       pinned = false;
-      ['position', 'top', 'left', 'width', 'margin'].forEach(function (p) { bar.style.removeProperty(p); });
+      bar.classList.remove('nesh-pinned');
+      ['position', 'top', '--nesh-pin-l', '--nesh-pin-w', 'margin'].forEach(function (p) { bar.style.removeProperty(p); });
       if (hold.parentNode) hold.parentNode.removeChild(hold);
     }
     function update() {
-      if (!screen.classList.contains('active') || !bar.offsetHeight) return unpin();
+      if (!screen.classList.contains('active') || !allowed() || !bar.offsetHeight) return unpin();
       if (pinned) {
         if (hold.getBoundingClientRect().top > top) unpin();
         return;
@@ -1029,18 +1029,49 @@
       if ((window.pageYOffset || 0) <= 0 || r.top > top + 0.5) return;
       hold.style.height = r.height + 'px';
       hold.style.margin = cs.margin;
+      hold.style.order = cs.order;          // the home screen arranges its blocks with CSS order
+      hold.style.flexShrink = '0';
       bar.parentNode.insertBefore(hold, bar);
       bar.style.setProperty('position', 'fixed', 'important');
       bar.style.setProperty('top', top + 'px', 'important');
-      bar.style.setProperty('left', r.left + 'px', 'important');
-      bar.style.setProperty('width', r.width + 'px', 'important');
+      bar.style.setProperty('--nesh-pin-l', r.left + 'px');   // a variable: the page's own script clears inline left / width
+      bar.style.setProperty('--nesh-pin-w', r.width + 'px');
       bar.style.setProperty('margin', '0', 'important');
       bar.style.setProperty('box-sizing', 'border-box');
+      bar.classList.add('nesh-pinned');
       pinned = true;
     }
     window.addEventListener('scroll', update, { passive: true });
     window.addEventListener('resize', function () { unpin(); update(); });
-    try { new MutationObserver(update).observe(screen, { attributes: true, attributeFilter: ['class'] }); } catch (e) {}
+    try {
+      new MutationObserver(function (muts) {
+        if (muts.some(function (m) { return m.attributeName === 'data-cat'; })) unpin();
+        update();
+      }).observe(screen, { attributes: true, attributeFilter: ['class', 'data-cat'] });
+    } catch (e) {}
+  }
+  function start() {
+    var st = document.createElement('style');
+    st.textContent = 'html.nesh-ios #app .nesh-pinned.nesh-pinned{left:var(--nesh-pin-l)!important;right:auto!important;width:var(--nesh-pin-w)!important;max-width:none!important}';
+    document.head.appendChild(st);
+    var menu = document.getElementById('screen-menu'), home = document.getElementById('screen-home');
+    pin(menu, document.getElementById('menu-search-wrap'), 'nesh-search-hold', function () { return true; });
+    pin(home, home && home.querySelector('.search-wrap'), 'nesh-home-search-hold', function () {
+      return /^(hotel|online_shop)$/.test(home.getAttribute('data-cat') || '') && window.innerWidth < 1000;
+    });
   }
   try { if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start(); } catch (e) {}
+})();
+
+/* iOS only: keep the splash service icons turning, also on "lite" iPhones (the splash look stops them there). */
+(function () {
+  'use strict';
+  try { if (!window.Capacitor || window.Capacitor.getPlatform() !== 'ios') return; } catch (e) { return; }
+  try {
+    var st = document.createElement('style');
+    st.textContent =
+      'html.nesh-ios.nesh-lite #nesh-splash.show .sp-orbit{animation:spOrb 24s linear infinite}' +
+      'html.nesh-ios.nesh-lite #nesh-splash.show .sp-orbit .o i{animation:spOrbBack 24s linear infinite}';
+    (document.head || document.documentElement).appendChild(st);
+  } catch (e) {}
 })();
