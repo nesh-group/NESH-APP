@@ -411,12 +411,6 @@
       
       'html.nesh-ios.nesh-lite *{-webkit-backdrop-filter:none!important;backdrop-filter:none!important}';
     (document.head || document.documentElement).appendChild(ps);
-    var scT = 0, scOn = false, root = document.documentElement;
-    window.addEventListener('scroll', function () {
-      if (!scOn) { scOn = true; root.classList.add('nesh-scrolling'); }
-      clearTimeout(scT);
-      scT = setTimeout(function () { scOn = false; root.classList.remove('nesh-scrolling'); }, 150);
-    }, { passive: true, capture: true });
   } catch (e) {}
 
   // ---- 5e) Every iPhone width, full screen ----
@@ -695,11 +689,17 @@
     '#nv-fab{transition:opacity .2s}' +
     'html.nesh-scrolling #nv-fab{opacity:.15!important;pointer-events:none!important}';
   (document.head || document.documentElement).appendChild(st);
-  var t;
+  var t, dim = null;
   document.addEventListener('scroll', function () {
-    document.documentElement.classList.add('nesh-scrolling');
+    if (!dim) {
+      dim = document.getElementById('nv-fab');
+      if (dim) { dim.style.opacity = '.15'; dim.style.pointerEvents = 'none'; }
+    }
     clearTimeout(t);
-    t = setTimeout(function () { document.documentElement.classList.remove('nesh-scrolling'); }, 700);
+    t = setTimeout(function () {
+      if (dim) { dim.style.opacity = ''; dim.style.pointerEvents = ''; }
+      dim = null;
+    }, 700);
   }, { passive: true, capture: true });
   window.addEventListener('load', function () {
     Array.prototype.forEach.call(document.querySelectorAll('span'), function (s) {
@@ -898,19 +898,25 @@
       ready(document);
     }
 
-    function place() {
-      var stack = document.getElementById('home-cart-stack');
-      if (!stack || !stack.classList.contains('on')) return;
-      var h = window.innerHeight, gap = 0, navs = document.querySelectorAll('nav');
-      for (var i = 0; i < navs.length; i++) {
-        var cs = getComputedStyle(navs[i]), r = navs[i].getBoundingClientRect();
-        if (cs.position !== 'fixed' || cs.display === 'none' || cs.visibility === 'hidden' || !r.height) continue;
-        if (r.top < h && r.top > h - 220) gap = Math.max(gap, h - r.top);
-      }
-      if (gap) stack.style.setProperty('bottom', Math.round(gap + 24) + 'px', 'important');
-      else stack.style.removeProperty('bottom');
-    }
-    setInterval(place, 300);
+    // Fixed position from CSS only: no timer moving the cart while it is on screen (that made it shake).
+    var cs = document.createElement('style');
+    cs.textContent =
+      'html.nesh-ios .home-cart-stack{animation:none!important;transition:bottom .28s ease!important}' +
+      // same movement as Android: above the bottom menu while it shows, slides down when it hides on scroll.
+      // Decided by CSS from the menu's state (no timer), so it cannot shake. Abroad mode keeps the page's own rules.
+      'html.nesh-ios:not(.nesh-abroad) body #home-cart-stack{bottom:max(12px,env(safe-area-inset-bottom,0px))!important}' +
+      ['fnav|--fn-h', 'bnav|--bn-h'].map(function (x) {
+        var id = x.split('|')[0], h = 'var(' + x.split('|')[1] + ',62px) + max(8px,calc(env(safe-area-inset-bottom,0px) - 18px))';
+        var on = 'html.nesh-ios:not(.nesh-abroad) body:not(.fn-kb):has(#nesh-' + id + '.on:not(.nb-hide))';
+        return on + ' #home-cart-stack{bottom:calc(' + h + ' + 10px)!important}' +
+          on + ':has(#order-progress-bar.show) #home-cart-stack{bottom:calc(' + h + ' + 94px)!important}' +
+          on + ' #order-progress-bar{bottom:calc(' + h + ' + 6px)!important;padding-bottom:0!important}';
+      }).join('') +
+      'html.nesh-ios:not(.nesh-abroad) body:not(:has(:is(#nesh-fnav,#nesh-bnav).on:not(.nb-hide))):has(#order-progress-bar.show) #home-cart-stack{bottom:calc(env(safe-area-inset-bottom,0px) + 96px)!important}' +
+      'html.nesh-ios body.fn-kb:not(:has(#order-progress-bar.show)) #home-cart-stack#home-cart-stack#home-cart-stack{bottom:12px!important}' +
+      'html.nesh-ios .home-cart-stack{left:12px!important;right:12px!important;margin:0 auto!important;transform:none!important}' +
+      'html.nesh-ios .cart-bar{left:0!important;right:0!important;margin:0 auto!important;transform:none!important;transition:none!important}';
+    document.head.appendChild(cs);
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
 })();
@@ -923,4 +929,118 @@
   st.textContent =
     'html.nesh-ios #nesh-bnav,html.nesh-ios #nesh-fnav{bottom:max(8px,calc(env(safe-area-inset-bottom,0px) - 18px))!important;padding:4px!important}';
   (document.head || document.documentElement).appendChild(st);
+})();
+
+/* iOS only: shop chat header stays below the status bar; the keyboard's return key reads "send". */
+(function () {
+  'use strict';
+  try { if (!window.Capacitor || window.Capacitor.getPlatform() !== 'ios') return; } catch (e) { return; }
+  var st = document.createElement('style');
+  st.textContent = 'html.nesh-ios #screen-pvchat.active .track-header{padding-top:calc(env(safe-area-inset-top,0px) + 10px)!important}';
+  (document.head || document.documentElement).appendChild(st);
+  function start() {
+    ['pvchat-input', 'taxi-chat-input'].forEach(function (id) {
+      var i = document.getElementById(id);
+      if (i) i.setAttribute('enterkeyhint', 'send');
+    });
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
+})();
+
+/* iOS only: with an order bar AND a cart bar on screen, the mic button moves above both. */
+(function () {
+  try { if (!window.Capacitor || window.Capacitor.getPlatform() !== 'ios') return; } catch (e) { return; }
+  var st = document.createElement('style');
+  st.textContent = 'html.nesh-ios body:has(#order-progress-bar.show):has(#home-cart-stack.on) #nv-fab#nv-fab{bottom:calc(env(safe-area-inset-bottom,0px) + 240px)!important}';
+  (document.head || document.documentElement).appendChild(st);
+})();
+
+/* iOS only: do not move the category rail while the page is still scrolling (it shakes on iPhone). */
+(function () {
+  'use strict';
+  try { if (!window.Capacitor || window.Capacitor.getPlatform() !== 'ios') return; } catch (e) { return; }
+  function patch() {
+    if (typeof window.neshSetRailActive !== 'function') return;
+    var last = 0, timer = 0, want = '';
+    function move() {
+      if (Date.now() - last < 160) { timer = setTimeout(move, 80); return; }
+      timer = 0;
+      var rail = document.getElementById('nesh-cat-rail'), hit = rail && rail.querySelector('.nrail-item.active');
+      if (!hit) return;
+      var top = rail.scrollTop, h = rail.clientHeight;
+      if (hit.offsetTop < top + 8) rail.scrollTop = Math.max(0, hit.offsetTop - 8);
+      else if (hit.offsetTop + hit.offsetHeight > top + h - 8) rail.scrollTop = hit.offsetTop + hit.offsetHeight - h + 8;
+    }
+    window.addEventListener('scroll', function () { last = Date.now(); }, { passive: true });
+    window.neshSetRailActive = function (id) {
+      var rail = document.getElementById('nesh-cat-rail');
+      if (!rail) return;
+      want = id || '';
+      Array.prototype.forEach.call(rail.querySelectorAll('.nrail-item'), function (b) {
+        b.classList.toggle('active', (b.dataset.cat || '') === want);
+      });
+      if (!timer) timer = setTimeout(move, 80);
+    };
+  }
+  try { if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', patch); else patch(); } catch (e) {}
+})();
+
+/* iOS only: solid backing for the pinned search bar inside a shop, so items do not show through or above it while scrolling. */
+(function () {
+  'use strict';
+  try { if (!window.Capacitor || window.Capacitor.getPlatform() !== 'ios') return; } catch (e) { return; }
+  var W = ' #screen-menu #menu-search-wrap';
+  function solid(sel, c) {
+    return sel + '{background:' + c + '!important;box-shadow:0 calc(0px - env(safe-area-inset-top,0px)) 0 0 ' + c + '!important}';
+  }
+  var st = document.createElement('style');
+  st.textContent =
+    solid('html.nesh-ios' + W, '#fff') +
+    solid('html.nesh-ios:not([data-theme=dark]) #screen-menu[data-store="1"] #menu-search-wrap', '#F6F5F0') +
+    solid('html.nesh-ios[data-theme=dark]' + W, '#221E15') +
+    solid('html.nesh-ios[data-theme=dark] #screen-menu[data-store="1"] #menu-search-wrap', '#221E15');
+  (document.head || document.documentElement).appendChild(st);
+})();
+
+/* iOS only: inside a shop, pin the search bar with position:fixed (position:sticky trembles on iPhone).
+   A same-size placeholder keeps the list from jumping. Delete this block to go back to the old behaviour. */
+(function () {
+  'use strict';
+  try { if (!window.Capacitor || window.Capacitor.getPlatform() !== 'ios') return; } catch (e) { return; }
+  function start() {
+    var screen = document.getElementById('screen-menu'), bar = document.getElementById('menu-search-wrap');
+    if (!screen || !bar) return;
+    var hold = document.createElement('div'), pinned = false, top = 0;
+    hold.id = 'nesh-search-hold';
+    function unpin() {
+      if (!pinned) return;
+      pinned = false;
+      ['position', 'top', 'left', 'width', 'margin'].forEach(function (p) { bar.style.removeProperty(p); });
+      if (hold.parentNode) hold.parentNode.removeChild(hold);
+    }
+    function update() {
+      if (!screen.classList.contains('active') || !bar.offsetHeight) return unpin();
+      if (pinned) {
+        if (hold.getBoundingClientRect().top > top) unpin();
+        return;
+      }
+      var cs = getComputedStyle(bar), r = bar.getBoundingClientRect();
+      top = parseFloat(cs.top) || 0;
+      if ((window.pageYOffset || 0) <= 0 || r.top > top + 0.5) return;
+      hold.style.height = r.height + 'px';
+      hold.style.margin = cs.margin;
+      bar.parentNode.insertBefore(hold, bar);
+      bar.style.setProperty('position', 'fixed', 'important');
+      bar.style.setProperty('top', top + 'px', 'important');
+      bar.style.setProperty('left', r.left + 'px', 'important');
+      bar.style.setProperty('width', r.width + 'px', 'important');
+      bar.style.setProperty('margin', '0', 'important');
+      bar.style.setProperty('box-sizing', 'border-box');
+      pinned = true;
+    }
+    window.addEventListener('scroll', update, { passive: true });
+    window.addEventListener('resize', function () { unpin(); update(); });
+    try { new MutationObserver(update).observe(screen, { attributes: true, attributeFilter: ['class'] }); } catch (e) {}
+  }
+  try { if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start(); } catch (e) {}
 })();
