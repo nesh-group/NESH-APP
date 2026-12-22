@@ -809,3 +809,72 @@
     if (demo && p && !p.value && document.activeElement !== p) p.value = (window.TEST_LOCATION && window.TEST_LOCATION.name) || 'Vazhakkad';
   }, 1000);
 })();
+
+/* iOS only: Home / Food header fixes (white seam, search under status bar, hero blanking, white loading flash). */
+(function () {
+  'use strict';
+  try { if (!window.Capacitor || window.Capacitor.getPlatform() !== 'ios') return; } catch (e) { return; }
+  var H = 'html.nesh-ios #screen-home[data-cat=hotel]', S = 'html.nesh-ios #screen-home[data-cat=online_shop]';
+  function both(sel) { return H + sel + ',' + S + sel; }
+  var st = document.createElement('style');
+  st.textContent =
+    // 1) thin light line above the search bar: paint 2px of header colour over the seam
+    both(' .search-wrap:not(.np-stuck)') + '{margin-top:-1px!important;box-shadow:0 -2px 0 var(--hd,#FFD21F)!important}' +
+    // 2) pinned search bar must stop BELOW the status bar, not under it
+    both(' .search-wrap') + ',' + both(' .search-wrap.nesh-fx') + '{top:env(safe-area-inset-top,0px)!important}' +
+    // 3) the offer banner must not fade into an empty block while scrolling
+    H + ' #np-banner-slot{opacity:1!important}' +
+    // 4) while the page is loading, keep a yellow header instead of a blank white screen
+    'html.nesh-ios #screen-home.nesh-pending{min-height:100vh;background:linear-gradient(#FFD21F 0 190px,#FFFCF2 190px)!important}';
+  (document.head || document.documentElement).appendChild(st);
+})();
+
+/* iOS only: steadier scrolling on the shop menu screen. */
+(function () {
+  'use strict';
+  try { if (!window.Capacitor || window.Capacitor.getPlatform() !== 'ios') return; } catch (e) { return; }
+  var st = document.createElement('style');
+  st.textContent =
+    // no rubber-band bounce at the top / bottom of the page
+    'html.nesh-ios,html.nesh-ios body{overscroll-behavior-y:none}' +
+    // keep the sticky search bar and category rail on their own layer so they do not jitter
+    'html.nesh-ios #screen-menu #menu-search-wrap,html.nesh-ios #screen-menu #nesh-cat-rail{-webkit-transform:translateZ(0);transform:translateZ(0)}' +
+    // the rail had a large empty bottom space that let it scroll by itself and jump
+    'html.nesh-ios #screen-menu #menu-body.rail-mode #nesh-cat-rail{padding-bottom:16px!important;overscroll-behavior:contain;scroll-behavior:auto}';
+  (document.head || document.documentElement).appendChild(st);
+})();
+
+/* iOS only: open cards without the blank loading screen; keep search bar and categories still. */
+(function () {
+  'use strict';
+  try { if (!window.Capacitor || window.Capacitor.getPlatform() !== 'ios') return; } catch (e) { return; }
+  // Build the next screen first, then show it, so there is no empty white page in between.
+  function patch() {
+    if (typeof window.neshPaintFirst !== 'function' || typeof window.showScreen !== 'function') return;
+    window.neshPaintFirst = function (id, render) {
+      try { render(); } catch (e) { try { console.error(e); } catch (x) {} }
+      window.showScreen(id);
+    };
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', patch); else patch();
+  var st = document.createElement('style');
+  st.textContent =
+    'html.nesh-ios body{overflow-x:clip}' +
+    'html.nesh-ios #screen-menu #menu-search-wrap,html.nesh-ios #screen-menu #menu-search-wrap .field{transition:none!important}' +
+    'html.nesh-ios #screen-menu .nrail-item,html.nesh-ios #screen-menu .nrail-item .nrail-img{transition:none!important;transform:none!important}' +
+    'html.nesh-ios #screen-menu #nesh-cat-rail{touch-action:pan-y}';
+  (document.head || document.documentElement).appendChild(st);
+})();
+
+/* iOS only: lighter drawing so scrolling and taps feel quicker. */
+(function () {
+  'use strict';
+  try { if (!window.Capacitor || window.Capacitor.getPlatform() !== 'ios') return; } catch (e) { return; }
+  var st = document.createElement('style');
+  st.textContent =
+    // live blur is costly to draw on every scroll frame: switch it off on all iPhones
+    'html.nesh-ios *{-webkit-backdrop-filter:none!important;backdrop-filter:none!important;-webkit-tap-highlight-color:transparent}' +
+    // decorative banner animations rest while the finger is scrolling
+    'html.nesh-ios.nesh-scrolling .np-banner *,html.nesh-ios.nesh-scrolling .nh-hero *{animation-play-state:paused!important}';
+  (document.head || document.documentElement).appendChild(st);
+})();
