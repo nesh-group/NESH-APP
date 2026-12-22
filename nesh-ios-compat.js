@@ -531,6 +531,7 @@
   // ---- 6) "Browse demo area" on the "Not available in your area" screen (for App Review) ----
   // Shows only when Test Location is switched ON in the Operator Panel. Switch it off after approval.
   setInterval(function () {
+    if (document.hidden) return;
     try {
       var skip = document.getElementById('au-skip-btn');
       if (!skip) return;
@@ -625,4 +626,186 @@
     }
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
   })();
+})();
+
+/* iOS only: light native haptic tick when a tab, chip or category is tapped. */
+(function () {
+  'use strict';
+  var C = window.Capacitor;
+  try { if (!C || C.getPlatform() !== 'ios') return; } catch (e) { return; }
+  document.addEventListener('click', function (e) {
+    try {
+      var H = C.Plugins && C.Plugins.Haptics;
+      if (H && e.target.closest('.nf-tab,.food-chip,.cat-card,[role="tab"]')) H.impact({ style: 'LIGHT' }).catch(function () {});
+    } catch (x) {}
+  }, { passive: true, capture: true });
+})();
+
+/* iOS only: remove two "this is a website" signs. */
+(function () {
+  'use strict';
+  var C = window.Capacitor;
+  try { if (!C || C.getPlatform() !== 'ios') return; } catch (e) { return; }
+
+  // 1) Ordinary web links open in an in-app sheet with a Done button, not by jumping out to Safari.
+  //    Links that belong to another app (Maps, WhatsApp, stores, social, UPI, tel) are left as they were.
+  var OTHER_APP = /(^|\.)(google\.[a-z.]+|goo\.gl|apple\.com|wa\.me|whatsapp\.com|t\.me|instagram\.com|facebook\.com|youtube\.com|youtu\.be)$/i;
+  function inApp(href) {
+    try {
+      var B = C.Plugins && C.Plugins.Browser, u = new URL(href, location.href);
+      if (!B || !/^https?:$/.test(u.protocol) || u.host === location.host || OTHER_APP.test(u.hostname)) return false;
+      B.open({ url: u.href, presentationStyle: 'popover' }).catch(function () {});
+      return true;
+    } catch (e) { return false; }
+  }
+  var realOpen = window.open;
+  window.open = function (url) {
+    if (url && inApp(String(url))) return { closed: false, close: function () {}, focus: function () {} };
+    return realOpen.apply(window, arguments);
+  };
+  document.addEventListener('click', function (e) {
+    var a = e.target && e.target.closest ? e.target.closest('a[href^="http"]') : null;
+    if (a && !e.defaultPrevented && inApp(a.href)) e.preventDefault();
+  });
+
+  // 2) Drop mouse "hover" styles, which stay stuck on a button after a tap.
+  function clean(list, owner) {
+    for (var i = list.length - 1; i >= 0; i--) {
+      var r = list[i];
+      if (r.selectorText) {
+        if (r.selectorText.split(',').every(function (s) { return s.indexOf(':hover') > -1; })) owner.deleteRule(i);
+      } else if (r.cssRules && r.deleteRule) clean(r.cssRules, r);
+    }
+  }
+  window.addEventListener('load', function () {
+    Array.prototype.forEach.call(document.styleSheets, function (s) { try { clean(s.cssRules, s); } catch (e) {} });
+  });
+})();
+
+/* iOS only: AI consent sheet styling, mic button out of the way while scrolling, tile label. */
+(function () {
+  'use strict';
+  try { if (!window.Capacitor || window.Capacitor.getPlatform() !== 'ios') return; } catch (e) { return; }
+  var st = document.createElement('style');
+  st.textContent =
+    '#nesh-ai-ask>div{font-family:-apple-system,system-ui,sans-serif!important;border-radius:24px 24px 0 0!important}' +
+    '#nesh-ai-ask a{display:inline-block;margin:0 16px 4px 0;color:#7a5a00!important;font-weight:600;text-decoration:none}' +
+    '#nesh-ai-ask button{font-family:inherit;color:#2B2410!important;min-height:50px;border-radius:14px!important}' +
+    '#nesh-ai-ask button:not([data-y]){color:#6b6b6b!important;font-weight:600}' +
+    '#nv-fab{transition:opacity .2s}' +
+    'html.nesh-scrolling #nv-fab{opacity:.15!important;pointer-events:none!important}';
+  (document.head || document.documentElement).appendChild(st);
+  var t;
+  document.addEventListener('scroll', function () {
+    document.documentElement.classList.add('nesh-scrolling');
+    clearTimeout(t);
+    t = setTimeout(function () { document.documentElement.classList.remove('nesh-scrolling'); }, 700);
+  }, { passive: true, capture: true });
+  window.addEventListener('load', function () {
+    Array.prototype.forEach.call(document.querySelectorAll('span'), function (s) {
+      if (s.innerHTML === 'Notifi-<br>cations') s.innerHTML = 'Alerts<br>&nbsp;';
+    });
+  });
+})();
+
+/* iOS only: start the location countdown only AFTER the permission question has been answered. */
+(function () {
+  'use strict';
+  var C = window.Capacitor;
+  try { if (!C || C.getPlatform() !== 'ios') return; } catch (e) { return; }
+  var real, wrapped, asking = null;
+  function permission() {
+    if (asking) return asking;
+    var G = C.Plugins && C.Plugins.Geolocation;
+    if (!G || !G.checkPermissions) return Promise.resolve();
+    asking = G.checkPermissions().then(function (s) {
+      if (!s || String(s.location).indexOf('prompt') !== 0) return;
+      return G.requestPermissions().then(function () {
+        // restart the splash so that its own time limit also counts from now
+        try { if (window.neshSplash) window.neshSplash.show(['loc']); } catch (e) {}
+      });
+    }).catch(function () {}).then(function () { asking = null; });
+    return asking;
+  }
+  // index.html creates neshFastFix later, so wrap it at the moment it is assigned
+  Object.defineProperty(window, 'neshFastFix', {
+    configurable: true,
+    get: function () { return wrapped; },
+    set: function (fn) {
+      real = fn;
+      wrapped = typeof fn !== 'function' ? fn : function (o) {
+        var cancelled = false, stop = null;
+        permission().then(function () { if (!cancelled) stop = real(o); });
+        return function () { cancelled = true; if (stop) stop(); };
+      };
+    }
+  });
+})();
+
+/* iOS only: "Browse demo area" on the location choice screen too (for App Review, who may tap "Don't Allow").
+   Visible only while Test Location is ON in the Operator Panel. */
+(function () {
+  'use strict';
+  try { if (!window.Capacitor || window.Capacitor.getPlatform() !== 'ios') return; } catch (e) { return; }
+  setInterval(function () {
+    if (document.hidden) return;
+    try {
+      var search = document.getElementById('oc-search-btn');
+      if (!search) return;
+      var b = document.getElementById('nesh-oc-demo');
+      if (!b) {
+        b = search.cloneNode(false);
+        b.id = 'nesh-oc-demo';
+        b.textContent = 'Browse demo area';
+        b.addEventListener('click', function () {
+          search.click(); // closes this screen and prepares the location picker
+          var test = document.getElementById('browse-loc-test-btn');
+          if (test) { test.style.display = ''; test.click(); } // the app ignores a hidden button
+        });
+        search.parentNode.insertBefore(b, search.nextSibling);
+        b.style.marginTop = '12px';
+      }
+      var want = window.TEST_LOCATION ? '' : 'none';
+      if (b.style.display !== want) b.style.display = want;
+    } catch (e) {}
+  }, 1000);
+})();
+
+/* iOS only: the voice button must not cover "Confirm location". */
+(function () {
+  try { if (!window.Capacitor || window.Capacitor.getPlatform() !== 'ios') return; } catch (e) { return; }
+  setInterval(function () {
+    if (document.hidden) return;
+    var fab = document.getElementById('nv-fab'), ok = document.getElementById('browse-loc-confirm-btn');
+    if (!fab) return;
+    var covered = false;
+    if (ok) {
+      var r = ok.getBoundingClientRect();
+      var top = r.width ? document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2) : null;
+      covered = !!top && (top === ok || ok.contains(top));
+    }
+    fab.style.visibility = covered ? 'hidden' : '';
+  }, 1000);
+})();
+
+/* iOS only: "Place / area" in the demo area. */
+(function () {
+  'use strict';
+  try { if (!window.Capacitor || window.Capacitor.getPlatform() !== 'ios') return; } catch (e) { return; }
+  function $(id) { return document.getElementById(id); }
+  function loaded() { return !!(window.RESTAURANTS && window.RESTAURANTS.length); }
+  function shown(id) { var e = $(id); return !!e && e.getClientRects().length > 0; }
+  var demo = false;
+
+  document.addEventListener('click', function (e) {
+    var t = e.target && e.target.closest ? e.target.closest('button,[role="button"],li') : null;
+    if (!t) return;
+    if (t.id === 'browse-loc-test-btn') demo = true;
+    else if (t.id === 'browse-loc-gps-btn' || t.id === 'oc-current-btn' || t.closest('#browse-loc-recent,#browse-loc-results')) demo = false;
+  }, true);
+  setInterval(function () {
+    if (document.hidden) return;
+    var p = $('loc-place');
+    if (demo && p && !p.value && document.activeElement !== p) p.value = (window.TEST_LOCATION && window.TEST_LOCATION.name) || 'Vazhakkad';
+  }, 1000);
 })();
