@@ -821,7 +821,7 @@
     // 1) thin light line above the search bar: paint 2px of header colour over the seam
     both(' .search-wrap:not(.np-stuck)') + '{margin-top:-1px!important;box-shadow:0 -2px 0 var(--hd,#FFD21F)!important}' +
     // 2) pinned search bar must stop BELOW the status bar, not under it
-    both(' .search-wrap') + ',' + both(' .search-wrap.nesh-fx') + '{top:env(safe-area-inset-top,0px)!important}' +
+    H + ' .search-wrap,' + H + ' .search-wrap.nesh-fx{top:env(safe-area-inset-top,0px)!important}' +
     // 3) the offer banner must not fade into an empty block while scrolling
     H + ' #np-banner-slot{opacity:1!important}' +
     // 4) while the page is loading, keep a yellow header instead of a blank white screen
@@ -876,5 +876,51 @@
     'html.nesh-ios *{-webkit-backdrop-filter:none!important;backdrop-filter:none!important;-webkit-tap-highlight-color:transparent}' +
     // decorative banner animations rest while the finger is scrolling
     'html.nesh-ios.nesh-scrolling .np-banner *,html.nesh-ios.nesh-scrolling .nh-hero *{animation-play-state:paused!important}';
+  (document.head || document.documentElement).appendChild(st);
+})();
+
+/* iOS only: cart bar stays above the bottom menu; pictures do not flash when a list is redrawn. */
+(function () {
+  'use strict';
+  try { if (!window.Capacitor || window.Capacitor.getPlatform() !== 'ios') return; } catch (e) { return; }
+  function start() {
+    var st = document.createElement('style');
+    st.textContent = 'html.nesh-ios #screen-home .rest-card2{animation:none!important}';
+    document.head.appendChild(st);
+
+    function ready(root) {
+      var list = root.querySelectorAll ? root.querySelectorAll('#screen-home img') : [];
+      for (var i = 0; i < list.length; i++) { list[i].decoding = 'sync'; list[i].loading = 'eager'; }
+    }
+    var home = document.getElementById('screen-home');
+    if (home && window.MutationObserver) {
+      new MutationObserver(function () { ready(document); }).observe(home, { childList: true, subtree: true });
+      ready(document);
+    }
+
+    function place() {
+      var stack = document.getElementById('home-cart-stack');
+      if (!stack || !stack.classList.contains('on')) return;
+      var h = window.innerHeight, gap = 0, navs = document.querySelectorAll('nav');
+      for (var i = 0; i < navs.length; i++) {
+        var cs = getComputedStyle(navs[i]), r = navs[i].getBoundingClientRect();
+        if (cs.position !== 'fixed' || cs.display === 'none' || cs.visibility === 'hidden' || !r.height) continue;
+        if (r.top < h && r.top > h - 220) gap = Math.max(gap, h - r.top);
+      }
+      if (gap) stack.style.setProperty('bottom', Math.round(gap + 24) + 'px', 'important');
+      else stack.style.removeProperty('bottom');
+    }
+    setInterval(place, 300);
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
+})();
+
+/* iOS only: bottom menu sits low, like on Android (only a little room for the home indicator). */
+(function () {
+  'use strict';
+  try { if (!window.Capacitor || window.Capacitor.getPlatform() !== 'ios') return; } catch (e) { return; }
+  var st = document.createElement('style');
+  st.textContent =
+    'html.nesh-ios #nesh-bnav,html.nesh-ios #nesh-fnav{bottom:max(8px,calc(env(safe-area-inset-bottom,0px) - 18px))!important;padding:4px!important}';
   (document.head || document.documentElement).appendChild(st);
 })();
