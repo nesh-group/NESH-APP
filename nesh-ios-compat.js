@@ -408,7 +408,7 @@
   try {
     var ps = document.createElement('style');
     ps.textContent =
-      'html.nesh-ios.nesh-scrolling *,html.nesh-ios.nesh-scrolling *::before,html.nesh-ios.nesh-scrolling *::after{animation-play-state:paused!important}' +
+      
       'html.nesh-ios.nesh-lite *{-webkit-backdrop-filter:none!important;backdrop-filter:none!important}';
     (document.head || document.documentElement).appendChild(ps);
     var scT = 0, scOn = false, root = document.documentElement;
