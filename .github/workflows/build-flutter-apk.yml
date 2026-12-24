@@ -1,0 +1,46 @@
+name: Build Flutter test APK
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'flutter/**'
+      - '.github/workflows/build-flutter-apk.yml'
+  workflow_dispatch:
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: flutter
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 17 }
+      - uses: subosito/flutter-action@v2
+        with: { channel: stable }
+      - run: flutter create . --org com.neshgroup --project-name nesh --platforms android
+      - name: Add internet permission
+        run: sed -i 's|<application|<uses-permission android:name="android.permission.INTERNET"/>\n    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION"/>\n    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/>\n    <application|' android/app/src/main/AndroidManifest.xml
+      - run: flutter pub add firebase_core firebase_auth firebase_database shared_preferences url_launcher geolocator flutter_map latlong2 google_fonts flutter_svg video_player share_plus:^10.1.4
+      - name: Build APK
+        run: |
+          C='.client[] | select(.client_info.android_client_info.package_name=="com.neshgroup.nesh")'
+          APP_ID=$(jq -er "$C | .client_info.mobilesdk_app_id" ../google-services.json)
+          API_KEY=$(jq -er "$C | .api_key[0].current_key" ../google-services.json)
+          SENDER=$(jq -er .project_info.project_number ../google-services.json)
+          flutter build apk --release --dart-define=FB_APP_ID=$APP_ID --dart-define=FB_API_KEY=$API_KEY --dart-define=FB_SENDER=$SENDER
+      - name: Sign with the NESH keystore
+        env:
+          KS_BASE64: ${{ secrets.NESH_KEYSTORE_BASE64 }}
+          KS_PASS: ${{ secrets.NESH_KEYSTORE_PASSWORD }}
+          KS_ALIAS: ${{ secrets.NESH_KEY_ALIAS }}
+          KEY_PASS: ${{ secrets.NESH_KEY_PASSWORD }}
+        run: |
+          test -n "$KS_BASE64" || { echo "Signing secrets are missing"; exit 1; }
+          echo "$KS_BASE64" | base64 -d > "$RUNNER_TEMP/nesh.keystore"
+          SIGNER=$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)
+          "$SIGNER" sign --ks "$RUNNER_TEMP/nesh.keystore" --ks-key-alias "$KS_ALIAS" --ks-pass env:KS_PASS --key-pass env:KEY_PASS build/app/outputs/flutter-apk/app-release.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: nesh-test-apk
+          path: flutter/build/app/outputs/flutter-apk/app-release.apk
