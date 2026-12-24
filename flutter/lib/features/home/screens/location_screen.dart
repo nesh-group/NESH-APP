@@ -200,7 +200,7 @@ class _LocationScreenState extends State<LocationScreen> {
                         size: 44, color: Colors.red)),
               ]),
               const SimpleAttributionWidget(
-                  source: T('OpenStreetMap contributors')),
+                  source: Text('OpenStreetMap contributors')),
             ],
           ),
         ),

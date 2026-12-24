@@ -46,9 +46,12 @@ class Shop {
 
     final items = <Map<String, dynamic>>[];
     final menu = v['menu'];
-    final Iterable<MapEntry<dynamic, dynamic>> entries = menu is Map
-        ? menu.entries
-        : (menu is List ? menu.asMap().entries : <MapEntry<dynamic, dynamic>>[]);
+    Iterable<MapEntry<dynamic, dynamic>> entries = const [];
+    if (menu is Map) {
+      entries = menu.entries;
+    } else if (menu is List) {
+      entries = menu.asMap().entries;
+    }
     for (final e in entries) {
       final m = e.value;
       if (m is! Map || m['unavailable'] == true) continue;
