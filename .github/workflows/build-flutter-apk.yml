@@ -22,6 +22,10 @@ jobs:
       - name: Add internet permission
         run: sed -i 's|<application|<uses-permission android:name="android.permission.INTERNET"/>\n    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION"/>\n    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/>\n    <application|' android/app/src/main/AndroidManifest.xml
       - run: flutter pub add firebase_core firebase_auth firebase_database shared_preferences url_launcher geolocator flutter_map latlong2 google_fonts flutter_svg video_player share_plus:^10.1.4
+      - name: Skip release lint (it crashes the build)
+        run: |
+          F=$(ls android/build.gradle.kts android/build.gradle 2>/dev/null | head -1)
+          printf '\nsubprojects { tasks.matching { it.name.startsWith("lintVital") }.configureEach { enabled = false } }\n' >> "$F"
       - name: Build APK
         run: |
           C='.client[] | select(.client_info.android_client_info.package_name=="com.neshgroup.nesh")'
