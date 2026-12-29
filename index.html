@@ -2759,5 +2759,52 @@ if(document.readyState==="complete")start();else window.addEventListener("load",
   window.addEventListener('online',flush); setInterval(flush,30000); setTimeout(flush,4000);
 })();
 </script>
+<script type="module">
+// Database login for OTP-verified customers (native app). Silent: never shows anything, never logs anyone out.
+const cap = window.Capacitor;
+const na = cap && cap.isNativePlatform && cap.isNativePlatform() && cap.Plugins && cap.Plugins.FirebaseAuthentication;
+if (na) {
+  const API = 'https://api.neshapp.in/customerauth';
+  let auth = null, mod = null, busy = false;
+  const iid = () => {
+    let v = localStorage.getItem('nesh_iid');
+    if (!v) { v = Math.random().toString(36).slice(2, 12) + Date.now().toString(36); localStorage.setItem('nesh_iid', v); }
+    return v;
+  };
+  const sync = async () => {
+    if (busy) return;
+    busy = true;
+    try {
+      if (!auth) {
+        const [app, m] = await Promise.all([
+          import('https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js'),
+          import('https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js')]);
+        mod = m;
+        try { auth = m.initializeAuth(app.getApp(), { persistence: m.indexedDBLocalPersistence }); }
+        catch (_) { auth = m.getAuth(app.getApp()); }
+        await auth.authStateReady();
+      }
+      const r = await na.getCurrentUser();
+      const u = r && r.user;
+      if (auth.currentUser && (!u || auth.currentUser.uid !== u.uid)) await mod.signOut(auth);
+      if (!localStorage.getItem('asfood_customer_user')) return;
+      const post = (path, headers) => fetch(API + path, { method: 'POST', headers: Object.assign({ 'Content-Type': 'application/json' }, headers), body: JSON.stringify({ iid: iid() }) });
+      if (!u || !u.phoneNumber) {
+        if (!sessionStorage.getItem('nesh_nosession')) { await post('/nosession'); sessionStorage.setItem('nesh_nosession', '1'); }
+        return;
+      }
+      if (auth.currentUser) return;
+      const t = await na.getIdToken();
+      const res = await post('/token', { Authorization: 'Bearer ' + t.token });
+      const j = await res.json();
+      if (j && j.ok) await mod.signInWithCustomToken(auth, j.token);
+    } catch (e) { console.warn('db login skipped', e && e.message); }
+    finally { busy = false; }
+  };
+  setTimeout(sync, 4000);
+  setInterval(sync, 60000);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) sync(); });
+}
+</script>
 </body>
 </html>
