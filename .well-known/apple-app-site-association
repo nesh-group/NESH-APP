@@ -1,0 +1,11 @@
+{
+  "applinks": {
+    "apps": [],
+    "details": [
+      {
+        "appID": "NHM55VGKFL.com.neshgroup.nesh",
+        "paths": ["/app", "/app/*"]
+      }
+    ]
+  }
+}
