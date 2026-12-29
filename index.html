@@ -2759,11 +2759,19 @@ if(document.readyState==="complete")start();else window.addEventListener("load",
   window.addEventListener('online',flush); setInterval(flush,30000); setTimeout(flush,4000);
 })();
 </script>
+<script>
+(function () {
+  var c = window.Capacitor, n = !!(c && c.isNativePlatform && c.isNativePlatform());
+  window.neshDiag = function (step) { try { new Image().src = 'https://api.neshapp.in/customerauth/d?s=' + encodeURIComponent(String(step).slice(0, 120)) + '&t=' + Date.now(); } catch (e) {} };
+  window.neshDiag('boot_native' + (n ? 1 : 0) + '_plugin' + (c && c.Plugins && c.Plugins.FirebaseAuthentication ? 1 : 0));
+})();
+</script>
 <script type="module">
 // Database login for OTP-verified customers (native app). Silent: never shows anything, never logs anyone out.
 const cap = window.Capacitor;
 const na = cap && cap.isNativePlatform && cap.isNativePlatform() && cap.Plugins && cap.Plugins.FirebaseAuthentication;
 if (na) {
+  window.neshDiag('module');
   const API = 'https://api.neshapp.in/customerauth';
   let auth = null, mod = null, busy = false;
   const iid = () => {
@@ -2782,10 +2790,13 @@ if (na) {
         mod = m;
         try { auth = m.initializeAuth(app.getApp(), { persistence: m.indexedDBLocalPersistence }); }
         catch (_) { auth = m.getAuth(app.getApp()); }
+        window.neshDiag('auth_wait');
         await auth.authStateReady();
+        window.neshDiag('auth_ready');
       }
       const r = await na.getCurrentUser();
       const u = r && r.user;
+      window.neshDiag('user' + (u && u.phoneNumber ? 1 : 0) + '_saved' + (localStorage.getItem('asfood_customer_user') ? 1 : 0) + '_db' + (auth.currentUser ? 1 : 0));
       if (auth.currentUser && (!u || auth.currentUser.uid !== u.uid)) await mod.signOut(auth);
       if (!localStorage.getItem('asfood_customer_user')) return;
       const post = (path, headers) => fetch(API + path, { method: 'POST', headers: Object.assign({ 'Content-Type': 'application/json' }, headers), body: JSON.stringify({ iid: iid() }) });
@@ -2797,8 +2808,9 @@ if (na) {
       const t = await na.getIdToken();
       const res = await post('/token', { Authorization: 'Bearer ' + t.token });
       const j = await res.json();
+      window.neshDiag('token_' + res.status);
       if (j && j.ok) await mod.signInWithCustomToken(auth, j.token);
-    } catch (e) { console.warn('db login skipped', e && e.message); }
+    } catch (e) { window.neshDiag('err_' + (e && (e.code || e.message))); console.warn('db login skipped', e && e.message); }
     finally { busy = false; }
   };
   setTimeout(sync, 4000);
