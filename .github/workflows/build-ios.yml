@@ -143,7 +143,7 @@ jobs:
           # separate Firebase instances and the database would break.
           try:
               mods = {}
-              for n in ("firebase-app.js", "firebase-database.js"):
+              for n in ("firebase-app.js", "firebase-database.js", "firebase-auth.js"):
                   mods[n] = get(G + n).decode("utf-8")
               for n in mods:
                   for m in mods:
