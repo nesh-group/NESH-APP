@@ -7,11 +7,19 @@
 <meta name="robots" content="noindex, nofollow" />
 <meta name="description" content="NESH shop order page." />
 <script>
+/* koyas.neshapp.in: shop ID address-ൽനിന്ന് എടുക്കുന്നു (Worker വേണ്ട) */
+(function () {
+  var SHOPS = {}; // പേരും shop ID-യും വ്യത്യസ്തമെങ്കിൽ: { "koyas": "Koyas_Shop" }
+  var m = /^([a-z0-9-]+)\.neshapp\.in$/.exec(location.hostname);
+  if (m && m[1] !== "www" && !/[?&](id|shop)=/.test(location.search)) window.NESH_SHOP_ID = SHOPS[m[1]] || m[1];
+})();
+</script>
+<script>
 /* No shop link (?id= / ?shop=) = not a real order link: send the visitor to the NESH app site. Pages WITH a shop id are not touched. */
 try {
   var _q = new URLSearchParams(location.search);
   var _p = location.pathname;
-  if (!_q.get("id") && !_q.get("shop") && _p !== "/" && !/\/index\.html$/.test(_p)) {
+  if (!window.NESH_SHOP_ID && !_q.get("id") && !_q.get("shop") && _p !== "/" && !/\/index\.html$/.test(_p)) {
     location.replace("https://neshapp.in/");
   }
 } catch (e) {}
@@ -320,6 +328,17 @@ try {
     background:var(--marigold); color:var(--ink); font-weight:700; font-size:14px;
     text-decoration:none; font-family:'Inter',sans-serif;
   }
+  .pay-head{ text-align:center; background:var(--marigold); border-radius:16px; padding:16px; margin-bottom:18px; }
+  .pay-head span{ display:block; font-size:13px; color:var(--sp-on,var(--ink)); }
+  .pay-head strong{ display:block; font-family:'Fraunces',serif; font-size:38px; line-height:1.2; color:var(--sp-on,var(--ink)); }
+  #payment-overlay .pay-option{ width:100%; min-height:68px; color:var(--ink); }
+  #payment-overlay .pay-option > span:nth-child(2){ flex:1; }
+  #payment-overlay .pay-option-icon{ width:42px; height:42px; border-radius:12px; background:var(--field-bg); display:flex; align-items:center; justify-content:center; }
+  #payment-overlay .pay-option::after{ content:""; width:20px; height:20px; box-sizing:border-box; border-radius:50%; border:2px solid var(--field-border); flex-shrink:0; }
+  #payment-overlay .pay-option.selected::after{ border:6px solid var(--marigold); }
+  #payment-overlay .pay-option.selected{ border-color:var(--marigold); background:var(--field-bg); }
+  #payment-overlay .pay-option.selected .pay-option-icon{ background:var(--marigold); }
+  .pay-safe{ display:none; text-align:center; font-size:12px; color:var(--muted-2); margin:10px 0 0; }
   .success-icon{
     width:56px; height:56px; border-radius:50%; background:var(--leaf); color:#fff;
     display:flex; align-items:center; justify-content:center; margin:0 auto 14px; font-size:28px;
@@ -461,9 +480,19 @@ try {
 <!-- ---------- PAYMENT METHOD ---------- -->
 <div class="overlay" id="payment-overlay">
   <div class="sheet">
+    <div class="pay-head">
+      <span>Amount to pay</span>
+      <strong id="pay-amount">₹0</strong>
+    </div>
     <p class="sheet-title">How will you pay?</p>
-    <p class="sheet-sub">Choose a payment method for this order.</p>
     <div class="pay-options">
+      <button type="button" class="pay-option" id="pay-online" style="display:none;">
+        <span class="pay-option-icon">💳</span>
+        <span>
+          <p class="pay-option-label">Pay online</p>
+          <p class="pay-option-sub">UPI, card or net banking</p>
+        </span>
+      </button>
       <button type="button" class="pay-option" id="pay-option-cod">
         <span class="pay-option-icon">💵</span>
         <span>
@@ -486,6 +515,7 @@ try {
     </div>
     <p class="field-error" id="payment-error">Please choose a payment method.</p>
     <button class="sheet-btn" id="payment-submit">Place Order</button>
+    <p class="pay-safe" id="pay-safe">🔒 Online payments are handled securely by Razorpay</p>
     <button class="sheet-link" id="payment-cancel">Cancel</button>
   </div>
 </div>
@@ -557,7 +587,7 @@ try {
   const USER_LOCATION_KEY = "nesh_customer_location"; // { address, lat, lng }
 
   const params = new URLSearchParams(window.location.search);
-  const shopId = params.get("id") || params.get("shop");
+  const shopId = window.NESH_SHOP_ID || params.get("id") || params.get("shop");
 
   const stateScreen = document.getElementById("state-screen");
   const shopView = document.getElementById("shop-view");
@@ -797,7 +827,52 @@ try {
 
   let pendingRegNumber = null;
 
+  // ---------- Other Shop: everything goes to the NESH server, nothing to the Firebase database ----------
+  const realFetch = window.fetch.bind(window);
+  window.fetch = async (url, opt = {}) => {
+    if (!isOnlineShop() || !String(url).startsWith(FIREBASE_DB)) return realFetch(url, opt);
+    const path = String(url).slice(FIREBASE_DB.length).split("?")[0];
+    const m = path.match(/^\/restaurants\/[^/]+\/orders(?:\/([^/]+))?\.json$/);
+    const token = currentUser && currentUser.gshop === shopId && currentUser.stok;
+    if (!m || !token) return new Response("null");
+    return realFetch("https://api.neshapp.in/site/myorders/" + encodeURIComponent(shopId) + (m[1] ? "/" + m[1] : ""),
+      { method: opt.method ? "POST" : "GET", headers: { "X-Session": token }, cache: "no-store" });
+  };
+
+  // ---------- Google login (Other Shop only) ----------
+  const GOOGLE_CLIENT_ID = "98800730432-8991i3runo0bpiubfas8assd7h73fjme.apps.googleusercontent.com";
+  const isOnlineShop = () => !!window.neshShop && window.neshShop.businessType === "online_shop";
+  function googleLogin() {
+    const box = document.createElement("div");
+    box.style.cssText = "position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;padding:20px";
+    box.innerHTML = '<div style="background:#fff;color:#111;border-radius:16px;padding:20px;width:100%;max-width:340px;text-align:center">'
+      + '<p style="font-weight:700">Login to order</p><input type="tel" inputmode="numeric" maxlength="10" placeholder="10-digit mobile number" style="width:100%;box-sizing:border-box;padding:12px;border:1px solid #ccc;border-radius:10px;font-size:16px">'
+      + '<div class="g" style="margin:14px 0;display:flex;justify-content:center;min-height:44px"></div><p class="m" style="font-size:12px;color:#666">This shop can see your name, email and phone number.</p><button type="button" class="sheet-link">Cancel</button></div>';
+    document.body.appendChild(box);
+    const phone = box.querySelector("input"), msg = box.querySelector(".m");
+    box.querySelector("button").onclick = () => box.remove();
+    const draw = () => {
+      google.accounts.id.initialize({ client_id: GOOGLE_CLIENT_ID, callback: (r) => {
+        if (!/^\d{10}$/.test(phone.value)) { msg.textContent = "Enter your mobile number first, then tap Google again."; return; }
+        const p = JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(r.credential.split(".")[1].replace(/-/g, "+").replace(/_/g, "/")), (c) => c.charCodeAt(0))));
+        currentUser = { name: p.name || p.email, number: phone.value, gtok: r.credential, gshop: shopId };
+        saveUserSession(currentUser);
+        savePushTokenForUser();
+        box.remove();
+        afterLogin();
+      } });
+      google.accounts.id.renderButton(box.querySelector(".g"), { theme: "outline", size: "large", text: "continue_with" });
+    };
+    if (window.google && google.accounts) return draw();
+    const sc = document.createElement("script");
+    sc.src = "https://accounts.google.com/gsi/client";
+    sc.onload = draw;
+    sc.onerror = () => { msg.textContent = "Couldn't load Google login. Open this link in Chrome."; };
+    document.head.appendChild(sc);
+  }
+
   function openLogin() {
+    if (isOnlineShop()) { googleLogin(); return; }
     loginNumberInput.value = "";
     loginErrorEl.style.display = "none";
     loginSubmitBtn.disabled = true;
@@ -959,9 +1034,60 @@ try {
       gpayPayLink.href = `upi://pay?pa=${encodeURIComponent(upiId)}&pn=${encodeURIComponent(shopName)}&am=${total}&cu=INR`;
       gpayPayLink.textContent = `Open GPay to pay ₹${total}`;
     }
+    payOnlineBtn.classList.remove("selected");
+    document.getElementById("pay-amount").textContent = `₹${total}`;
+    payLabel();
     paymentOverlay.classList.add("show");
   }
   function closePaymentSheet() { paymentOverlay.classList.remove("show"); }
+
+  // ---------- online payment with the shop's own Razorpay ----------
+  const PAY_API = "https://api.neshapp.in/pay/" + encodeURIComponent(window.NESH_SHOP_ID || new URLSearchParams(location.search).get("id") || new URLSearchParams(location.search).get("shop") || "");
+  const payOnlineBtn = document.getElementById("pay-online");
+  const PAY_TEST = new URLSearchParams(location.search).get("paytest") === "1";
+  fetch(PAY_API + (PAY_TEST ? "?paytest=1" : "")).then((r) => r.json()).then((j) => { if (j.online) { payOnlineBtn.style.display = "flex"; document.getElementById("pay-safe").style.display = "block"; } }).catch(() => {});
+  const payButton = document.getElementById("payment-submit");
+  const payLabel = () => {
+    const amount = document.getElementById("pay-amount").textContent;
+    payButton.textContent = selectedPaymentMethod === "online" ? "Pay " + amount + " now" : "Place Order";
+  };
+  payOnlineBtn.addEventListener("click", () => {
+    selectedPaymentMethod = "online";
+    payOnlineBtn.classList.add("selected");
+    payOptionCod.classList.remove("selected");
+    payOptionGpay.classList.remove("selected");
+    gpayDetailsEl.classList.remove("show");
+    paymentErrorEl.style.display = "none";
+    payLabel();
+  });
+  [payOptionCod, payOptionGpay].forEach((b) => b.addEventListener("click", () => {
+    if (b.disabled) return;
+    payOnlineBtn.classList.remove("selected");
+    setTimeout(payLabel);
+  }));
+  async function payApi(path, body) {
+    const r = await fetch(PAY_API + path, { method: "POST", body: JSON.stringify(body) });
+    const j = await r.json();
+    if (!j.ok) throw new Error(j.error);
+    return j;
+  }
+  async function payOnline(orderKey) {
+    const failed = (e) => alert("Payment not confirmed: " + e.message + ". If money was taken, contact the shop before paying again.");
+    try {
+      if (!window.Razorpay) await new Promise((ok, no) => {
+        const sc = document.createElement("script");
+        sc.src = "https://checkout.razorpay.com/v1/checkout.js";
+        sc.onload = ok; sc.onerror = () => no(new Error("could not load Razorpay"));
+        document.head.appendChild(sc);
+      });
+      const o = await payApi("/create", { orderKey, paytest: PAY_TEST });
+      new Razorpay({ key: o.keyId, order_id: o.rpOrder, amount: o.amount, currency: "INR",
+        name: (shopData && (shopData.restaurantName || shopData.name)) || "Shop",
+        prefill: { contact: currentUser.number, name: currentUser.name },
+        handler: (res) => payApi("/verify", res).then(() => alert("Payment received. Your order is confirmed.")).catch(failed),
+      }).open();
+    } catch (e) { failed(e); }
+  }
 
   payOptionCod.addEventListener("click", () => {
     selectedPaymentMethod = "cod";
@@ -1052,6 +1178,8 @@ try {
   async function placeOrder() {
     const entries = Object.entries(cart).filter(([, qty]) => qty > 0);
     if (!entries.length || !currentUser) return;
+    if (isOnlineShop()) selectedPaymentMethod = "cod"; // online payment for website orders comes later
+    if (isOnlineShop() && (!currentUser.gtok || currentUser.gshop !== shopId)) { googleLogin(); return; }
 
     orderBtn.disabled = true;
     orderBtn.textContent = "Placing order…";
@@ -1065,13 +1193,13 @@ try {
 
     const orderPayload = {
       orderNumber,
-      status: selectedPaymentMethod === "gpay" ? "awaiting_payment" : "pending",
+      status: selectedPaymentMethod !== "cod" ? "awaiting_payment" : "pending",
       createdAt: Date.now(),
       customerName: currentUser.name,
       customerPhone: currentUser.number,
       items: orderItems,
       total,
-      paymentMethod: selectedPaymentMethod === "gpay" ? "GPay" : "Cash on Delivery",
+      paymentMethod: { gpay: "GPay", online: "Online" }[selectedPaymentMethod] || "Cash on Delivery",
       customerAddress: (pendingLocation && pendingLocation.address) || "",
       customerLat: pendingLocation && typeof pendingLocation.lat === "number" ? pendingLocation.lat : null,
       customerLng: pendingLocation && typeof pendingLocation.lng === "number" ? pendingLocation.lng : null,
@@ -1083,24 +1211,34 @@ try {
     };
 
     try {
-      const postRes = await fetch(`${FIREBASE_DB}/restaurants/${encodeURIComponent(shopId)}/orders.json`, {
+      const postRes = await fetch(isOnlineShop() ? "https://api.neshapp.in/site/order/" + encodeURIComponent(shopId) : `${FIREBASE_DB}/restaurants/${encodeURIComponent(shopId)}/orders.json`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(orderPayload),
+        body: JSON.stringify(!isOnlineShop() ? orderPayload : {
+          credential: currentUser.gtok, session: currentUser.stok, phone: currentUser.number, orderNumber, items: entries,
+          payment: orderPayload.paymentMethod, address: orderPayload.customerAddress, lat: orderPayload.customerLat, lng: orderPayload.customerLng,
+        }),
       });
+      if (isOnlineShop() && !postRes.ok) {
+        if (postRes.status === 401) { delete currentUser.gtok; delete currentUser.stok; googleLogin(); }
+        else alert((await postRes.json().catch(() => ({}))).error || "Couldn't place the order. Please try again.");
+        return;
+      }
       // Firebase answers a POST with { name: <new order key> } — needed for live tracking.
       let newKey = null;
-      try { const pj = await postRes.json(); newKey = pj && pj.name; } catch (e) {}
+      try { const pj = await postRes.json(); newKey = pj && pj.name; if (pj.session) { currentUser.stok = pj.session; saveUserSession(currentUser); } } catch (e) {}
       lastPlacedOrder = newKey ? Object.assign({ key: newKey }, orderPayload) : null;
       for (const id of Object.keys(cart)) delete cart[id];
       renderMenu();
       renderCartBar();
       successSub.textContent = selectedPaymentMethod === "gpay"
         ? `Thanks ${currentUser.name.split(" ")[0]}, complete the GPay payment if you haven't — the shop will confirm once it's received.`
+        : selectedPaymentMethod === "online" ? "Complete the payment to confirm your order."
         : `Thanks ${currentUser.name.split(" ")[0]}, the shop has been notified.`;
       successOrderNum.textContent = orderNumber;
       successTrackBtn.style.display = lastPlacedOrder ? "block" : "none";
       successOverlay.classList.add("show");
+      if (selectedPaymentMethod === "online" && newKey) payOnline(newKey);
     } catch (e) {
       alert("Couldn't place the order. Please check your connection and try again.");
     } finally {
@@ -1155,6 +1293,7 @@ try {
     }
 
     try {
+      window.neshShop = shopData;
       const extraRes = await fetch(`${FIREBASE_DB}/app_config/extraAmount.json`);
       const extraData = await extraRes.json();
       extraAmount = (extraData && Number(extraData.amount)) || 0;
@@ -1162,9 +1301,13 @@ try {
       extraAmount = 0; // fail open — don't block ordering if this lookup fails
     }
 
+    // NESH delivery off: the shop's own price, no NESH extra
+    if (!shopData.goSeries && shopData.businessType !== "groceries") extraAmount = 0;
+
     const name = shopData.restaurantName || shopData.name || "Shop";
     shopNameEl.textContent = name;
     shopBanner.style.backgroundImage = `url("${shopData.photo || FALLBACK_IMAGE}")`;
+    window.neshShop = shopData;
     applyShopDesign(shopData.webPage);
 
     itemList = Object.entries(shopData.menu || {})
